@@ -1,6 +1,6 @@
 # Chantier — Guide interactif (visite guidée « projecteur »)
 
-> Plan écrit le 29/11/2026 (session Opus). Lots 1 à 3 codés le 29/11.
+> Plan écrit le 29/11/2026 (session Opus). Lots 1 à 4 codés le 29/11 (PR #327).
 > Branche unique `feat/guide-interactif` (partie de `main`), un commit par lot, une PR. Jamais sur `main`.
 
 ## But
@@ -65,12 +65,19 @@ En mode démo, l'étape 5 explique seulement (pas de vrai bouton Valider).
   et le parcours d'inscription existant (`PendingActionReplay`) prend la main — pas de reprise du guide après
   inscription (même appareil : la clé localStorage reste). « Passer » bien visible dès l'étape 1.
 - Mesurer : départ / fin / abandon (n° d'étape) ; réutiliser les événements funnel invité si adaptés (à vérifier).
+  - **TODO mesure (lot 4, non fait)** : les événements funnel invité ne s'y prêtent pas. Ils décrivent le parcours invité → compte, et leur nom est bloqué par une contrainte CHECK en base (`supabase/migrations/20261019090400_funnel_events.sql`). Il faudrait une migration pour ajouter `tour_started` / `tour_finished` / `tour_skipped` (avec l'id d'étape), puis brancher l'envoi dans `GuidedTour` (`advance`, `skip`, première étape).
 
 ## Lots
 - [x] 1. Moteur `GuidedTour` + `lib/tour/state.ts` (tests unitaires) + coupe-circuit e2e. Fait le 29/11 : avancement mémorisé par id d'étape (`step:<id>`, pas le n°, à cause des étapes conditionnelles) ; géométrie pure dans `lib/tour/geometry.ts` (testée) ; cible absente 4 s → bulle seule, étape geste devenue « Continuer ». Limite connue : au clavier, le FocusTrap garde le focus dans la bulle, une étape geste ne se fait qu'au doigt/souris (à revoir au lot 2).
 - [x] 2. Étapes 1-6 sur /play + `data-tour` + événements + match générique. Fait le 29/11, écarts au plan : vainqueur/écart/« Valider » vivent dans `UpcomingRow` (pas `MatchBetZone`, qui est le pari libre) ; barème = bouton « ? » (`RuleHelpButton`, la grille n'est pas sur la page) ; étape 5 éclaire les boutons Brouillon/Valider de la carte (le bandeau « Tout valider » n'existe qu'après un brouillon enregistré) et « Valider maintenant » ouvre la confirmation de la carte ; bracket = étape facultative, repère posé seulement en NBA Cup. Le guide se met en pause tant qu'un autre dialogue modal est ouvert. Monté dans `app/(app)/layout.tsx` (comptes et invités) via `PlayTour`.
 - [x] 3. Étapes 7-10 (Résultats, navigation entre pages, reprise d'étape) + démo rang Résultats. Fait le 29/11 : l'étape 7 avance à l'arrivée sur /play/results (`advanceOnRoute`) ; étape 8 = 1er match terminé (`LockedRow`), sinon `DemoResultRow` ; étape 9 facultative (sautée sans ligue) ; étape 10 sur `TabBar` / `GuestTabBar`, texte invité dédié. Reprise : l'étape mémorisée ne s'affiche que sur sa page.
-- [ ] 4. Orchestration des popups, bouton « Revoir le guide », cas invité, mesure.
+- [x] 4. Orchestration des popups, bouton « Revoir le guide », cas invité, mesure.
+  - L'état « guide ouvert » est lu par `useIsGuidedTourOpen` (`WeeklyPopupProvider`). Il est lu dans le stockage de l'appareil, si bien qu'il marche aussi pour les invités, qui n'ont pas de provider. Il vaut « vrai » côté serveur.
+  - Le guide d'arrivée et les popups NBA Cup, hebdo, récap et badges attendent la fin de la visite.
+  - Quand l'étape 6 est vue, la clé `tour:seen:bracket-entry` est posée et la popup NBA Cup ne s'affiche plus.
+  - Le bouton « Revoir le guide » (`ReplayTourButton`) est sur la page Règles et dans Profil > Aide.
+  - Mesure : voir le TODO ci-dessus (pas de migration).
+  - Limite connue : un compte neuf qui n'ouvre jamais /play voit ses popups attendre, puisque le guide ne tourne que sur /play.
 
 ## Risques
 - Empilement avec les popups existantes (6 watchers) : lot 4 indispensable avant mise en prod.

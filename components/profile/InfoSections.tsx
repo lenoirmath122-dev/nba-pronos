@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ReplayTourButton } from "@/components/tour/ReplayTourButton";
 import styles from "./profileShared.module.css";
 import { isNbaCupPrizeVisible } from "@/lib/competitions/nbaCupPrize";
 
@@ -22,6 +23,7 @@ export function HelpSection() {
       <Link href="/regles" className={styles.helpLink}>
         Règles du jeu
       </Link>
+      <ReplayTourButton />
     </section>
   );
 }

@@ -8,7 +8,7 @@ import { Backdrop } from "@/components/ui/Backdrop";
 import { BADGES_SEEN_KEY, fetchSeenState, saveSeenState } from "@/lib/seen/store";
 import { BadgeEmblem, TierPips } from "./BadgeEmblem";
 import { useIsValidatedDialogOpen } from "@/components/ui/ValidatedDialog";
-import { useIsRecapOpen, useIsWeeklyPopupOpen } from "@/components/weeklyPopup/WeeklyPopupProvider";
+import { useIsGuidedTourOpen, useIsRecapOpen, useIsWeeklyPopupOpen } from "@/components/weeklyPopup/WeeklyPopupProvider";
 import { getUnlockedBadges } from "@/lib/actions/badges";
 import { onBadgeCheckRequest } from "@/lib/badges/checkRequest";
 import { TIER_LABELS, seenSnapshot, tierRank, unseenBadges, type SeenBadges } from "@/lib/badges/display";
@@ -82,6 +82,7 @@ export function NewBadgesWatcher() {
   const weeklyPopupOpen = useIsWeeklyPopupOpen();
   // Puis après le récap « depuis ta dernière visite ».
   const recapOpen = useIsRecapOpen();
+  const tourOpen = useIsGuidedTourOpen();
   const openRef = useRef(false);
   const lastCheckRef = useRef(0);
   const inFlightRef = useRef(false);
@@ -161,7 +162,7 @@ export function NewBadgesWatcher() {
     setPending({ ...pending, index: pending.index + 1 });
   }, [pending, finish]);
 
-  if (!pending || validatedDialogOpen || weeklyPopupOpen || recapOpen) return null;
+  if (!pending || validatedDialogOpen || weeklyPopupOpen || recapOpen || tourOpen) return null;
 
   const badge = pending.queue[pending.index];
   const total = pending.queue.length;

@@ -116,3 +116,35 @@ export function writeTourProgress(progress: TourProgress): void {
 export function resetTourProgress(): void {
   writeTourProgress({ status: "new" });
 }
+
+/**
+ * Guide encore à faire (ni terminé, ni passé, ni coupé) : les popups
+ * (guide d'arrivée, NBA Cup, hebdo, récap, badges) attendent qu'il soit fini.
+ */
+export function isTourPendingFrom(raw: string | null, disabled: boolean): boolean {
+  if (disabled) return false;
+  const progress = parseTourProgress(raw);
+  return progress.status !== "done" && progress.status !== "skipped";
+}
+
+export function isTourPending(): boolean {
+  return isTourPendingFrom(readTourRaw(), isTourDisabled());
+}
+
+/**
+ * Étape 6 (bracket NBA Cup) vue : la popup NBA Cup ne s'affiche plus, le
+ * guide a déjà montré le bracket. Clé à part, gardée quand on revoit le guide.
+ */
+export const TOUR_BRACKET_SEEN_KEY = "tour:seen:bracket-entry";
+
+export function markTourBracketSeen(): void {
+  try {
+    window.localStorage.setItem(TOUR_BRACKET_SEEN_KEY, "1");
+  } catch {
+    // Sans stockage : la popup NBA Cup reviendra, sans gravité.
+  }
+}
+
+export function isTourBracketSeen(): boolean {
+  return readItem(TOUR_BRACKET_SEEN_KEY) === "1";
+}

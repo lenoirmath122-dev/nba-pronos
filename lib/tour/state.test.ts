@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   advanceTourProgress,
+  isTourPendingFrom,
   parseTourProgress,
   resolveTourStartIndex,
   serializeTourProgress,
@@ -110,5 +111,18 @@ describe("étapes", () => {
     expect(tourStepMatchesRoute(steps[0], "/play")).toBe(true);
     expect(tourStepMatchesRoute(steps[0], "/play/results")).toBe(false);
     expect(tourStepMatchesRoute(steps[2], "/ranking")).toBe(true);
+  });
+});
+
+describe("isTourPendingFrom (les popups attendent la fin du guide)", () => {
+  it("guide neuf ou en cours : les popups attendent", () => {
+    expect(isTourPendingFrom(null, false)).toBe(true);
+    expect(isTourPendingFrom("step:tab-results", false)).toBe(true);
+  });
+
+  it("guide fini, passé ou coupé (e2e) : les popups passent", () => {
+    expect(isTourPendingFrom("done", false)).toBe(false);
+    expect(isTourPendingFrom("skipped", false)).toBe(false);
+    expect(isTourPendingFrom(null, true)).toBe(false);
   });
 });

@@ -8,6 +8,7 @@ import { bubbleMaxHeight, placeBubble, spotlightBox, type Box, type Viewport } f
 import {
   advanceTourProgress,
   isTourDisabled,
+  markTourBracketSeen,
   parseTourProgress,
   readTourRaw,
   resolveTourStartIndex,
@@ -38,6 +39,8 @@ const TARGET_WAIT_MS = 4000;
 const MISSING_WAIT_MS = 1200;
 
 const TOUR_UI_ATTRIBUTE = "data-tour-ui";
+/** Étape 6 : une fois vue, la popup NBA Cup ne revient plus (NbaCupPopupWatcher). */
+const BRACKET_STEP_ID = "bracket-entry";
 const OTHER_DIALOG_SELECTOR = `[aria-modal="true"]:not([${TOUR_UI_ATTRIBUTE}])`;
 
 function subscribeDialogs(onChange: () => void): () => void {
@@ -253,6 +256,12 @@ function TourStepView({ step, position, total, demo, isGuest, onAdvance, onSkip,
     window.addEventListener(advanceOn, onAdvance);
     return () => window.removeEventListener(advanceOn, onAdvance);
   }, [advanceOn, onAdvance]);
+
+  // Bracket NBA Cup montré par le guide : plus besoin de la popup NBA Cup.
+  const targetShown = rect !== null;
+  useEffect(() => {
+    if (step.id === BRACKET_STEP_ID && targetShown) markTourBracketSeen();
+  }, [step.id, targetShown]);
 
   // Cible pas encore là : on attend sans rien bloquer, puis bulle seule (jamais coincé).
   if (!layout || (!rect && !timedOut)) return null;

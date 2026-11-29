@@ -7,6 +7,7 @@ import { RankingTiebreakList } from "@/components/regles/RankingTiebreakList";
 import styles from "./page.module.css";
 import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
+import { ReplayTourButton } from "@/components/tour/ReplayTourButton";
 import { isNbaCupPrizeVisible } from "@/lib/competitions/nbaCupPrize";
 
 // Règles — route physique UNIQUE, hors des route groups (public)/(app),
@@ -46,6 +47,7 @@ export default async function ReglesPage() {
           <p className={styles.intro}>
             Playoffs NBA entre amis : 3 façons de marquer des points, réunies dans un seul classement.
           </p>
+          <ReplayTourButton className={styles.replay} />
         </div>
 
         {isNbaCupPrizeVisible() && (
