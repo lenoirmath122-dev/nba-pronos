@@ -7,6 +7,7 @@ import type { UpcomingMatchRow } from "@/lib/queries/play";
 import { useToast } from "@/components/ui/Toast";
 import { requestBadgeCheck } from "@/lib/badges/checkRequest";
 import { useIsAuthenticated, useRequireAuth } from "@/components/auth/AuthGateProvider";
+import { emitTourEvent, TOUR_EVENTS } from "@/lib/tour/steps";
 
 // État + actions du formulaire de prono d'un match à venir (vainqueur, écart,
 // brouillon, validation), extraits d'UpcomingRow le 22/10/2026 pour que
@@ -92,6 +93,7 @@ export function useMatchPronoForm(match: UpcomingMatchRow, onValidated: (pick: V
 
   function validate() {
     if (!authenticated) {
+      emitTourEvent(TOUR_EVENTS.guestValidateAttempt);
       requireAuth({ type: "predict", payload: { matchId: match.matchId } });
       return;
     }
@@ -110,6 +112,7 @@ export function useMatchPronoForm(match: UpcomingMatchRow, onValidated: (pick: V
 
   function validateDefinitively() {
     if (!authenticated) {
+      emitTourEvent(TOUR_EVENTS.guestValidateAttempt);
       requireAuth({ type: "predict", payload: { matchId: match.matchId } });
       return;
     }

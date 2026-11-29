@@ -14,34 +14,56 @@ import {
   subscribeTourStorage,
   writeTourProgress,
 } from "@/lib/tour/state";
-import { tourStepMatchesRoute, tourTargetSelector, type TourStep } from "@/lib/tour/steps";
+import { TOUR_EVENTS, tourStepMatchesRoute, tourTargetSelector, type TourStep } from "@/lib/tour/steps";
+import { DemoMatchCard } from "./DemoMatchCard";
 import styles from "./GuidedTour.module.css";
 
-// Visite guidée « projecteur » (chantier CHANTIER_GUIDE_INTERACTIF, lot 1 :
-// moteur seul). Fond assombri percé autour de l'élément `data-tour` de l'étape,
-// bulle au-dessus ou en dessous, clics bloqués hors de la découpe. Étape `info` :
-// bouton « OK » ; étape `action` : la découpe laisse passer le geste et on
-// avance quand le composant émet l'événement attendu (emitTourEvent).
+// Visite guidée « projecteur » (chantier CHANTIER_GUIDE_INTERACTIF). Fond
+// assombri percé autour de l'élément `data-tour` de l'étape, bulle au-dessus
+// ou en dessous, clics bloqués hors de la découpe. Étape `info` : « OK » ;
+// `action` : la découpe laisse passer le geste, on avance sur l'événement émis
+// par le composant (emitTourEvent) ; `choice` : « Valider maintenant » /
+// « Plus tard ».
 //
 // Avancement mémorisé sur l'appareil (lib/tour/state.ts) : rien n'est rendu
 // côté serveur ni à l'hydratation, le guide apparaît au premier rendu client.
-// Pas encore monté dans app/(app)/layout.tsx (lots 2 et 4) ; la coordination
-// avec les autres popups (WeeklyPopupProvider) vient au lot 4.
+// Le guide se met en pause tant qu'un autre dialogue modal est ouvert (sa
+// propre confirmation de validation, l'aide « ? », une autre popup) ;
+// l'ordre fin avec les popups de la coquille vient au lot 4.
 
-/** Délai d'attente d'une cible absente (liste en chargement) avant de montrer la bulle seule. */
+/** Délai d'attente d'une cible absente avant de montrer la bulle seule (jamais coincé). */
 const TARGET_WAIT_MS = 4000;
+/** Délai avant de conclure qu'une cible « démo » ou « facultative » n'est pas sur la page. */
+const MISSING_WAIT_MS = 1200;
+
+const TOUR_UI_ATTRIBUTE = "data-tour-ui";
+const OTHER_DIALOG_SELECTOR = `[aria-modal="true"]:not([${TOUR_UI_ATTRIBUTE}])`;
+
+function subscribeDialogs(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-modal"] });
+  return () => observer.disconnect();
+}
+
+function isOtherDialogOpen(): boolean {
+  return document.querySelector(OTHER_DIALOG_SELECTOR) !== null;
+}
 
 type GuidedTourProps = {
   /** Étapes déjà filtrées pour ce joueur (visibleTourSteps). */
   steps: readonly TourStep[];
+  isGuest: boolean;
   onEnd?: (outcome: "done" | "skipped") => void;
 };
 
-export function GuidedTour({ steps, onEnd }: GuidedTourProps) {
+export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
   const pathname = usePathname();
   // `undefined` = rendu serveur / hydratation : on ne sait pas encore, on ne montre rien.
   const raw = useSyncExternalStore(subscribeTourStorage, readTourRaw, () => undefined);
   const disabled = useSyncExternalStore(subscribeTourStorage, isTourDisabled, () => true);
+  const paused = useSyncExternalStore(subscribeDialogs, isOtherDialogOpen, () => false);
+  // Aucun match pronostiquable : les étapes `demo` se jouent sur le match générique.
+  const [demoMode, setDemoMode] = useState(false);
   const stepIds = useMemo(() => steps.map((step) => step.id), [steps]);
 
   const index =
@@ -59,18 +81,47 @@ export function GuidedTour({ steps, onEnd }: GuidedTourProps) {
     onEnd?.("skipped");
   }, [onEnd]);
 
+  const enterDemo = useCallback(() => setDemoMode(true), []);
+
+  // Invité qui valide un prono : l'inscription (PendingActionReplay) prend la
+  // main, le guide est terminé et ne reprendra pas après.
+  const active = index !== null;
+  useEffect(() => {
+    if (!isGuest || !active) return;
+    function finish() {
+      writeTourProgress({ status: "done" });
+      onEnd?.("done");
+    }
+    window.addEventListener(TOUR_EVENTS.guestValidateAttempt, finish);
+    return () => window.removeEventListener(TOUR_EVENTS.guestValidateAttempt, finish);
+  }, [isGuest, active, onEnd]);
+
   const step = index === null ? undefined : steps[index];
   if (index === null || !step || !tourStepMatchesRoute(step, pathname)) return null;
 
+  // Le match générique reste monté d'une étape démo à l'autre (et pendant les
+  // étapes intermédiaires de la même page) pour garder le vainqueur choisi.
+  const lastDemoIndex = steps.findLastIndex((candidate) => candidate.demo);
+  const winnerStepIndex = steps.findIndex((candidate) => candidate.id === "match-winner");
+  const showDemo = demoMode && index <= lastDemoIndex;
+
   return createPortal(
-    <TourStepView
-      key={step.id}
-      step={step}
-      position={index + 1}
-      total={steps.length}
-      onAdvance={advance}
-      onSkip={skip}
-    />,
+    <div className={styles.root}>
+      {showDemo ? <DemoMatchCard revealPicked={winnerStepIndex !== -1 && index > winnerStepIndex} hidden={paused} /> : null}
+      {paused ? null : (
+        <TourStepView
+          key={step.id}
+          step={step}
+          position={index + 1}
+          total={steps.length}
+          demo={demoMode && step.demo === true}
+          isGuest={isGuest}
+          onAdvance={advance}
+          onSkip={skip}
+          onMissing={step.demo && !demoMode ? enterDemo : step.optional ? advance : undefined}
+        />
+      )}
+    </div>,
     document.body
   );
 }
@@ -92,7 +143,10 @@ function sameLayout(a: Layout, b: Layout): boolean {
 }
 
 /** Position de la cible, suivie au scroll, au redimensionnement et aux changements du DOM. */
-function useTargetLayout(target: string): { layout: Layout | null; timedOut: boolean } {
+function useTargetLayout(
+  target: string,
+  onMissing: (() => void) | undefined
+): { layout: Layout | null; timedOut: boolean } {
   const [layout, setLayout] = useState<Layout | null>(null);
   const [timedOut, setTimedOut] = useState(false);
 
@@ -124,6 +178,11 @@ function useTargetLayout(target: string): { layout: Layout | null; timedOut: boo
     }
 
     schedule();
+    const missingTimer = onMissing
+      ? window.setTimeout(() => {
+          if (!found) onMissing();
+        }, MISSING_WAIT_MS)
+      : 0;
     const timer = window.setTimeout(() => {
       if (!found) setTimedOut(true);
     }, TARGET_WAIT_MS);
@@ -138,6 +197,7 @@ function useTargetLayout(target: string): { layout: Layout | null; timedOut: boo
 
     return () => {
       if (frame !== 0) window.cancelAnimationFrame(frame);
+      window.clearTimeout(missingTimer);
       window.clearTimeout(timer);
       observer.disconnect();
       window.removeEventListener("scroll", schedule, { capture: true });
@@ -145,7 +205,7 @@ function useTargetLayout(target: string): { layout: Layout | null; timedOut: boo
       window.visualViewport?.removeEventListener("resize", schedule);
       window.visualViewport?.removeEventListener("scroll", schedule);
     };
-  }, [target]);
+  }, [target, onMissing]);
 
   return { layout, timedOut };
 }
@@ -154,21 +214,26 @@ type TourStepViewProps = {
   step: TourStep;
   position: number;
   total: number;
+  /** Étape jouée sur le match générique. */
+  demo: boolean;
+  isGuest: boolean;
   onAdvance: () => void;
   onSkip: () => void;
+  /** Cible absente après un court délai : bascule démo ou étape sautée. */
+  onMissing: (() => void) | undefined;
 };
 
-function TourStepView({ step, position, total, onAdvance, onSkip }: TourStepViewProps) {
-  const { layout, timedOut } = useTargetLayout(step.target);
+function TourStepView({ step, position, total, demo, isGuest, onAdvance, onSkip, onMissing }: TourStepViewProps) {
+  const { layout, timedOut } = useTargetLayout(step.target, onMissing);
   const rect = layout?.rect ?? null;
 
-  // Étape geste : le composant signale que c'est fait.
+  // Étape geste ou choix : le composant signale que c'est fait.
+  const advanceOn = step.kind === "info" ? null : step.advanceOn;
   useEffect(() => {
-    if (step.kind !== "action") return;
-    const eventName = step.advanceOn;
-    window.addEventListener(eventName, onAdvance);
-    return () => window.removeEventListener(eventName, onAdvance);
-  }, [step, onAdvance]);
+    if (!advanceOn) return;
+    window.addEventListener(advanceOn, onAdvance);
+    return () => window.removeEventListener(advanceOn, onAdvance);
+  }, [advanceOn, onAdvance]);
 
   // Cible pas encore là : on attend sans rien bloquer, puis bulle seule (jamais coincé).
   if (!layout || (!rect && !timedOut)) return null;
@@ -178,7 +243,15 @@ function TourStepView({ step, position, total, onAdvance, onSkip }: TourStepView
   const spot = rect ? spotlightBox(rect, layout.viewport) : null;
   // Sans cible, une étape geste ne peut pas se faire : elle devient une étape « OK ».
   const waitsForGesture = step.kind === "action" && spot !== null;
-  const okLabel = step.kind === "info" ? (step.okLabel ?? "OK") : "Continuer";
+  // Choix réel seulement sur un vrai match éclairé ; en démo il n'y a rien à valider.
+  const offersChoice = step.kind === "choice" && spot !== null && !demo;
+  const okLabel = step.kind === "info" ? (step.okLabel ?? "OK") : step.kind === "choice" && demo ? "OK" : "Continuer";
+  const body = demo && step.demoBody ? step.demoBody : step.body;
+
+  function requestFromTarget() {
+    if (step.kind !== "choice") return;
+    document.querySelector(tourTargetSelector(step.target))?.dispatchEvent(new Event(step.requestEvent));
+  }
 
   let bubbleStyle: CSSProperties | undefined;
   if (spot) {
@@ -189,8 +262,10 @@ function TourStepView({ step, position, total, onAdvance, onSkip }: TourStepView
         : { bottom: placement.bottom, maxHeight: bubbleMaxHeight(placement, layout.viewport) };
   }
 
+  const tourUi = { [TOUR_UI_ATTRIBUTE]: "" };
+
   return (
-    <div className={styles.root}>
+    <>
       {spot ? (
         <div
           className={styles.spotlight}
@@ -201,9 +276,9 @@ function TourStepView({ step, position, total, onAdvance, onSkip }: TourStepView
         <div className={styles.dim} aria-hidden="true" />
       )}
 
-      {/* Clics bloqués hors cible. Étape geste : quatre panneaux autour de la
-          découpe, le trou laisse passer le doigt. Sinon : tout l'écran. */}
-      {waitsForGesture && spot ? (
+      {/* Clics bloqués hors cible. Étape geste ou choix : quatre panneaux
+          autour de la découpe, le trou laisse passer le doigt. Sinon : tout l'écran. */}
+      {(waitsForGesture || offersChoice) && spot ? (
         <>
           <div className={styles.blocker} style={{ top: 0, left: 0, right: 0, height: spot.top }} />
           <div className={styles.blocker} style={{ top: spot.top + spot.height, left: 0, right: 0, bottom: 0 }} />
@@ -225,6 +300,7 @@ function TourStepView({ step, position, total, onAdvance, onSkip }: TourStepView
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={bodyId}
+        {...tourUi}
       >
         <p className={styles.progress} aria-label={`Étape ${position} sur ${total}`}>
           {position}/{total}
@@ -233,24 +309,38 @@ function TourStepView({ step, position, total, onAdvance, onSkip }: TourStepView
           {step.title}
         </h2>
         <p id={bodyId} className={styles.body}>
-          {step.body}
+          {body}
         </p>
         {waitsForGesture ? (
           <p className={styles.hint}>À toi de jouer : fais-le sur l&apos;élément éclairé.</p>
         ) : null}
         {/* Ordre DOM : action principale d'abord (FocusTrap y met le focus),
-            « Passer » affiché à gauche par le CSS. */}
-        <div className={styles.actions}>
-          {waitsForGesture ? null : (
-            <button type="button" className={styles.primary} onClick={onAdvance}>
-              {okLabel}
+            « Passer » affiché en dessous / à gauche par le CSS. */}
+        {offersChoice && step.kind === "choice" ? (
+          <div className={styles.choices}>
+            <button type="button" className={styles.primary} onClick={requestFromTarget}>
+              {isGuest ? (step.guestPrimaryLabel ?? step.primaryLabel) : step.primaryLabel}
             </button>
-          )}
-          <button type="button" className={styles.skip} onClick={onSkip}>
-            Passer le guide
-          </button>
-        </div>
+            <button type="button" className={styles.secondary} onClick={onAdvance}>
+              {step.laterLabel}
+            </button>
+            <button type="button" className={styles.skip} onClick={onSkip}>
+              Passer le guide
+            </button>
+          </div>
+        ) : (
+          <div className={styles.actions}>
+            {waitsForGesture ? null : (
+              <button type="button" className={styles.primary} onClick={onAdvance}>
+                {okLabel}
+              </button>
+            )}
+            <button type="button" className={styles.skip} onClick={onSkip}>
+              Passer le guide
+            </button>
+          </div>
+        )}
       </FocusTrap>
-    </div>
+    </>
   );
 }

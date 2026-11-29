@@ -1,6 +1,6 @@
 # Chantier — Guide interactif (visite guidée « projecteur »)
 
-> Plan écrit le 29/11/2026 (session Opus). Lot 1 codé le 29/11.
+> Plan écrit le 29/11/2026 (session Opus). Lots 1 et 2 codés le 29/11.
 > Branche unique `feat/guide-interactif` (partie de `main`), un commit par lot, une PR. Jamais sur `main`.
 
 ## But
@@ -68,7 +68,7 @@ En mode démo, l'étape 5 explique seulement (pas de vrai bouton Valider).
 
 ## Lots
 - [x] 1. Moteur `GuidedTour` + `lib/tour/state.ts` (tests unitaires) + coupe-circuit e2e. Fait le 29/11 : avancement mémorisé par id d'étape (`step:<id>`, pas le n°, à cause des étapes conditionnelles) ; géométrie pure dans `lib/tour/geometry.ts` (testée) ; cible absente 4 s → bulle seule, étape geste devenue « Continuer ». Limite connue : au clavier, le FocusTrap garde le focus dans la bulle, une étape geste ne se fait qu'au doigt/souris (à revoir au lot 2).
-- [ ] 2. Étapes 1-6 sur /play + `data-tour` + événements + match générique.
+- [x] 2. Étapes 1-6 sur /play + `data-tour` + événements + match générique. Fait le 29/11, écarts au plan : vainqueur/écart/« Valider » vivent dans `UpcomingRow` (pas `MatchBetZone`, qui est le pari libre) ; barème = bouton « ? » (`RuleHelpButton`, la grille n'est pas sur la page) ; étape 5 éclaire les boutons Brouillon/Valider de la carte (le bandeau « Tout valider » n'existe qu'après un brouillon enregistré) et « Valider maintenant » ouvre la confirmation de la carte ; bracket = étape facultative, repère posé seulement en NBA Cup. Le guide se met en pause tant qu'un autre dialogue modal est ouvert. Monté dans `app/(app)/layout.tsx` (comptes et invités) via `PlayTour`.
 - [ ] 3. Étapes 7-10 (Résultats, navigation entre pages, reprise d'étape) + démo rang Résultats.
 - [ ] 4. Orchestration des popups, bouton « Revoir le guide », cas invité, mesure.
 

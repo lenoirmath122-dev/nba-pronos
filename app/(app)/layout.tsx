@@ -18,6 +18,7 @@ import { WeeklyPopupWatcher } from "@/components/weeklyPopup/WeeklyPopupWatcher"
 import { NbaCupPopupWatcher } from "@/components/nbaCupPopup/NbaCupPopupWatcher";
 import { ActivityRecapWatcher } from "@/components/recap/ActivityRecapWatcher";
 import { ThemeSync } from "@/components/theme/ThemeSync";
+import { PlayTour } from "@/components/tour/PlayTour";
 import type { BackgroundTheme, ThemePreference } from "@/lib/theme/cookie";
 import styles from "./layout.module.css";
 
@@ -48,6 +49,8 @@ export default async function AppLayout({
                 <GuestTabBar />
                 {/* Seule popup de l'invité : « Remplis ton bracket NBA Cup ». */}
                 <NbaCupPopupWatcher />
+                {/* Visite guidée de /play (components/tour), aussi pour l'invité. */}
+                <PlayTour isGuest />
               </ValidatedDialogProvider>
             </ToastProvider>
           </UnsavedGuardProvider>
@@ -113,6 +116,10 @@ export default async function AppLayout({
             {/* Guide d'arrivée : notifications + raccourci écran d'accueil. */}
             <OnboardingGuide />
             </WeeklyPopupProvider>
+            {/* Visite guidée de /play (components/tour). Se met en pause tant
+                qu'une autre popup modale est ouverte ; l'ordre fin avec les
+                popups ci-dessus vient au lot 4. */}
+            <PlayTour isGuest={false} />
           </ValidatedDialogProvider>
         </ToastProvider>
       </UnsavedGuardProvider>

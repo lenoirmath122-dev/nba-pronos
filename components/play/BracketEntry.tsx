@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getBracketFillData } from "@/lib/queries/bracket-fill";
 import { getRemainingSeriesBets } from "@/lib/queries/series-bets";
 import { hasBracket } from "@/lib/competitions/types";
+import { TOUR_TARGETS } from "@/lib/tour/steps";
 import styles from "./BracketEntry.module.css";
 
 // Point d'entrée permanent vers le Bracket (décision 2, §4
@@ -57,7 +58,12 @@ export async function BracketEntry() {
   const pendingCount = (isActionable ? data.totalCount - data.filledCount : 0) + remainingSeriesBets.length;
 
   return (
-    <Link href="/play/bracket" className={styles.entry}>
+    <Link
+      href="/play/bracket"
+      className={styles.entry}
+      // Étape « bracket » du guide : seulement en période NBA Cup (sinon sautée).
+      data-tour={data.competitionType === "NBA_CUP" ? TOUR_TARGETS.bracketEntry : undefined}
+    >
       <span className={styles.label}>Bracket</span>
       {pendingCount > 0 && (
         <span className={styles.badgeCount} aria-hidden="true">

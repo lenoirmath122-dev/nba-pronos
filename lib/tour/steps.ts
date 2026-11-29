@@ -1,7 +1,8 @@
 // Visite guidée « projecteur » (chantier CHANTIER_GUIDE_INTERACTIF) : types et
-// structure des étapes. Le moteur (components/tour/GuidedTour.tsx) ne connaît
-// que ces types ; les étapes réelles de /play et /play/results arrivent aux
-// lots 2 et 3.
+// étapes. Le moteur (components/tour/GuidedTour.tsx) ne connaît que ces types.
+// Lot 2 : étapes 1-6 sur /play. Lot 3 : étapes 7-10 (Résultats, navigation).
+
+import { MARGIN_BONUS_DISPLAY_TIERS, MATCH_WINNER_POINTS } from "@/lib/scoring/engine";
 
 /** Ce que le guide sait du joueur pour décider d'afficher une étape. */
 export type TourContext = {
@@ -19,8 +20,17 @@ type TourStepBase = {
   target: string;
   title: string;
   body: string;
-  /** Étape masquée quand la condition est fausse (ex. hors période NBA Cup). */
+  /** Étape masquée quand la condition est fausse. */
   when?: (context: TourContext) => boolean;
+  /**
+   * Cible absente (aucun match pronostiquable) : l'étape se joue sur le match
+   * générique (DemoMatchCard), gestes jamais enregistrés.
+   */
+  demo?: boolean;
+  /** Texte en mode démo, à la place de `body`. */
+  demoBody?: string;
+  /** Cible absente : l'étape est sautée sans rien montrer (ex. bracket hors NBA Cup). */
+  optional?: boolean;
 };
 
 /** Étape d'explication : on avance avec le bouton (« OK » par défaut). */
@@ -35,18 +45,115 @@ export type TourActionStep = TourStepBase & {
   advanceOn: TourEventName;
 };
 
-export type TourStep = TourInfoStep | TourActionStep;
+/**
+ * Étape à deux choix (« Valider maintenant » / « Plus tard ») : le premier
+ * envoie `requestEvent` à l'élément éclairé (qui ouvre sa propre confirmation),
+ * on avance quand `advanceOn` arrive ; « Plus tard » avance directement.
+ * En mode démo, simple étape « OK » (rien à valider).
+ */
+export type TourChoiceStep = TourStepBase & {
+  kind: "choice";
+  primaryLabel: string;
+  guestPrimaryLabel?: string;
+  laterLabel: string;
+  requestEvent: TourEventName;
+  advanceOn: TourEventName;
+};
 
-/** Événements émis par les composants pour faire avancer une étape action. */
+export type TourStep = TourInfoStep | TourActionStep | TourChoiceStep;
+
+/** Événements entre les composants de l'appli et le guide. */
 export const TOUR_EVENTS = {
   winnerPicked: "tour:winner-picked",
   marginPicked: "tour:margin-picked",
+  /** Envoyé PAR le guide à l'élément éclairé : « ouvre ta confirmation de validation ». */
+  validateRequest: "tour:validate-request",
+  pronoValidated: "tour:prono-validated",
+  /** Un invité a tenté de valider : le parcours d'inscription prend la main, guide terminé. */
+  guestValidateAttempt: "tour:guest-validate-attempt",
 } as const;
 
 export type TourEventName = (typeof TOUR_EVENTS)[keyof typeof TOUR_EVENTS];
 
-/** Étapes de la visite de /play. Vide au lot 1 (moteur seul) ; remplies aux lots 2-3. */
-export const PLAY_TOUR_STEPS: readonly TourStep[] = [];
+/** Valeurs `data-tour` posées dans l'appli (une seule source pour les composants et les étapes). */
+export const TOUR_TARGETS = {
+  matchCard: "match-card",
+  matchWinner: "match-winner",
+  matchMargin: "match-margin",
+  matchBareme: "match-bareme",
+  matchValidate: "match-validate",
+  bracketEntry: "bracket-entry",
+} as const;
+
+const maxMarginBonus = MARGIN_BONUS_DISPLAY_TIERS[0]?.points ?? 0;
+
+/** Étapes de la visite de /play (lot 2 : 1-6). */
+export const PLAY_TOUR_STEPS: readonly TourStep[] = [
+  {
+    id: "match-card",
+    route: "/play",
+    target: TOUR_TARGETS.matchCard,
+    kind: "info",
+    title: "Chaque soir, tes pronos",
+    body: "Pour chaque match NBA, tu choisis le vainqueur et l'écart de points. On te montre sur ce match.",
+    demo: true,
+    demoBody:
+      "Pour chaque match NBA, tu choisis le vainqueur et l'écart de points. Pas de match ouvert en ce moment : on s'entraîne sur un match d'exemple, rien n'est enregistré.",
+  },
+  {
+    id: "match-winner",
+    route: "/play",
+    target: TOUR_TARGETS.matchWinner,
+    kind: "action",
+    advanceOn: TOUR_EVENTS.winnerPicked,
+    title: "Qui gagne ?",
+    body: "Touche l'équipe qui, selon toi, va gagner.",
+    demo: true,
+  },
+  {
+    id: "match-margin",
+    route: "/play",
+    target: TOUR_TARGETS.matchMargin,
+    kind: "action",
+    advanceOn: TOUR_EVENTS.marginPicked,
+    title: "De combien ?",
+    body: "Choisis l'écart avec « + » et « − », ou touche la case pour taper un nombre.",
+    demo: true,
+  },
+  {
+    id: "match-bareme",
+    route: "/play",
+    target: TOUR_TARGETS.matchBareme,
+    kind: "info",
+    title: "Le barème",
+    body: `Bon vainqueur : ${MATCH_WINNER_POINTS} pts. Plus l'écart est juste, plus tu gagnes de bonus (jusqu'à +${maxMarginBonus}). Ce bouton « ? » te le rappelle à tout moment.`,
+  },
+  {
+    id: "match-validate",
+    route: "/play",
+    target: TOUR_TARGETS.matchValidate,
+    kind: "choice",
+    primaryLabel: "Valider maintenant",
+    guestPrimaryLabel: "Valider (crée ton compte)",
+    laterLabel: "Plus tard",
+    requestEvent: TOUR_EVENTS.validateRequest,
+    advanceOn: TOUR_EVENTS.pronoValidated,
+    title: "Valider ou garder en brouillon",
+    body: "Un prono validé n'est plus modifiable. Tu peux aussi l'enregistrer en brouillon et le valider plus tard, avant le coup d'envoi.",
+    demo: true,
+    demoBody:
+      "Sur un vrai match, tu valides ici ton prono (il n'est alors plus modifiable) ou tu le gardes en brouillon jusqu'au coup d'envoi.",
+  },
+  {
+    id: "bracket-entry",
+    route: "/play",
+    target: TOUR_TARGETS.bracketEntry,
+    kind: "info",
+    title: "Le bracket NBA Cup",
+    body: "Pronostique aussi tout le tableau de la NBA Cup, des quarts à la finale. C'est par ici.",
+    optional: true,
+  },
+];
 
 export function tourTargetSelector(target: string): string {
   return `[data-tour="${target}"]`;
