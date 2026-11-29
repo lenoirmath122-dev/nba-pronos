@@ -12,7 +12,13 @@
   pointer-events: auto;
 }
 
-.card {
+/* Opaque (contrairement à .glass-card, translucide) : la page vide en
+   dessous ne doit pas transparaître. Sélecteur à 2 classes pour passer
+   devant .glass-card quel que soit l'ordre des feuilles. */
+.wrap .card {
+  background: var(--color-surface-raised);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   box-shadow: var(--elevation-arena);
 }
 
