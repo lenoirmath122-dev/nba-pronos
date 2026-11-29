@@ -47,6 +47,13 @@ describe("PLAY_TOUR_STEPS", () => {
     }
   });
 
+  it("écart : le geste fait apparaître « Continuer » (on peut ajuster plusieurs fois)", () => {
+    const margin = PLAY_TOUR_STEPS.find((step) => step.id === "match-margin");
+    expect(margin?.kind === "action" && margin.confirmGesture).toBe(true);
+    const winner = PLAY_TOUR_STEPS.find((step) => step.id === "match-winner");
+    expect(winner?.kind === "action" && winner.confirmGesture).toBeFalsy();
+  });
+
   it("invité : libellé de validation qui annonce la création de compte", () => {
     const validate = PLAY_TOUR_STEPS.find((step) => step.id === "match-validate");
     expect(validate?.kind).toBe("choice");

@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { FocusTrap } from "@/components/ui/FocusTrap";
 import { bubbleMaxHeight, placeBubble, spotlightBox, type Box, type Viewport } from "@/lib/tour/geometry";
 import {
@@ -10,6 +10,7 @@ import {
   isTourDisabled,
   markTourBracketSeen,
   parseTourProgress,
+  previousTourIndex,
   readTourRaw,
   resolveTourStartIndex,
   subscribeTourStorage,
@@ -62,6 +63,7 @@ type GuidedTourProps = {
 
 export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
   const pathname = usePathname();
+  const router = useRouter();
   // `undefined` = rendu serveur / hydratation : on ne sait pas encore, on ne montre rien.
   const raw = useSyncExternalStore(subscribeTourStorage, readTourRaw, () => undefined);
   const disabled = useSyncExternalStore(subscribeTourStorage, isTourDisabled, () => true);
@@ -70,6 +72,20 @@ export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
   // type se jouent sur la maquette correspondante.
   const [demoKinds, setDemoKinds] = useState<Record<DemoKind, boolean>>({ match: false, result: false });
   const stepIds = useMemo(() => steps.map((step) => step.id), [steps]);
+  // Mémoire de la visite en cours (pas du stockage : sans gravité si perdue).
+  // Étapes facultatives sautées faute de cible : sautées aussi en reculant.
+  const [skippedIds, setSkippedIds] = useState<ReadonlySet<string>>(() => new Set());
+  // Étape la plus loin atteinte : en dessous, une étape geste est déjà faite
+  // et propose « Continuer » (le geste reste possible).
+  const [furthestIndex, setFurthestIndex] = useState(0);
+  // Dernier mouvement = « Retour » : une étape facultative sans cible recule encore.
+  const [goingBack, setGoingBack] = useState(false);
+  // Choix faits sur le match d'exemple, gardés même quand la carte se démonte
+  // (étapes 6 et plus, puis « Retour »).
+  const [demoPick, setDemoPick] = useState<DemoPick>({ winner: null, margin: null });
+  // Page quittée par « Retour » : l'étape « va sur cette page » (7) ne doit
+  // pas se revalider tant qu'on n'en est pas sorti.
+  const backFromPathRef = useRef<string | null>(null);
 
   const index =
     raw === undefined ? null : resolveTourStartIndex({ disabled, progress: parseTourProgress(raw), stepIds });
@@ -77,9 +93,37 @@ export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
   const advance = useCallback(() => {
     if (index === null) return;
     const next = advanceTourProgress(index, stepIds);
+    setGoingBack(false);
+    setFurthestIndex((current) => Math.max(current, index + 1));
     writeTourProgress(next);
     if (next.status === "done") onEnd?.("done");
   }, [index, stepIds, onEnd]);
+
+  const back = useCallback(() => {
+    if (index === null) return;
+    const previous = previousTourIndex(index, stepIds, skippedIds);
+    if (previous === null) return;
+    setGoingBack(true);
+    setFurthestIndex((current) => Math.max(current, index));
+    writeTourProgress({ status: "in-progress", stepId: stepIds[previous] });
+    const route = steps[previous].route;
+    if (route !== "*" && route !== pathname) {
+      backFromPathRef.current = pathname;
+      router.push(route);
+    }
+  }, [index, stepIds, skippedIds, steps, pathname, router]);
+
+  // Étape facultative sans cible : sautée dans le sens du mouvement.
+  const skipOptional = useCallback(() => {
+    if (index === null) return;
+    if (goingBack) {
+      back();
+      return;
+    }
+    const id = stepIds[index];
+    setSkippedIds((current) => new Set(current).add(id));
+    advance();
+  }, [index, stepIds, goingBack, back, advance]);
 
   const skip = useCallback(() => {
     writeTourProgress({ status: "skipped" });
@@ -94,7 +138,8 @@ export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
   const currentStep = index === null ? undefined : steps[index];
   const routeToReach = currentStep?.kind === "action" ? currentStep.advanceOnRoute : undefined;
   useEffect(() => {
-    if (routeToReach && pathname === routeToReach) advance();
+    if (backFromPathRef.current !== null && backFromPathRef.current !== pathname) backFromPathRef.current = null;
+    if (routeToReach && pathname === routeToReach && backFromPathRef.current !== pathname) advance();
   }, [routeToReach, pathname, advance]);
 
   // Invité qui valide un prono : l'inscription (PendingActionReplay) prend la
@@ -117,6 +162,7 @@ export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
   // étapes intermédiaires de la même page) pour garder le vainqueur choisi.
   const lastMatchDemoIndex = steps.findLastIndex((candidate) => candidate.demo === "match");
   const winnerStepIndex = steps.findIndex((candidate) => candidate.id === "match-winner");
+  const canGoBack = previousTourIndex(index, stepIds, skippedIds) !== null;
   const showMatchDemo = demoKinds.match && index <= lastMatchDemoIndex;
   const showResultDemo = demoKinds.result && step.demo === "result";
   const stepDemo = step.demo !== undefined && demoKinds[step.demo];
@@ -125,7 +171,12 @@ export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
   return createPortal(
     <div className={styles.root}>
       {showMatchDemo ? (
-        <DemoMatchCard revealPicked={winnerStepIndex !== -1 && index > winnerStepIndex} hidden={paused} />
+        <DemoMatchCard
+          revealPicked={winnerStepIndex !== -1 && index > winnerStepIndex}
+          hidden={paused}
+          pick={demoPick}
+          onPick={setDemoPick}
+        />
       ) : null}
       {showResultDemo ? <DemoResultRow hidden={paused} /> : null}
       {paused ? null : (
@@ -136,9 +187,11 @@ export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
           total={steps.length}
           demo={stepDemo}
           isGuest={isGuest}
+          revisit={index < furthestIndex}
           onAdvance={advance}
+          onBack={canGoBack ? back : undefined}
           onSkip={skip}
-          onMissing={enterDemo && !stepDemo ? enterDemo : step.optional ? advance : undefined}
+          onMissing={enterDemo && !stepDemo ? enterDemo : step.optional ? skipOptional : undefined}
         />
       )}
     </div>,
@@ -147,6 +200,8 @@ export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
 }
 
 type DemoKind = NonNullable<TourStep["demo"]>;
+
+export type DemoPick = { winner: string | null; margin: number | null };
 
 type Layout = { rect: Box | null; viewport: Viewport };
 
@@ -239,23 +294,42 @@ type TourStepViewProps = {
   /** Étape jouée sur le match générique. */
   demo: boolean;
   isGuest: boolean;
+  /** Étape déjà passée (on y est revenu par « Retour ») : geste déjà fait. */
+  revisit: boolean;
   onAdvance: () => void;
+  /** Absent sur la première étape. */
+  onBack: (() => void) | undefined;
   onSkip: () => void;
   /** Cible absente après un court délai : bascule démo ou étape sautée. */
   onMissing: (() => void) | undefined;
 };
 
-function TourStepView({ step, position, total, demo, isGuest, onAdvance, onSkip, onMissing }: TourStepViewProps) {
+function TourStepView({
+  step,
+  position,
+  total,
+  demo,
+  isGuest,
+  revisit,
+  onAdvance,
+  onBack,
+  onSkip,
+  onMissing,
+}: TourStepViewProps) {
   const { layout, timedOut } = useTargetLayout(step.target, onMissing);
   const rect = layout?.rect ?? null;
+  // Geste fait sur une étape `confirmGesture` : « Continuer » apparaît.
+  const [gestureMade, setGestureMade] = useState(false);
 
   // Étape geste ou choix : le composant signale que c'est fait.
   const advanceOn = step.kind === "info" ? null : (step.advanceOn ?? null);
+  const confirmGesture = step.kind === "action" && step.confirmGesture === true;
   useEffect(() => {
     if (!advanceOn) return;
-    window.addEventListener(advanceOn, onAdvance);
-    return () => window.removeEventListener(advanceOn, onAdvance);
-  }, [advanceOn, onAdvance]);
+    const onEvent = confirmGesture ? () => setGestureMade(true) : onAdvance;
+    window.addEventListener(advanceOn, onEvent);
+    return () => window.removeEventListener(advanceOn, onEvent);
+  }, [advanceOn, confirmGesture, onAdvance]);
 
   // Bracket NBA Cup montré par le guide : plus besoin de la popup NBA Cup.
   const targetShown = rect !== null;
@@ -271,6 +345,8 @@ function TourStepView({ step, position, total, demo, isGuest, onAdvance, onSkip,
   const spot = rect ? spotlightBox(rect, layout.viewport) : null;
   // Sans cible, une étape geste ne peut pas se faire : elle devient une étape « OK ».
   const waitsForGesture = step.kind === "action" && spot !== null;
+  // Geste déjà fait (ou revisité) : on peut continuer, ou le refaire / l'ajuster.
+  const canContinue = !waitsForGesture || gestureMade || revisit;
   // Choix réel seulement sur un vrai match éclairé ; en démo il n'y a rien à valider.
   const offersChoice = step.kind === "choice" && spot !== null && !demo;
   const okLabel = step.kind === "info" ? (step.okLabel ?? "OK") : step.kind === "choice" && demo ? "OK" : "Continuer";
@@ -340,7 +416,11 @@ function TourStepView({ step, position, total, demo, isGuest, onAdvance, onSkip,
           {body}
         </p>
         {waitsForGesture ? (
-          <p className={styles.hint}>À toi de jouer : fais-le sur l&apos;élément éclairé.</p>
+          <p className={styles.hint}>
+            {canContinue
+              ? "Ajuste si tu veux, puis « Continuer »."
+              : "À toi de jouer : fais-le sur l'élément éclairé."}
+          </p>
         ) : null}
         {/* Ordre DOM : action principale d'abord (FocusTrap y met le focus),
             « Passer » affiché en dessous / à gauche par le CSS. */}
@@ -352,23 +432,35 @@ function TourStepView({ step, position, total, demo, isGuest, onAdvance, onSkip,
             <button type="button" className={styles.secondary} onClick={onAdvance}>
               {step.laterLabel}
             </button>
-            <button type="button" className={styles.skip} onClick={onSkip}>
-              Passer le guide
-            </button>
+            <TourLinks onBack={onBack} onSkip={onSkip} />
           </div>
         ) : (
           <div className={styles.actions}>
-            {waitsForGesture ? null : (
+            {canContinue ? (
               <button type="button" className={styles.primary} onClick={onAdvance}>
-                {okLabel}
+                {waitsForGesture ? "Continuer" : okLabel}
               </button>
-            )}
-            <button type="button" className={styles.skip} onClick={onSkip}>
-              Passer le guide
-            </button>
+            ) : null}
+            <TourLinks onBack={onBack} onSkip={onSkip} />
           </div>
         )}
       </FocusTrap>
     </>
+  );
+}
+
+/** Liens discrets sous la bulle : « Retour » (sauf étape 1) et « Passer le guide ». */
+function TourLinks({ onBack, onSkip }: { onBack: (() => void) | undefined; onSkip: () => void }) {
+  return (
+    <div className={styles.links}>
+      {onBack ? (
+        <button type="button" className={styles.skip} onClick={onBack}>
+          Retour
+        </button>
+      ) : null}
+      <button type="button" className={styles.skip} onClick={onSkip}>
+        Passer le guide
+      </button>
+    </div>
   );
 }

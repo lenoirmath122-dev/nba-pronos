@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import { TeamLogo } from "@/components/ui/TeamLogo";
 import { MarginStepper } from "@/components/play/MarginStepper";
 import { emitTourEvent, TOUR_EVENTS, TOUR_TARGETS } from "@/lib/tour/steps";
 import row from "@/components/play/UpcomingRow.module.css";
+import type { DemoPick } from "./GuidedTour";
 import styles from "./DemoMatchCard.module.css";
 
 // Match générique de la visite guidée : affiché par le guide (par-dessus la
@@ -22,11 +22,13 @@ type DemoMatchCardProps = {
   /** Reprise d'une étape après le choix du vainqueur : la carte l'affiche déjà fait. */
   revealPicked: boolean;
   hidden: boolean;
+  /** Vainqueur et écart choisis, gardés par le guide d'une étape à l'autre (« Retour » compris). */
+  pick: DemoPick;
+  onPick: (pick: DemoPick) => void;
 };
 
-export function DemoMatchCard({ revealPicked, hidden }: DemoMatchCardProps) {
-  const [winner, setWinner] = useState<string | null>(null);
-  const [margin, setMargin] = useState<number | null>(null);
+export function DemoMatchCard({ revealPicked, hidden, pick, onPick }: DemoMatchCardProps) {
+  const { winner, margin } = pick;
   const shownWinner = winner ?? (revealPicked ? DEMO_TEAMS[0].id : null);
 
   return (
@@ -46,7 +48,7 @@ export function DemoMatchCard({ revealPicked, hidden }: DemoMatchCardProps) {
                   aria-pressed={shownWinner === team.id}
                   aria-label={team.name}
                   onClick={() => {
-                    setWinner(team.id);
+                    onPick({ winner: team.id, margin });
                     emitTourEvent(TOUR_EVENTS.winnerPicked);
                   }}
                 >
@@ -62,7 +64,7 @@ export function DemoMatchCard({ revealPicked, hidden }: DemoMatchCardProps) {
                 <MarginStepper
                   value={margin}
                   onChange={(next) => {
-                    setMargin(next);
+                    onPick({ winner: shownWinner, margin: next });
                     if (next !== null) emitTourEvent(TOUR_EVENTS.marginPicked);
                   }}
                 />

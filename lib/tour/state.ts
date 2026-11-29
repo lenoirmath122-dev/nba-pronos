@@ -67,6 +67,21 @@ export function advanceTourProgress(index: number, stepIds: readonly string[]): 
   return next === undefined ? { status: "done" } : { status: "in-progress", stepId: next };
 }
 
+/**
+ * Bouton « Retour » : étape précédente, en sautant celles passées faute de
+ * cible (bracket hors NBA Cup, ligues sans ligue). `null` s'il n'y en a pas.
+ */
+export function previousTourIndex(
+  index: number,
+  stepIds: readonly string[],
+  skippedIds: ReadonlySet<string>
+): number | null {
+  for (let candidate = Math.min(index, stepIds.length) - 1; candidate >= 0; candidate -= 1) {
+    if (!skippedIds.has(stepIds[candidate])) return candidate;
+  }
+  return null;
+}
+
 // --- Accès au stockage (navigateur) -----------------------------------------
 
 const listeners = new Set<() => void>();

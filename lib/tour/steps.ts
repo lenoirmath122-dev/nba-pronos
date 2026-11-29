@@ -51,6 +51,11 @@ export type TourActionStep = TourStepBase & {
   kind: "action";
   advanceOn?: TourEventName;
   advanceOnRoute?: string;
+  /**
+   * Le geste n'avance pas tout seul : il fait apparaître « Continuer », et le
+   * joueur peut encore ajuster (écart : plusieurs appuis sur + / −, saisie).
+   */
+  confirmGesture?: boolean;
 };
 
 /**
@@ -128,6 +133,7 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     target: TOUR_TARGETS.matchMargin,
     kind: "action",
     advanceOn: TOUR_EVENTS.marginPicked,
+    confirmGesture: true,
     title: "De combien ?",
     body: "Choisis l'écart avec « + » et « − », ou touche la case pour taper un nombre.",
     demo: "match",

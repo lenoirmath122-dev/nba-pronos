@@ -116,7 +116,14 @@
   margin-top: var(--space-2);
 }
 
-.choices .skip {
+/* « Retour » et « Passer le guide » côte à côte, en liens discrets. */
+.links {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.choices .links {
   align-self: center;
 }
 

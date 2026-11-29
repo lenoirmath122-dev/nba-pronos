@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   advanceTourProgress,
   isTourPendingFrom,
+  previousTourIndex,
   parseTourProgress,
   resolveTourStartIndex,
   serializeTourProgress,
@@ -124,5 +125,34 @@ describe("isTourPendingFrom (les popups attendent la fin du guide)", () => {
     expect(isTourPendingFrom("done", false)).toBe(false);
     expect(isTourPendingFrom("skipped", false)).toBe(false);
     expect(isTourPendingFrom(null, true)).toBe(false);
+  });
+});
+
+describe("previousTourIndex (bouton « Retour »)", () => {
+  const ids = ["a", "b", "bracket", "c", "leagues", "d"];
+  const none = new Set<string>();
+
+  it("étape précédente, aucune avant la première", () => {
+    expect(previousTourIndex(3, ids, none)).toBe(2);
+    expect(previousTourIndex(1, ids, none)).toBe(0);
+    expect(previousTourIndex(0, ids, none)).toBeNull();
+  });
+
+  it("saute en reculant les étapes facultatives sautées en avançant", () => {
+    const skipped = new Set(["bracket", "leagues"]);
+    expect(previousTourIndex(3, ids, skipped)).toBe(1);
+    expect(previousTourIndex(5, ids, skipped)).toBe(3);
+  });
+
+  it("aucune étape restante si toutes celles d'avant sont sautées", () => {
+    expect(previousTourIndex(1, ids, new Set(["a"]))).toBeNull();
+  });
+
+  it("l'avancement mémorisé suit le retour", () => {
+    const back = previousTourIndex(4, ids, none);
+    expect(back).toBe(3);
+    const progress: TourProgress = { status: "in-progress", stepId: ids[back ?? 0] };
+    expect(serializeTourProgress(progress)).toBe("step:c");
+    expect(resolveTourStartIndex({ disabled: false, progress: parseTourProgress("step:c"), stepIds: ids })).toBe(3);
   });
 });
