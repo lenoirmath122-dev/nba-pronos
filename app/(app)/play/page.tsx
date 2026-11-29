@@ -15,6 +15,7 @@ import { BeyondWindowSection } from "@/components/play/BeyondWindowSection";
 import { maxBetPoints as maxBetPointsFor } from "@/components/play/betSlot";
 import { LiveTicker } from "@/components/play/LiveTicker";
 import { formatPronoRecap } from "@/lib/labels/pronos";
+import { TOUR_TARGETS } from "@/lib/tour/steps";
 import styles from "./page.module.css";
 
 // Onglet "Mes pronos" (à suivre) — SPEC_REFONTE_ONGLET_JOUER_V0_1 §3.
@@ -79,7 +80,11 @@ export default async function PlayUpcomingPage() {
       <div className={`${styles.header} glass-card`}>
         <div className={styles.titleRow}>
           <h1 className={styles.title}>Jouer</h1>
-          <RuleHelpButton title="Barème par match" label="Comment sont notés les pronos">
+          <RuleHelpButton
+            title="Barème par match"
+            label="Comment sont notés les pronos"
+            tourTarget={TOUR_TARGETS.matchBareme}
+          >
             <MatchBaremeGrid />
           </RuleHelpButton>
         </div>

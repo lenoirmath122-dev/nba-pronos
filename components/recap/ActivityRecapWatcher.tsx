@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ACTIVITY_RECAP_SEEN_KEY, fetchSeenState, saveSeenState } from "@/lib/seen/store";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import { useIsValidatedDialogOpen } from "@/components/ui/ValidatedDialog";
-import { useIsWeeklyPopupOpen, useSetRecapOpen } from "@/components/weeklyPopup/WeeklyPopupProvider";
+import { useIsGuidedTourOpen, useIsWeeklyPopupOpen, useSetRecapOpen } from "@/components/weeklyPopup/WeeklyPopupProvider";
 import { getActivityRecap, type ActivityRecap } from "@/lib/actions/activity-recap";
 import { summarizeRecap } from "@/lib/recap/summary";
 import { ActivityRecapCard } from "./ActivityRecapCard";
@@ -49,6 +49,7 @@ export function ActivityRecapWatcher() {
   const [pending, setPending] = useState<ActivityRecap | null>(null);
   const validatedDialogOpen = useIsValidatedDialogOpen();
   const weeklyPopupOpen = useIsWeeklyPopupOpen();
+  const tourOpen = useIsGuidedTourOpen();
   const setRecapOpen = useSetRecapOpen();
   const openRef = useRef(false);
   const lastCheckRef = useRef(0);
@@ -117,7 +118,7 @@ export function ActivityRecapWatcher() {
     setRecapOpen(false);
   }, [pending, setRecapOpen]);
 
-  if (!pending || validatedDialogOpen || weeklyPopupOpen) return null;
+  if (!pending || validatedDialogOpen || weeklyPopupOpen || tourOpen) return null;
 
   return (
     <ModalDialog title="Depuis ta dernière visite" onClose={finish}>

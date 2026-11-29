@@ -24,6 +24,9 @@ export const test = base.extend({
         window.localStorage.setItem("onboarding-guide:disabled", "1");
         // Popup « Remplis ton bracket NBA Cup » : même raison.
         window.localStorage.setItem("nba-cup-popup:disabled", "1");
+        // Visite guidée « projecteur » (components/tour) : son calque bloque
+        // les clics hors de l'élément éclairé.
+        window.localStorage.setItem("tour:disabled", "1");
       } catch {
         // about:blank et autres origines opaques : pas de stockage, rien à couper.
       }

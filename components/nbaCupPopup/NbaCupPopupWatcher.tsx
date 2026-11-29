@@ -6,9 +6,11 @@ import { usePathname } from "next/navigation";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import { useIsValidatedDialogOpen } from "@/components/ui/ValidatedDialog";
 import {
+  useIsGuidedTourOpen,
   useIsOnboardingGuideOpen,
   useSetNbaCupPopupOpen,
 } from "@/components/weeklyPopup/WeeklyPopupProvider";
+import { isTourBracketSeen } from "@/lib/tour/state";
 import { getMyNbaCupPopup } from "@/lib/actions/nba-cup-popup";
 import type { NbaCupPopupAudience, NbaCupPopupState } from "@/lib/nbaCupPopup/eligibility";
 import {
@@ -81,6 +83,7 @@ export function NbaCupPopupWatcher() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const validatedDialogOpen = useIsValidatedDialogOpen();
   const onboardingOpen = useIsOnboardingGuideOpen();
+  const tourOpen = useIsGuidedTourOpen();
   const setProviderOpen = useSetNbaCupPopupOpen();
   const pathname = usePathname();
   const pathnameRef = useRef(pathname);
@@ -89,7 +92,8 @@ export function NbaCupPopupWatcher() {
   }, [pathname]);
 
   const check = useCallback(async () => {
-    if (readLocal(NBA_CUP_POPUP_DISABLED_KEY) === "1") {
+    // Bracket déjà montré par la visite guidée (étape 6) : pas de popup en plus.
+    if (readLocal(NBA_CUP_POPUP_DISABLED_KEY) === "1" || isTourBracketSeen()) {
       setProviderOpen(false);
       return;
     }
@@ -133,7 +137,9 @@ export function NbaCupPopupWatcher() {
     [pending, setProviderOpen]
   );
 
-  if (!pending || validatedDialogOpen || onboardingOpen) return null;
+  if (!pending || validatedDialogOpen || onboardingOpen || tourOpen) return null;
+  // Étape 6 vue pendant que la popup attendait la fin du guide.
+  if (isTourBracketSeen()) return null;
   const remainingMs = Date.parse(pending.deadline) - nowMs;
   if (remainingMs <= 0) return null;
 

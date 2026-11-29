@@ -1,0 +1,32 @@
+/* Match générique du guide (DemoMatchCard.tsx), posé dans le calque du guide
+   (GuidedTour.module.css .root, pointer-events: none) : la carte réactive les
+   clics pour elle seule. Placée en haut de la colonne, sous l'en-tête. */
+.wrap {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 6rem);
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: calc(100% - var(--space-4) * 2);
+  max-width: calc(var(--layout-max-width) - var(--space-4) * 2);
+  pointer-events: auto;
+}
+
+/* Opaque (contrairement à .glass-card, translucide) : la page vide en
+   dessous ne doit pas transparaître. Sélecteur à 2 classes pour passer
+   devant .glass-card quel que soit l'ordre des feuilles. */
+.wrap .card {
+  background: var(--color-surface-raised);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: var(--elevation-arena);
+}
+
+.tag {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}

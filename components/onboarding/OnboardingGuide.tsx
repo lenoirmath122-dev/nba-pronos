@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Backdrop } from "@/components/ui/Backdrop";
 import { FocusTrap } from "@/components/ui/FocusTrap";
 import { useIsValidatedDialogOpen } from "@/components/ui/ValidatedDialog";
-import { useSetOnboardingGuideOpen } from "@/components/weeklyPopup/WeeklyPopupProvider";
+import { useIsGuidedTourOpen, useSetOnboardingGuideOpen } from "@/components/weeklyPopup/WeeklyPopupProvider";
 import { detectInstallPlatform, ensurePushSubscribed, isStandalone, pushSupported } from "@/lib/push/client";
 import { resolveOnboarding, type InstallPlatform, type OnboardingState } from "@/lib/push/onboarding";
 import styles from "./OnboardingGuide.module.css";
@@ -95,7 +95,10 @@ export function OnboardingGuide() {
   // La popup NBA Cup passe après le guide (choix de l'utilisateur, 28/11/2026) :
   // « occupé » tant que le guide n'est pas résolu, puis tant qu'il est affiché.
   const setGuideOpen = useSetOnboardingGuideOpen();
-  const guideOpen = !settled || (resolved !== null && !closed);
+  // Visite guidée de /play d'abord : tant qu'elle n'est pas finie, ce guide
+  // attend (et reste « occupé » pour que la popup NBA Cup attende aussi).
+  const tourOpen = useIsGuidedTourOpen();
+  const guideOpen = tourOpen || !settled || (resolved !== null && !closed);
   useEffect(() => {
     setGuideOpen(guideOpen);
   }, [guideOpen, setGuideOpen]);
@@ -126,7 +129,7 @@ export function OnboardingGuide() {
     };
   }, []);
 
-  if (!resolved || closed || validatedDialogOpen) return null;
+  if (!resolved || closed || validatedDialogOpen || tourOpen) return null;
   const { state, platform } = resolved;
 
   function close() {

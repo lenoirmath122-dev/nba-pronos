@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NewsIcon, PlayIcon, RankingIcon, ChatIcon, ProfileIcon } from "@/components/icons/nav-icons";
 import { useRequireAuth } from "@/components/auth/AuthGateProvider";
+import { TOUR_TARGETS } from "@/lib/tour/steps";
 import styles from "./TabBar.module.css";
 
 // Barre d'onglets de l'invité : même navigation que le joueur (mêmes onglets,
@@ -44,7 +45,7 @@ export function GuestTabBar() {
   }
 
   return (
-    <nav className={styles.bar} aria-label="Navigation principale">
+    <nav className={styles.bar} aria-label="Navigation principale" data-tour={TOUR_TARGETS.tabBar}>
       {tabLink(OPEN_TABS[0])}
       {gatedTab("Actualité", NewsIcon)}
       {tabLink(OPEN_TABS[1])}

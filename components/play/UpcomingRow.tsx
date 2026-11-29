@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { UpcomingMatchRow as UpcomingMatchRowData } from "@/lib/queries/play";
 import { TeamLogo } from "@/components/ui/TeamLogo";
 import { useValidatedDialog } from "@/components/ui/ValidatedDialog";
@@ -18,6 +18,7 @@ import { MatchBetZone } from "./MatchBetZone";
 import { OthersOnMatch } from "./OthersOnMatch";
 import { useMatchPronoForm, type ValidatedPick } from "./useMatchPronoForm";
 import { PendingLabel, ValidateConfirmDialog } from "./ValidateConfirmDialog";
+import { emitTourEvent, TOUR_EVENTS, TOUR_TARGETS } from "@/lib/tour/steps";
 import styles from "./UpcomingRow.module.css";
 
 // Ligne de match pas encore verrouillé — ex-components/matches/MatchRow.tsx,
@@ -137,6 +138,19 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
   } = useMatchPronoForm(match, (pick) => {
     showValidatedProno(pick);
     flash();
+    emitTourEvent(TOUR_EVENTS.pronoValidated);
+  });
+
+  // Visite guidée (lib/tour) : « Valider maintenant » dans la bulle ouvre la
+  // même confirmation que le bouton « Valider le prono » de cette carte. Le
+  // guide envoie l'événement à l'élément éclairé, donc à cette seule carte.
+  const actionsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = actionsRef.current;
+    if (!element) return;
+    const open = () => setShowValidateConfirm(true);
+    element.addEventListener(TOUR_EVENTS.validateRequest, open);
+    return () => element.removeEventListener(TOUR_EVENTS.validateRequest, open);
   });
 
   // Repère de verrouillage — ticking en permanence désormais (plus de ligne
@@ -171,6 +185,9 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
     !match.betSlot.hasBetOnThisMatch &&
     match.betSlot.usedSlots >= match.betSlot.totalSlots;
   const shortTeamName = match.homeTeam.name.split(" ").at(-1) ?? match.homeTeam.name;
+  // Repères du guide sur les seules cartes encore pronostiquables : le guide
+  // éclaire la première (querySelector), jamais une carte déjà validée.
+  const tourable = !validatedPick && !isReadOnly;
 
   const participation = (
     <ParticipationTrigger
@@ -183,7 +200,10 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
   );
 
   return (
-    <div id={`match-${match.matchId}`} className={`${styles.row} glass-card${flashing ? ` ${flashStyles.flash}` : ""}`}>
+    <div
+      id={`match-${match.matchId}`}
+      data-tour={tourable ? TOUR_TARGETS.matchCard : undefined}
+      className={`${styles.row} glass-card${flashing ? ` ${flashStyles.flash}` : ""}`}>
       <div className={styles.header}>
         <div className={styles.kickoffRow}>
           {/* Match du jour : jour NY (celui du tirage) + heure de Paris, avec
@@ -232,7 +252,7 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
             {/* Grille à 2 colonnes (équipe / équipe) — 16/09/2026 : le stepper
                 de l'équipe sélectionnée vit sur sa propre rangée, sous les 2
                 boutons, centré entre eux. */}
-            <div className={styles.teams}>
+            <div className={styles.teams} data-tour={tourable ? TOUR_TARGETS.matchWinner : undefined}>
               {[
                 { team: match.homeTeam, form: match.homeForm },
                 { team: match.awayTeam, form: match.awayForm },
@@ -243,7 +263,10 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
                   className={
                     winner === team.id ? `${styles.teamButton} ${styles.teamButtonSelected}` : styles.teamButton
                   }
-                  onClick={() => handleSelectTeam(team.id)}
+                  onClick={() => {
+                    handleSelectTeam(team.id);
+                    emitTourEvent(TOUR_EVENTS.winnerPicked);
+                  }}
                   disabled={isReadOnly}
                   aria-pressed={winner === team.id}
                   aria-label={form && form.last5.length > 0 ? `${team.name}, ${last5AriaLabel(form.last5)}` : team.name}
@@ -260,8 +283,14 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
             <div className={styles.iconColumn}>{participation}</div>
 
             {winner !== null && !isReadOnly && (
-              <div className={styles.stepperRow}>
-                <MarginStepper value={margin} onChange={setMargin} />
+              <div className={styles.stepperRow} data-tour={tourable ? TOUR_TARGETS.matchMargin : undefined}>
+                <MarginStepper
+                  value={margin}
+                  onChange={(next) => {
+                    setMargin(next);
+                    if (next !== null) emitTourEvent(TOUR_EVENTS.marginPicked);
+                  }}
+                />
               </div>
             )}
           </div>
@@ -276,7 +305,11 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
         {/* Brouillon/Valider n'apparaissent qu'une fois un vainqueur choisi
             (14/09/2026, à la demande de l'utilisateur), côte à côte. */}
         {winner !== null && !isReadOnly && (
-          <div className={styles.actions}>
+          <div
+            ref={actionsRef}
+            className={styles.actions}
+            data-tour={tourable ? TOUR_TARGETS.matchValidate : undefined}
+          >
             <button type="button" className={styles.secondary} onClick={handleSaveDraft} disabled={isPending}>
               {isPending && pendingAction === "draft" && !showValidateConfirm ? (
                 <PendingLabel label="Enregistrement…" />

@@ -16,10 +16,12 @@ import styles from "./RuleHelpButton.module.css";
 type RuleHelpButtonProps = {
   title: string;
   label?: string;
+  /** Repère `data-tour` du guide interactif (lib/tour/steps.ts). */
+  tourTarget?: string;
   children: React.ReactNode;
 };
 
-export function RuleHelpButton({ title, label = "Voir la règle", children }: RuleHelpButtonProps) {
+export function RuleHelpButton({ title, label = "Voir la règle", tourTarget, children }: RuleHelpButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -30,6 +32,7 @@ export function RuleHelpButton({ title, label = "Voir la règle", children }: Ru
         onClick={() => setIsOpen(true)}
         aria-label={label}
         title={label}
+        data-tour={tourTarget}
       >
         ?
       </button>
