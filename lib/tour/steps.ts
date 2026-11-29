@@ -1,6 +1,6 @@
 // Visite guidée « projecteur » (chantier CHANTIER_GUIDE_INTERACTIF) : types et
 // étapes. Le moteur (components/tour/GuidedTour.tsx) ne connaît que ces types.
-// Lot 2 : étapes 1-6 sur /play. Lot 3 : étapes 7-10 (Résultats, navigation).
+// Étapes 1-6 sur /play, 7-9 sur /play/results, 10 sur n'importe quelle page.
 
 import { MARGIN_BONUS_DISPLAY_TIERS, MATCH_WINNER_POINTS } from "@/lib/scoring/engine";
 
@@ -20,13 +20,17 @@ type TourStepBase = {
   target: string;
   title: string;
   body: string;
+  /** Texte pour un invité, à la place de `body`. */
+  guestBody?: string;
   /** Étape masquée quand la condition est fausse. */
   when?: (context: TourContext) => boolean;
   /**
-   * Cible absente (aucun match pronostiquable) : l'étape se joue sur le match
-   * générique (DemoMatchCard), gestes jamais enregistrés.
+   * Cible absente : l'étape se joue sur une maquette rendue par le guide,
+   * gestes jamais enregistrés. `match` = match générique pronostiquable
+   * (DemoMatchCard, aucun match ouvert) ; `result` = rang Résultats d'exemple
+   * (DemoResultRow, aucun match terminé).
    */
-  demo?: boolean;
+  demo?: "match" | "result";
   /** Texte en mode démo, à la place de `body`. */
   demoBody?: string;
   /** Cible absente : l'étape est sautée sans rien montrer (ex. bracket hors NBA Cup). */
@@ -39,10 +43,14 @@ export type TourInfoStep = TourStepBase & {
   okLabel?: string;
 };
 
-/** Étape geste : on avance quand le composant émet `advanceOn` (emitTourEvent). */
+/**
+ * Étape geste : on avance quand le composant émet `advanceOn` (emitTourEvent),
+ * ou quand le joueur arrive sur la page `advanceOnRoute` (onglet touché).
+ */
 export type TourActionStep = TourStepBase & {
   kind: "action";
-  advanceOn: TourEventName;
+  advanceOn?: TourEventName;
+  advanceOnRoute?: string;
 };
 
 /**
@@ -83,11 +91,15 @@ export const TOUR_TARGETS = {
   matchBareme: "match-bareme",
   matchValidate: "match-validate",
   bracketEntry: "bracket-entry",
+  tabResults: "tab-results",
+  resultRow: "result-row",
+  leagueScope: "league-scope",
+  tabBar: "tab-bar",
 } as const;
 
 const maxMarginBonus = MARGIN_BONUS_DISPLAY_TIERS[0]?.points ?? 0;
 
-/** Étapes de la visite de /play (lot 2 : 1-6). */
+/** Étapes de la visite (1-6 /play, 7-9 /play/results, 10 partout). */
 export const PLAY_TOUR_STEPS: readonly TourStep[] = [
   {
     id: "match-card",
@@ -96,7 +108,7 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     kind: "info",
     title: "Chaque soir, tes pronos",
     body: "Pour chaque match NBA, tu choisis le vainqueur et l'écart de points. On te montre sur ce match.",
-    demo: true,
+    demo: "match",
     demoBody:
       "Pour chaque match NBA, tu choisis le vainqueur et l'écart de points. Pas de match ouvert en ce moment : on s'entraîne sur un match d'exemple, rien n'est enregistré.",
   },
@@ -108,7 +120,7 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     advanceOn: TOUR_EVENTS.winnerPicked,
     title: "Qui gagne ?",
     body: "Touche l'équipe qui, selon toi, va gagner.",
-    demo: true,
+    demo: "match",
   },
   {
     id: "match-margin",
@@ -118,7 +130,7 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     advanceOn: TOUR_EVENTS.marginPicked,
     title: "De combien ?",
     body: "Choisis l'écart avec « + » et « − », ou touche la case pour taper un nombre.",
-    demo: true,
+    demo: "match",
   },
   {
     id: "match-bareme",
@@ -140,7 +152,7 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     advanceOn: TOUR_EVENTS.pronoValidated,
     title: "Valider ou garder en brouillon",
     body: "Un prono validé n'est plus modifiable. Tu peux aussi l'enregistrer en brouillon et le valider plus tard, avant le coup d'envoi.",
-    demo: true,
+    demo: "match",
     demoBody:
       "Sur un vrai match, tu valides ici ton prono (il n'est alors plus modifiable) ou tu le gardes en brouillon jusqu'au coup d'envoi.",
   },
@@ -152,6 +164,46 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     title: "Le bracket NBA Cup",
     body: "Pronostique aussi tout le tableau de la NBA Cup, des quarts à la finale. C'est par ici.",
     optional: true,
+  },
+  {
+    id: "tab-results",
+    route: "/play",
+    target: TOUR_TARGETS.tabResults,
+    kind: "action",
+    advanceOnRoute: "/play/results",
+    title: "Tes résultats",
+    body: "Une fois le match commencé, ton prono passe dans « Résultats ». Touche l'onglet.",
+  },
+  {
+    id: "result-row",
+    route: "/play/results",
+    target: TOUR_TARGETS.resultRow,
+    kind: "info",
+    title: "Score, prono, points",
+    body: "Pour chaque match terminé : le score final, ton prono et les points gagnés. Touche la carte pour plus de détails.",
+    demo: "result",
+    demoBody:
+      "Pas encore de match terminé : voici un exemple. Tu y retrouves le score final, ton prono et les points gagnés.",
+  },
+  {
+    id: "league-scope",
+    route: "/play/results",
+    target: TOUR_TARGETS.leagueScope,
+    kind: "info",
+    title: "Entre amis",
+    body: "Filtre par ligue pour comparer tes pronos à ceux de tes amis.",
+    optional: true,
+  },
+  {
+    id: "tab-bar",
+    route: "*",
+    target: TOUR_TARGETS.tabBar,
+    kind: "info",
+    okLabel: "C'est parti",
+    title: "Le reste de l'appli",
+    body: "Actualité, classement, chat avec ta ligue et ton profil : tout est dans cette barre. Bon jeu !",
+    guestBody:
+      "Classement et chat sont ouverts à tous. Crée ton compte pour suivre l'actualité, rejoindre une ligue et garder tes pronos. Bon jeu !",
   },
 ];
 

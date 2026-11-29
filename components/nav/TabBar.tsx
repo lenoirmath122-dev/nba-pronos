@@ -21,6 +21,7 @@ import {
   PROFILE_MENU_PARAM,
   PROFILE_MENU_PARAM_VALUE,
 } from "@/lib/nav/profileMenu";
+import { TOUR_TARGETS } from "@/lib/tour/steps";
 import styles from "./TabBar.module.css";
 
 // Barre 5 onglets (Jouer · Actualité · Classement · Chat · Profil) — 13/11/2026 :
@@ -119,7 +120,7 @@ export function TabBar({ navBadges }: TabBarProps) {
 
   return (
     <>
-    <nav className={styles.bar} aria-label="Navigation principale">
+    <nav className={styles.bar} aria-label="Navigation principale" data-tour={TOUR_TARGETS.tabBar}>
       {TABS.map(({ href, label, Icon }) => {
         if (href === "/profile") {
           const settingsActive = settingsOpen || pathname === href || pathname.startsWith(`${href}/`);

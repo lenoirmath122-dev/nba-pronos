@@ -12,23 +12,38 @@ describe("PLAY_TOUR_STEPS", () => {
     for (const step of PLAY_TOUR_STEPS) expect(known.has(step.target)).toBe(true);
   });
 
-  it("étapes 1-6 sur /play, dans l'ordre du plan", () => {
-    expect(PLAY_TOUR_STEPS.map((step) => step.id)).toEqual([
-      "match-card",
-      "match-winner",
-      "match-margin",
-      "match-bareme",
-      "match-validate",
-      "bracket-entry",
+  it("10 étapes dans l'ordre du plan, sur les bonnes pages", () => {
+    expect(PLAY_TOUR_STEPS.map((step) => [step.id, step.route])).toEqual([
+      ["match-card", "/play"],
+      ["match-winner", "/play"],
+      ["match-margin", "/play"],
+      ["match-bareme", "/play"],
+      ["match-validate", "/play"],
+      ["bracket-entry", "/play"],
+      ["tab-results", "/play"],
+      ["result-row", "/play/results"],
+      ["league-scope", "/play/results"],
+      ["tab-bar", "*"],
     ]);
-    expect(PLAY_TOUR_STEPS.every((step) => step.route === "/play")).toBe(true);
+  });
+
+  it("l'onglet Résultats avance en arrivant sur /play/results", () => {
+    const step = PLAY_TOUR_STEPS.find((candidate) => candidate.id === "tab-results");
+    expect(step?.kind === "action" && step.advanceOnRoute).toBe("/play/results");
+  });
+
+  it("ligues facultatives, démo du rang Résultats, texte invité pour la barre d'onglets", () => {
+    const byId = Object.fromEntries(PLAY_TOUR_STEPS.map((step) => [step.id, step]));
+    expect(byId["league-scope"].optional).toBe(true);
+    expect(byId["result-row"].demo).toBe("result");
+    expect(byId["tab-bar"].guestBody).toBeTruthy();
   });
 
   it("le bracket est facultatif (sauté hors NBA Cup), les étapes du match ont une démo", () => {
     const byId = Object.fromEntries(PLAY_TOUR_STEPS.map((step) => [step.id, step]));
     expect(byId["bracket-entry"].optional).toBe(true);
     for (const id of ["match-card", "match-winner", "match-margin", "match-validate"]) {
-      expect(byId[id].demo).toBe(true);
+      expect(byId[id].demo).toBe("match");
     }
   });
 
@@ -38,7 +53,7 @@ describe("PLAY_TOUR_STEPS", () => {
     if (validate?.kind === "choice") expect(validate.guestPrimaryLabel).toContain("compte");
   });
 
-  it("aucune étape conditionnelle au lot 2 : mêmes étapes pour invités et comptes", () => {
+  it("aucune étape conditionnelle : mêmes étapes pour invités et comptes", () => {
     const guest = visibleTourSteps(PLAY_TOUR_STEPS, { isGuest: true, hasLeagues: false, nbaCupActive: false });
     expect(guest).toHaveLength(PLAY_TOUR_STEPS.length);
   });

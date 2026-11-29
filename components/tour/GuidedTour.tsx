@@ -16,6 +16,7 @@ import {
 } from "@/lib/tour/state";
 import { TOUR_EVENTS, tourStepMatchesRoute, tourTargetSelector, type TourStep } from "@/lib/tour/steps";
 import { DemoMatchCard } from "./DemoMatchCard";
+import { DemoResultRow } from "./DemoResultRow";
 import styles from "./GuidedTour.module.css";
 
 // Visite guidée « projecteur » (chantier CHANTIER_GUIDE_INTERACTIF). Fond
@@ -62,8 +63,9 @@ export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
   const raw = useSyncExternalStore(subscribeTourStorage, readTourRaw, () => undefined);
   const disabled = useSyncExternalStore(subscribeTourStorage, isTourDisabled, () => true);
   const paused = useSyncExternalStore(subscribeDialogs, isOtherDialogOpen, () => false);
-  // Aucun match pronostiquable : les étapes `demo` se jouent sur le match générique.
-  const [demoMode, setDemoMode] = useState(false);
+  // Cible absente (aucun match ouvert / terminé) : les étapes `demo` de ce
+  // type se jouent sur la maquette correspondante.
+  const [demoKinds, setDemoKinds] = useState<Record<DemoKind, boolean>>({ match: false, result: false });
   const stepIds = useMemo(() => steps.map((step) => step.id), [steps]);
 
   const index =
@@ -81,7 +83,16 @@ export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
     onEnd?.("skipped");
   }, [onEnd]);
 
-  const enterDemo = useCallback(() => setDemoMode(true), []);
+  const enterMatchDemo = useCallback(() => setDemoKinds((current) => ({ ...current, match: true })), []);
+  const enterResultDemo = useCallback(() => setDemoKinds((current) => ({ ...current, result: true })), []);
+
+  // Étape « touche l'onglet » : on avance dès que le joueur arrive sur la page
+  // visée (lien touché dans la découpe, ou tout autre chemin).
+  const currentStep = index === null ? undefined : steps[index];
+  const routeToReach = currentStep?.kind === "action" ? currentStep.advanceOnRoute : undefined;
+  useEffect(() => {
+    if (routeToReach && pathname === routeToReach) advance();
+  }, [routeToReach, pathname, advance]);
 
   // Invité qui valide un prono : l'inscription (PendingActionReplay) prend la
   // main, le guide est terminé et ne reprendra pas après.
@@ -101,30 +112,38 @@ export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
 
   // Le match générique reste monté d'une étape démo à l'autre (et pendant les
   // étapes intermédiaires de la même page) pour garder le vainqueur choisi.
-  const lastDemoIndex = steps.findLastIndex((candidate) => candidate.demo);
+  const lastMatchDemoIndex = steps.findLastIndex((candidate) => candidate.demo === "match");
   const winnerStepIndex = steps.findIndex((candidate) => candidate.id === "match-winner");
-  const showDemo = demoMode && index <= lastDemoIndex;
+  const showMatchDemo = demoKinds.match && index <= lastMatchDemoIndex;
+  const showResultDemo = demoKinds.result && step.demo === "result";
+  const stepDemo = step.demo !== undefined && demoKinds[step.demo];
+  const enterDemo = step.demo === "match" ? enterMatchDemo : step.demo === "result" ? enterResultDemo : undefined;
 
   return createPortal(
     <div className={styles.root}>
-      {showDemo ? <DemoMatchCard revealPicked={winnerStepIndex !== -1 && index > winnerStepIndex} hidden={paused} /> : null}
+      {showMatchDemo ? (
+        <DemoMatchCard revealPicked={winnerStepIndex !== -1 && index > winnerStepIndex} hidden={paused} />
+      ) : null}
+      {showResultDemo ? <DemoResultRow hidden={paused} /> : null}
       {paused ? null : (
         <TourStepView
           key={step.id}
           step={step}
           position={index + 1}
           total={steps.length}
-          demo={demoMode && step.demo === true}
+          demo={stepDemo}
           isGuest={isGuest}
           onAdvance={advance}
           onSkip={skip}
-          onMissing={step.demo && !demoMode ? enterDemo : step.optional ? advance : undefined}
+          onMissing={enterDemo && !stepDemo ? enterDemo : step.optional ? advance : undefined}
         />
       )}
     </div>,
     document.body
   );
 }
+
+type DemoKind = NonNullable<TourStep["demo"]>;
 
 type Layout = { rect: Box | null; viewport: Viewport };
 
@@ -228,7 +247,7 @@ function TourStepView({ step, position, total, demo, isGuest, onAdvance, onSkip,
   const rect = layout?.rect ?? null;
 
   // Étape geste ou choix : le composant signale que c'est fait.
-  const advanceOn = step.kind === "info" ? null : step.advanceOn;
+  const advanceOn = step.kind === "info" ? null : (step.advanceOn ?? null);
   useEffect(() => {
     if (!advanceOn) return;
     window.addEventListener(advanceOn, onAdvance);
@@ -246,7 +265,7 @@ function TourStepView({ step, position, total, demo, isGuest, onAdvance, onSkip,
   // Choix réel seulement sur un vrai match éclairé ; en démo il n'y a rien à valider.
   const offersChoice = step.kind === "choice" && spot !== null && !demo;
   const okLabel = step.kind === "info" ? (step.okLabel ?? "OK") : step.kind === "choice" && demo ? "OK" : "Continuer";
-  const body = demo && step.demoBody ? step.demoBody : step.body;
+  const body = demo && step.demoBody ? step.demoBody : isGuest && step.guestBody ? step.guestBody : step.body;
 
   function requestFromTarget() {
     if (step.kind !== "choice") return;

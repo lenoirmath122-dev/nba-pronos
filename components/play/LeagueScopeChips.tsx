@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { MyLeague } from "@/lib/queries/leagues";
 import { buildResultsPath } from "./urls";
+import { TOUR_TARGETS } from "@/lib/tour/steps";
 import styles from "./LeagueScopeChips.module.css";
 
 // Sélecteur de portée par ligue sur l'onglet Résultats — même patron que
@@ -27,7 +28,7 @@ export function LeagueScopeChips({ myLeagues, activeLeagueId, date, seriesId, li
   }
 
   return (
-    <nav className={styles.chips} aria-label="Filtrer par ligue">
+    <nav className={styles.chips} aria-label="Filtrer par ligue" data-tour={TOUR_TARGETS.leagueScope}>
       <Link
         href={href(null)}
         className={activeLeagueId === null ? styles.chipActive : styles.chip}

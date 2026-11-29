@@ -13,6 +13,7 @@ import { BoxScoreBandButton, useBoxScore } from "./BoxScoreButton";
 import { BoxScoreDialog } from "./BoxScoreDialog";
 import { OthersOnMatch } from "./OthersOnMatch";
 import { CorrectionRequestForm } from "./CorrectionRequestForm";
+import { TOUR_TARGETS } from "@/lib/tour/steps";
 import styles from "./LockedRow.module.css";
 
 // Ligne d'un match verrouillé — utilisée par l'onglet Résultats
@@ -82,7 +83,12 @@ export function LockedRow({
         (bet.isCalculable && bet.calculatedProba !== null && bet.status !== "DRAFT" && bet.status !== "SUBMITTED")));
 
   return (
-    <div id={`match-${row.matchId}`} className={`${styles.row} glass-card`}>
+    <div
+      id={`match-${row.matchId}`}
+      // Visite guidée : le guide éclaire le premier match terminé.
+      data-tour={row.liveState === "FINISHED" ? TOUR_TARGETS.resultRow : undefined}
+      className={`${styles.row} glass-card`}
+    >
       <div {...clickableRowProps(() => setIsOpen((v) => !v))} className={styles.trigger} aria-expanded={isOpen}>
         <div className={styles.header}>
           <span className={styles.gameNumber}>{row.daily ? row.daily.dayLabel : `Match ${row.gameNumber}`}</span>

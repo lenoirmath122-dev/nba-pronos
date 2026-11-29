@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TOUR_TARGETS } from "@/lib/tour/steps";
 import styles from "./PlayTabs.module.css";
 
 // Les 2 onglets de "Jouer" (décision 2, SPEC_REFONTE_ONGLET_JOUER_V0_1) —
@@ -21,6 +22,7 @@ export function PlayTabs({ active }: PlayTabsProps) {
       </Link>
       <Link
         href="/play/results"
+        data-tour={active === "UPCOMING" ? TOUR_TARGETS.tabResults : undefined}
         className={active === "RESULTS" ? `${styles.tab} ${styles.tabActive}` : styles.tab}
         aria-current={active === "RESULTS" ? "page" : undefined}
       >
