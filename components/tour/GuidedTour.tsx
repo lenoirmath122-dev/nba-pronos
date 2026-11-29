@@ -16,7 +16,7 @@ import {
   subscribeTourStorage,
   writeTourProgress,
 } from "@/lib/tour/state";
-import { TOUR_EVENTS, tourStepMatchesRoute, tourTargetSelector, type TourStep } from "@/lib/tour/steps";
+import { DEFAULT_DONE_HINT, TOUR_EVENTS, tourStepMatchesRoute, tourTargetSelector, type TourStep } from "@/lib/tour/steps";
 import { DemoMatchCard } from "./DemoMatchCard";
 import { DemoResultRow } from "./DemoResultRow";
 import styles from "./GuidedTour.module.css";
@@ -418,7 +418,7 @@ function TourStepView({
         {waitsForGesture ? (
           <p className={styles.hint}>
             {canContinue
-              ? "Ajuste si tu veux, puis « Continuer »."
+              ? ((step.kind === "action" ? step.doneHint : undefined) ?? DEFAULT_DONE_HINT)
               : "À toi de jouer : fais-le sur l'élément éclairé."}
           </p>
         ) : null}

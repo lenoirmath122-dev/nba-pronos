@@ -56,7 +56,14 @@ export type TourActionStep = TourStepBase & {
    * joueur peut encore ajuster (écart : plusieurs appuis sur + / −, saisie).
    */
   confirmGesture?: boolean;
+  /**
+   * Consigne une fois le geste fait (ou l'étape revisitée avec « Retour ») :
+   * « Continuer » est proposé. Défaut : DEFAULT_DONE_HINT.
+   */
+  doneHint?: string;
 };
+
+export const DEFAULT_DONE_HINT = "Touche « Continuer » pour passer à la suite.";
 
 /**
  * Étape à deux choix (« Valider maintenant » / « Plus tard ») : le premier
@@ -125,6 +132,7 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     advanceOn: TOUR_EVENTS.winnerPicked,
     title: "Qui gagne ?",
     body: "Touche l'équipe qui, selon toi, va gagner.",
+    doneHint: "Tu peux changer d'équipe, puis « Continuer ».",
     demo: "match",
   },
   {
@@ -136,6 +144,7 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     confirmGesture: true,
     title: "De combien ?",
     body: "Choisis l'écart avec « + » et « − », ou touche la case pour taper un nombre.",
+    doneHint: "Ajuste si tu veux, puis « Continuer ».",
     demo: "match",
   },
   {
@@ -179,6 +188,7 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     advanceOnRoute: "/play/results",
     title: "Tes résultats",
     body: "Une fois le match commencé, ton prono passe dans « Résultats ». Touche l'onglet.",
+    doneHint: "Touche l'onglet ou « Continuer ».",
   },
   {
     id: "result-row",
