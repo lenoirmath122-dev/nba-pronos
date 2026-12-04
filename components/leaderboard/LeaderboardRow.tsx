@@ -36,6 +36,16 @@ function subtotalClass(column: SortKey, sortKey: SortKey): string {
   return column === sortKey ? `${styles.subtotal} ${styles.subtotalActive}` : styles.subtotal;
 }
 
+// Rappel des autres scores sous le pseudo, MOBILE UNIQUEMENT (04/12/2026) :
+// sur mobile la ligne n'affiche que le score de la vue active (Général,
+// Matchs ou Bracket) ; les deux autres restent lisibles ici, chacun dans la
+// couleur de sa vue. Masqué en desktop, où toutes les colonnes sont visibles.
+const LENS_SUBLINE: { key: SortKey; label: string; points: (row: RowData) => number }[] = [
+  { key: "total", label: "Général", points: (row) => row.totalPoints },
+  { key: "matches", label: "Matchs", points: (row) => row.matchesPoints },
+  { key: "bracket", label: "Bracket", points: (row) => row.bracketPoints },
+];
+
 function plural(count: number, word: string): string {
   return `${count} ${word}${count > 1 ? "s" : ""}`;
 }
@@ -146,6 +156,7 @@ export const LeaderboardRow = memo(function LeaderboardRow({ row, identity, badg
         .filter(Boolean)
         .join(" ")}
       data-top-rank={topRank}
+      data-lens={sortKey}
     >
       <div
         {...clickableRowProps(() => onToggle(row.userId))}
@@ -174,6 +185,15 @@ export const LeaderboardRow = memo(function LeaderboardRow({ row, identity, badg
           {row.adminCorrectionsCount > 0 && (
             <span className={styles.correctionBadge} title={correctionTitle} aria-hidden="true" />
           )}
+          <span className={styles.lensSubline}>
+            {LENS_SUBLINE.filter((lens) => lens.key !== sortKey)
+              .slice(0, 2)
+              .map((lens) => (
+                <span key={lens.key} className={styles.lensSublineItem} data-lens={lens.key}>
+                  {lens.label} <strong>{lens.points(row)}</strong>
+                </span>
+              ))}
+          </span>
         </span>
 
         {badges && (

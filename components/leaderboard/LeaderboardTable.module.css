@@ -20,10 +20,6 @@
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
 }
 
-.hintRotate {
-  display: none;
-}
-
 .headerRow {
   display: flex;
   align-items: center;
@@ -116,13 +112,6 @@
   gap: var(--space-3);
 }
 
-/* Sélecteur mobile (MobileSortSelect) : occupe la même place que la colonne
-   de détail active, mais UNIQUEMENT sur mobile (cf. media query plus bas) —
-   en desktop, les 4 en-têtes cliquables suffisent, pas besoin d'un sélecteur. */
-.mobileSortSlot {
-  display: none;
-}
-
 .chevronSpace {
   flex: 0 0 1rem;
 }
@@ -135,31 +124,14 @@
   background: var(--color-accent-soft);
 }
 
-/* Mobile (§4.2) : 3 colonnes max, jamais de scroll horizontal. Rang/Joueur
-   restent groupés, Total et UNE colonne de détail suivent, même grammaire,
-   même emplacement du filet. La colonne de détail non active est masquée
-   pour les LIGNES de données (LeaderboardRow porte les mêmes classes) ; pour
-   la RANGÉE D'EN-TÊTE, les 4 en-têtes cliquables (desktop) laissent place au
-   sélecteur MobileSortSelect — sans lui, la seule colonne visible resterait
-   figée (rien pour la changer une fois les 3 autres en-têtes masqués). */
+/* Mobile (04/12/2026) : plus de rangée d'en-tête. Les vues Général /
+   Matchs / Bracket (LeaderboardLensTabs) disent quel classement on regarde,
+   et chaque ligne n'affiche que le score de la vue active, en couleur
+   (LeaderboardRow.module.css). L'indication est reprise par la légende des
+   vues. */
 @media (max-width: 767px) {
-  .hintRotate {
-    display: inline;
-  }
-
-  .colDetail:not(.colActive) {
+  .hint,
+  .headerRow {
     display: none;
-  }
-
-  .headerRow .detailHeaders {
-    display: none;
-  }
-
-  /* Élargi (14/08/2026, était 3.75rem) : porte maintenant le select ET le
-     bouton de bascule croissant/décroissant, pas le select seul. */
-  .mobileSortSlot {
-    display: flex;
-    flex: 0 0 6.25rem;
-    justify-content: flex-end;
   }
 }

@@ -9,6 +9,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { LAST_SCOPE_COOKIE } from "@/lib/leaderboard/lastScope";
 import { leaderboardHref, parseView } from "@/lib/leaderboard/href";
+import { applyLensRank, LENS_POINTS } from "@/lib/leaderboard/lensRank";
 import { readWeeklyRankingFlag } from "@/lib/weekly/flag";
 import { formatDayLabel } from "@/lib/weekly/currentWeek";
 import { ScreenShell } from "@/components/nav/ScreenShell";
@@ -199,7 +200,10 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
   const tabsVue = weeklyActive ? ("general" as const) : undefined;
 
   const showStickyBar = data.rankedCount > 20 && data.currentUserRank !== null;
-  const currentUserRow = data.rows.find((row) => row.isCurrentUser);
+  // Rang propre à la colonne triée (Matchs, Bracket…), cf. applyLensRank ;
+  // la barre « toi » suit la même vue (rang et points).
+  const rankedRows = applyLensRank(data.rows, sortKey);
+  const currentUserRow = rankedRows.find((row) => row.isCurrentUser);
   const showcases = await getRowShowcases(data.rows.map((row) => row.userId), 3);
 
   return (
@@ -250,7 +254,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
               />
             ) : (
               <LeaderboardTable
-                rows={data.rows}
+                rows={rankedRows}
                 showcases={showcases}
                 sortKey={sortKey}
                 sortDirection={data.sortDirection}
@@ -284,7 +288,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
               max={1}
             />
           }
-          totalPoints={currentUserRow.totalPoints}
+          totalPoints={LENS_POINTS[sortKey](currentUserRow)}
         />
       )}
     </ScreenShell>

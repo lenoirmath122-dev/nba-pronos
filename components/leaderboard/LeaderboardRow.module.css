@@ -1,6 +1,20 @@
 .wrapper {
   position: relative;
   border-bottom: 1px solid var(--color-border-hair);
+  /* Couleur de la vue active (04/12/2026) : accent pour Général (et Paris /
+     Forme, triables en desktop), teinte propre pour Matchs et Bracket.
+     Pilote la colonne active, la bande du Total et le filet du top 3. */
+  --lens-color: var(--color-accent);
+}
+
+.wrapper[data-lens="matches"],
+.lensSublineItem[data-lens="matches"] {
+  --lens-color: var(--color-lens-matches);
+}
+
+.wrapper[data-lens="bracket"],
+.lensSublineItem[data-lens="bracket"] {
+  --lens-color: var(--color-lens-bracket);
 }
 
 /* Zébrage (15/08/2026, demandé après coup, accentué le même jour — un cran
@@ -22,7 +36,7 @@
   top: 0;
   bottom: 0;
   width: 3px;
-  background: var(--color-accent-line);
+  background: color-mix(in srgb, var(--lens-color) 55%, transparent);
 }
 
 .wrapper[data-top-rank="1"]::before {
@@ -157,7 +171,7 @@
 }
 
 .totalBand {
-  background: var(--color-accent-soft);
+  background: color-mix(in srgb, var(--lens-color) 16%, transparent);
 }
 
 .colDetail {
@@ -175,11 +189,68 @@
   }
 }
 
-/* Colonne active : bande + valeur en accent (§4.1). */
+/* Colonne active : bande + valeur dans la couleur de la vue (§4.1). */
 .colActive {
-  color: var(--color-accent);
+  color: var(--lens-color);
   font-weight: var(--font-weight-medium);
-  background: var(--color-accent-soft);
+  background: color-mix(in srgb, var(--lens-color) 16%, transparent);
+}
+
+.lensSubline {
+  display: none;
+}
+
+/* Mobile (04/12/2026) : une seule valeur par ligne, celle de la vue active,
+   en pastille colorée ; le Total ne s'affiche que dans la vue Général. Les
+   deux autres scores passent sous le pseudo (.lensSubline), alignés sur le
+   pseudo (après l'avatar). */
+@media (max-width: 767px) {
+  .wrapper:not([data-lens="total"]) .colTotal {
+    display: none;
+  }
+
+  .colTotal {
+    border-right: none;
+  }
+
+  .totalBand,
+  .colActive {
+    flex: 0 0 3.25rem;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-md);
+    text-align: center;
+    color: var(--lens-color);
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .colPlayer {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  /* Remontée sous le pseudo, à côté de la moitié basse de l'avatar, plutôt
+     qu'en dessous de lui : la ligne garde presque sa hauteur d'origine. */
+  .lensSubline {
+    display: flex;
+    flex-basis: 100%;
+    gap: var(--space-2);
+    margin-top: -0.9rem;
+    padding-left: calc(var(--leaderboard-avatar-size) + var(--space-2));
+    white-space: nowrap;
+    font-size: 0.6875rem;
+    color: var(--color-text-muted);
+  }
+
+  .lensSublineItem {
+    color: var(--lens-color);
+  }
+
+  .lensSublineItem strong {
+    color: var(--color-text-secondary);
+    font-weight: var(--font-weight-medium);
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* flex: 0 0 1rem (largeur FIXE, pas juste flex-shrink:0) : bug réel trouvé
