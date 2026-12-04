@@ -6,7 +6,7 @@ import { PlayerIdentity } from "@/components/player/PlayerIdentity";
 import { PlayerBadges } from "@/components/player/PlayerBadges";
 import type { BadgeDisplay } from "@/lib/queries/badges";
 import { LeaderboardRowList } from "./LeaderboardRowList";
-import { MobileSortSelect } from "./MobileSortSelect";
+import { LeaderboardLensTabs } from "./LeaderboardLensTabs";
 import styles from "./LeaderboardTable.module.css";
 
 // Tableau du classement (§3/§4) : ordre des colonnes et rang déjà figés par
@@ -76,13 +76,11 @@ export function LeaderboardTable({ rows, showcases, sortKey, sortDirection, leag
   return (
     <>
       {/* Indication (04/10/2026, p3-4 — retour de l'alpha : personne ne
-          devinait qu'une ligne s'ouvre, ni que les colonnes masquées en
-          portrait réapparaissent en paysage). La 2e moitié n'existe qu'en
-          dessous de 768px, là où .colDetail masque les colonnes. */}
-      <p className={styles.hint}>
-        Touche une ligne pour voir le détail
-        <span className={styles.hintRotate}> · tourne ton téléphone pour voir toutes les colonnes</span>
-      </p>
+          devinait qu'une ligne s'ouvre). Desktop seulement depuis le
+          04/12/2026 : sur mobile, la légende des vues (LeaderboardLensTabs)
+          porte la même indication. */}
+      <p className={styles.hint}>Touche une ligne pour voir le détail</p>
+      <LeaderboardLensTabs sortKey={sortKey} sortDirection={sortDirection} leagueId={leagueId} vue={vue} />
       <div className={styles.table} role="table" aria-label="Classement">
         <div className={styles.headerRow} role="row">
           <span className={styles.colRank} role="columnheader">
@@ -102,8 +100,8 @@ export function LeaderboardTable({ rows, showcases, sortKey, sortDirection, leag
           </Link>
 
           {/* Desktop : les 4 en-têtes de détail sont chacun un lien de tri.
-              Mobile : masqués sauf l'actif (règle existante), et remplacés par
-              MobileSortSelect (ci-dessous) pour rester changeables malgré ça. */}
+              Mobile : toute la rangée d'en-tête est masquée, les vues
+              (LeaderboardLensTabs) la remplacent. */}
           <div className={styles.detailHeaders}>
             {DETAIL_COLUMNS.map((col) => {
               const isActive = col.key === sortKey;
@@ -120,10 +118,6 @@ export function LeaderboardTable({ rows, showcases, sortKey, sortDirection, leag
                 </Link>
               );
             })}
-          </div>
-
-          <div className={styles.mobileSortSlot}>
-            <MobileSortSelect active={sortKey} direction={sortDirection} leagueId={leagueId} vue={vue} />
           </div>
 
           {/* Espace réservé, largeur = .chevron de LeaderboardRow (1rem) : sans
