@@ -1,6 +1,7 @@
 import "server-only";
 import { getServerClient } from "@/lib/supabase/server";
 import { structureBet } from "./structureBet";
+import { parseTeamPctBet, structureTeamPctBet } from "./teamPctBet";
 import { suggestBetRoute } from "./suggestBetRoute";
 import { estimateBetProbability } from "./estimateBetProbability";
 import { structurePeriodBet } from "./structurePeriodBet";
@@ -260,6 +261,7 @@ export type BetRoutingDecision =
   | "LAST_BASKET"
   | "BLOCK_ON_PLAYER"
   | "COMBO_NESTED_OR"
+  | "TEAM_PCT"
   | "GENERAL";
 
 /** Décision de routage par mot-clé, extraite de structureAndScoreBet() pour
@@ -269,7 +271,9 @@ export type BetRoutingDecision =
  *  réévaluer les 8 `if` en ligne. L'ORDRE est significatif (documenté
  *  regex par regex plus haut, ex. ROSTER_COUNT avant ROSTER_SPLIT pour la
  *  collision "titulaires"+"chacun") -- premier match gagne, jamais deux
- *  routes à la fois. "GENERAL" = aucun mot-clé reconnu, retombe sur
+ *  routes à la fois. "TEAM_PCT" (05/12/2026) = le texte entier est « équipe +
+ *  N% + type de tir », lu sans IA (teamPctBet.ts) ; si l'équipe n'est pas une
+ *  de celles du match, retombe sur le schéma général. "GENERAL" = aucun mot-clé reconnu, retombe sur
  *  structureBet() (schéma partagé, PLAYER/TEAM_STAT/MATCH_TOTAL/
  *  COMPARISON/COMBO simple). */
 export function routeBetDescription(description: string): BetRoutingDecision {
@@ -281,6 +285,7 @@ export function routeBetDescription(description: string): BetRoutingDecision {
   if (LAST_BASKET_KEYWORD_REGEX.test(description)) return "LAST_BASKET";
   if (BLOCK_ON_PLAYER_KEYWORD_REGEX.test(description)) return "BLOCK_ON_PLAYER";
   if (COMBO_NESTED_OR_KEYWORD_REGEX.test(description)) return "COMBO_NESTED_OR";
+  if (parseTeamPctBet(description)) return "TEAM_PCT";
   return "GENERAL";
 }
 
@@ -1356,7 +1361,7 @@ export async function structureAndScoreBet(
     // handler dédié (schéma structureBet.ts déjà au plafond de complexité
     // API, "compiled grammar is too large" sinon) -- jamais deux appels,
     // jamais de repli automatique de l'un vers l'autre.
-    /** false = route GENERAL, rien n'a été appelé. */
+    /** false = route GENERAL ou TEAM_PCT (traitée par la suite), rien n'a été appelé. */
     async function runSpecializedRoute(route: BetRoutingDecision): Promise<boolean> {
       switch (route) {
         case "PERIOD": await handlePeriodBet(teamNames, rosters); return true;
@@ -1367,15 +1372,22 @@ export async function structureAndScoreBet(
         case "LAST_BASKET": await handleLastBasketBet(teamNames, rosters); return true;
         case "BLOCK_ON_PLAYER": await handleBlockOnPlayerBet(teamNames, rosters); return true;
         case "COMBO_NESTED_OR": await handleComboNestedBet(teamNames); return true;
+        case "TEAM_PCT":
         case "GENERAL": return false;
       }
     }
 
-    if (await runSpecializedRoute(routeBetDescription(description))) {
+    const route = routeBetDescription(description);
+    if (await runSpecializedRoute(route)) {
       return NOTHING_TO_CONFIRM;
     }
 
-    const structuration = await structureBet(description, teamNames, undefined, rosters);
+    // % de réussite d'équipe : structuré sans IA, puis même branche TEAM_STAT
+    // que ci-dessous. null (nom hors des 2 équipes) = schéma général.
+    const teamPct = route === "TEAM_PCT" ? structureTeamPctBet(description, teamNames) : null;
+    if (route === "TEAM_PCT" && !teamPct) diagnosisRoute = "GENERAL";
+
+    const structuration = teamPct ?? (await structureBet(description, teamNames, undefined, rosters));
     // Seconde chance (28/10/2026, suggestBetRoute.ts) : le schéma général
     // a tranché "non calculable" -- peut-être un pari d'une famille dédiée
     // dont la tournure a échappé aux mots-clés. Un seul essai, seulement sur

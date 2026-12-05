@@ -238,6 +238,11 @@ function buildStaticSystemText(): string {
     "\n\n2. bet_subject=TEAM_STAT -- UNE équipe précise (ex. \"Boston aura 45+ rebonds\") + UNE des stats " +
     "suivantes :\n" +
     teamStatList +
+    "\nL'équipe peut être désignée par sa ville ou son surnom, même au SINGULIER ou mal orthographié (\"Blazer\" = " +
+    "Portland Trail Blazers, \"Laker\", \"Celtic\"). POURCENTAGE DE RÉUSSITE D'ÉQUIPE : stat=\"fg3\" (à 3 points, " +
+    "derrière l'arc), \"ft\" (lancers francs) ou \"fg\" (aux tirs), threshold en fraction 0-1. \"N% de réussite\" sans " +
+    "autre précision se lit TOUJOURS AT_LEAST, jamais \"exactement\" (ex. \"Blazer à 32% de réussite à 3pts\" -> " +
+    "stat=fg3, threshold=0.32, comparison=AT_LEAST)." +
     "\n\n3. bet_subject=MATCH_TOTAL -- une stat COMBINÉE des 2 équipes, SANS viser une équipe en particulier " +
     "(ex. \"90+ rebonds au total\") :\n" +
     matchStatList +

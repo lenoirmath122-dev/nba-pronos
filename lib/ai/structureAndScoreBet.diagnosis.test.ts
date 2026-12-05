@@ -232,3 +232,22 @@ describe("écriture", () => {
     warn.mockRestore();
   });
 });
+
+describe("% de réussite d'équipe (teamPctBet.ts)", () => {
+  it("calculé sans appel IA, via predictTeamStat", async () => {
+    vi.mocked(predictTeamStat).mockResolvedValue({ proba: 0.59 } as never);
+    await structureAndScoreBet("b1", "Celtic à 32% de réussite à 3pts", "s1", "MATCH", "m1");
+    expect(structureBet).not.toHaveBeenCalled();
+    expect(predictTeamStat).toHaveBeenCalledWith(
+      "fg3", "Celtics", "Knicks", false, expect.closeTo(0.32, 5), "OVER", "2026-10-20",
+    );
+    expect(lastCall()).toMatchObject({ p_is_calculable: true, p_stat: "fg3", p_structured_team_id: "t2", p_calculated_proba: 0.59 });
+  });
+
+  it("nom hors des 2 équipes -> schéma général", async () => {
+    vi.mocked(structureBet).mockResolvedValue(null);
+    await structureAndScoreBet("b1", "Curry à 40% à 3pts", "s1", "MATCH", "m1");
+    expect(structureBet).toHaveBeenCalled();
+    expect(diagnosis()).toMatchObject({ reason: "AI_UNAVAILABLE", route: "GENERAL" });
+  });
+});
