@@ -7,8 +7,8 @@
   --lens-color: var(--color-accent);
 }
 
-.wrapper[data-lens="matches"],
-.lensSublineItem[data-lens="matches"] {
+.wrapper[data-lens="matchesBets"],
+.lensSublineItem[data-lens="matchesBets"] {
   --lens-color: var(--color-lens-matches);
 }
 
@@ -198,6 +198,13 @@
 
 .lensSubline {
   display: none;
+}
+
+/* Cumul matchs + paris de la vue mobile « Matchs » : mobile uniquement. */
+@media (min-width: 768px) {
+  .colLens {
+    display: none;
+  }
 }
 
 /* Mobile (04/12/2026) : une seule valeur par ligne, celle de la vue active,

@@ -42,6 +42,14 @@ describe("applyLensRank", () => {
     expect(applyLensRank(asc, "bracket").map((r) => r.rank)).toEqual([4, 2, 2, 1]);
   });
 
+  it("Matchs (vue mobile) : rang sur matchs + paris", () => {
+    const rows = [
+      { ...row("a", 1, 40, 20, 20), betsPoints: 0 },
+      { ...row("b", 2, 38, 10, 20), betsPoints: 15 },
+    ];
+    expect(applyLensRank(rows, "matchesBets").map((r) => r.rank)).toEqual([2, 1]);
+  });
+
   it("hors Total : la tendance (rang général) est retirée", () => {
     expect(applyLensRank(BY_BRACKET, "matches").every((r) => r.rankTrend === null)).toBe(true);
   });
