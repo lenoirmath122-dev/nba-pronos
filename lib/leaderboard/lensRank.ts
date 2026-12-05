@@ -17,6 +17,7 @@ export const LENS_POINTS: Record<SortKey, (row: LeaderboardRow) => number> = {
   bracket: (row) => row.bracketPoints,
   bets: (row) => row.betsPoints,
   form: (row) => row.formPoints,
+  matchesBets: (row) => row.matchesPoints + row.betsPoints,
 };
 
 export function applyLensRank(rows: LeaderboardRow[], sortKey: SortKey): LeaderboardRow[] {

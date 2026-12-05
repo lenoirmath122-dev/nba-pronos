@@ -12,7 +12,8 @@ import { parisDateKey } from "@/lib/dates/paris";
 // sur Total) et le départage sont produits ICI ; components/leaderboard/*
 // ne font que rendre les valeurs déjà calculées.
 
-export type SortKey = "total" | "matches" | "bracket" | "bets" | "form";
+// matchesBets (05/12/2026) : vue mobile « Matchs » = pronos de matchs + paris.
+export type SortKey = "total" | "matches" | "bracket" | "bets" | "form" | "matchesBets";
 
 // Bascule croissant/décroissant (14/08/2026, demandée par l'utilisateur
 // après la migration des puces vers des en-têtes cliquables — comportement
@@ -135,6 +136,7 @@ const SORT_ACCESSOR: Record<SortKey, (row: LeaderboardRow) => number> = {
   bracket: (row) => row.bracketPoints,
   bets: (row) => row.betsPoints,
   form: (row) => row.formPoints,
+  matchesBets: (row) => row.matchesPoints + row.betsPoints,
 };
 
 export async function getLeaderboard(

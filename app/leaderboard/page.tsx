@@ -32,7 +32,7 @@ import { pageMetadata } from "@/lib/seo";
 // aucune logique métier ici — tout est déjà calculé par
 // lib/queries/leaderboard.ts (vue Générale) ou lib/queries/weeklyLeaderboard.ts
 // (vue Semaine, uniquement quand competitions.weekly_ranking est actif).
-const SORT_KEYS: SortKey[] = ["total", "matches", "bracket", "bets", "form"];
+const SORT_KEYS: SortKey[] = ["total", "matches", "bracket", "bets", "form", "matchesBets"];
 
 function parseSortKey(value: string | string[] | undefined): SortKey {
   return SORT_KEYS.includes(value as SortKey) ? (value as SortKey) : "total";

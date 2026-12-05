@@ -42,7 +42,7 @@ function subtotalClass(column: SortKey, sortKey: SortKey): string {
 // couleur de sa vue. Masqué en desktop, où toutes les colonnes sont visibles.
 const LENS_SUBLINE: { key: SortKey; label: string; points: (row: RowData) => number }[] = [
   { key: "total", label: "Général", points: (row) => row.totalPoints },
-  { key: "matches", label: "Matchs", points: (row) => row.matchesPoints },
+  { key: "matchesBets", label: "Matchs", points: (row) => row.matchesPoints + row.betsPoints },
   { key: "bracket", label: "Bracket", points: (row) => row.bracketPoints },
 ];
 
@@ -216,6 +216,11 @@ export const LeaderboardRow = memo(function LeaderboardRow({ row, identity, badg
         <span className={detailColClass("bracket", sortKey)}>{row.bracketPoints}</span>
         <span className={detailColClass("bets", sortKey)}>{row.betsPoints}</span>
         <span className={detailColClass("form", sortKey)}>{row.formPoints}</span>
+        {/* Vue mobile « Matchs » : cumul pronos de matchs + paris (05/12/2026).
+            Masqué en desktop, où les deux colonnes restent séparées. */}
+        {sortKey === "matchesBets" && (
+          <span className={`${styles.colLens} ${styles.colActive}`}>{row.matchesPoints + row.betsPoints}</span>
+        )}
 
         <span className={styles.chevron} aria-hidden="true">
           {expanded ? "⌃" : "⌄"}
