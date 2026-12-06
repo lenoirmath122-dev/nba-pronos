@@ -248,13 +248,13 @@ export async function syncSchedule(referenceDate: Date = new Date()): Promise<Sy
     await recomputeBracketDeadline(supabase, activeCompetition.id);
   }
 
-  // Annonce push des matchs créés dans CE passage uniquement ; ne doit jamais
-  // faire échouer la synchro.
+  // Annonce push des matchs crÃ©Ã©s dans CE passage uniquement ; ne doit jamais
+  // faire Ã©chouer la synchro.
   if (!isDaily && createdMatchIds.length > 0) {
     try {
       await notifyNewMatches(createdMatchIds);
     } catch (error) {
-      console.error("syncSchedule: notification nouveaux matchs échouée", error);
+      console.error("syncSchedule: notification nouveaux matchs Ã©chouÃ©e", error);
     }
   }
 
