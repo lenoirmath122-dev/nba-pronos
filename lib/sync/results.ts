@@ -10,6 +10,7 @@ import {
 import { nyResultDates } from "@/lib/dates/newyork";
 import { recomputeMatch } from "@/lib/scoring/recompute";
 import { advanceWinnerIfDecided } from "@/lib/scoring/advancement";
+import { syncScheduleAfterAdvance } from "@/lib/sync/scheduleAfterAdvance";
 import type { CompetitionType } from "@/lib/competitions/types";
 
 // Writer de /api/sync/results (SPEC_TECHNIQUE_SYNCHRO_V0.1 §6/§8). Scope
@@ -147,7 +148,8 @@ export async function applyMatchResult(
   if (!data || data.length === 0) return { outcome: "concurrent" };
 
   await recomputeMatch(before.id);
-  await advanceWinnerIfDecided(before.series_id);
+  const completed = await advanceWinnerIfDecided(before.series_id);
+  await syncScheduleAfterAdvance(completed, "qualification");
   return { outcome: "changed", finishedNow: before.status !== "FINISHED" && next.status === "FINISHED" };
 }
 
