@@ -19,7 +19,8 @@ import styles from "./ChatNotificationToggle.module.css";
 // (ChatChannelList.tsx), jamais imbriqué dedans.
 
 type ChatNotificationToggleProps = {
-  scope: ChatScope;
+  /** Les fils privés n'ont pas de sourdine (décision 06/12/2026). */
+  scope: Exclude<ChatScope, { type: "DIRECT" }>;
   initialEnabled: boolean;
 };
 

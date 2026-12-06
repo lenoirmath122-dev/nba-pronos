@@ -7,6 +7,7 @@ import { checkAnonRateLimit } from "@/lib/auth/anonRateLimit";
 import { passwordPolicyError } from "@/lib/auth/passwordPolicy";
 import { pseudoLengthError } from "@/lib/pseudo/rules";
 import { trackAccountCreated } from "@/lib/funnel/record";
+import { notifyAdminsNewSignup } from "@/lib/push/notifyAdminsNewSignup";
 import { consumePendingLeague } from "@/lib/auth/pendingLeague";
 import { clearThemeCookie } from "@/lib/theme/server";
 
@@ -155,6 +156,7 @@ export async function signup(
   }
 
   await trackAccountCreated();
+  if (signUpData.user) await notifyAdminsNewSignup({ userId: signUpData.user.id, pseudo, method: "email" });
 
   // Temps 3a — Confirm email actif en prod (bug trouvé le 18/08/2026) :
   // `!session` seul ne veut PAS dire "compte existant" — un compte tout

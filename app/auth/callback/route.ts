@@ -6,6 +6,7 @@ import { getServiceClient } from "@/lib/supabase/service";
 import { COMMON_TAGS, invalidateCommonData } from "@/lib/cache/commonData";
 import { FUNNEL_VID_META, UTM_COOKIE, VISITOR_COOKIE, isValidVisitorId, parseUtmCookie } from "@/lib/funnel/events";
 import { insertFunnelEvent, trackAccountCreated } from "@/lib/funnel/record";
+import { notifyAdminsNewSignup } from "@/lib/push/notifyAdminsNewSignup";
 import { consumePendingLeague } from "@/lib/auth/pendingLeague";
 import { detectInAppBrowser } from "@/lib/auth/inAppBrowser";
 
@@ -63,6 +64,7 @@ export async function GET(request: NextRequest) {
     if (profile.age_confirmed_at === null) {
       // Premier retour Google : le compte vient d'être créé (le pseudo se choisit ensuite).
       await trackAccountCreated();
+      await notifyAdminsNewSignup({ userId: user.id, pseudo: null, method: "google" });
       return NextResponse.redirect(new URL("/choisir-pseudo", request.url));
     }
     const { data: activated } = await service

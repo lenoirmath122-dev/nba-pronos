@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { MyLeague } from "@/lib/queries/leagues";
-import type { ChatActivity, MutedChannels } from "@/lib/queries/chat";
+import { directChannelKey, type ChatActivity, type MutedChannels } from "@/lib/queries/chat";
 import { ChatNotificationToggle } from "./ChatNotificationToggle";
 import { ChatUnreadBadge } from "./ChatUnreadBadge";
 import { CreateLeagueCard } from "./CreateLeagueCard";
@@ -19,11 +19,56 @@ type ChatChannelListProps = {
   muted: MutedChannels;
   /** Messages récents des autres joueurs, pour les pastilles de non-lus (p3-7). */
   activity: ChatActivity[];
+  /** Fils privés admin ↔ joueur (06/12/2026), du plus récent au plus ancien. */
+  directThreads: DirectThreadRow[];
+  /** Admin seulement : joueurs à qui ouvrir un nouveau fil privé. */
+  newDirectCandidates?: { id: string; pseudo: string }[];
 };
 
-export function ChatChannelList({ myLeagues, muted, activity }: ChatChannelListProps) {
+export type DirectThreadRow = { peerId: string; label: string; avatarUrl: string | null };
+
+export function ChatChannelList({ myLeagues, muted, activity, directThreads, newDirectCandidates }: ChatChannelListProps) {
   return (
     <div className={styles.list}>
+      {directThreads.map((thread) => {
+        const channel = directChannelKey(thread.peerId);
+        return (
+          <div key={channel} className={`${styles.row} glass-card`}>
+            <Link href={`/chat?canal=${channel}`} className={styles.rowLink}>
+              {thread.avatarUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={thread.avatarUrl} alt="" width={32} height={32} className={styles.avatar} />
+              )}
+              <span className={styles.directLabel}>
+                <span className={styles.directTag}>Privé</span>
+                {thread.label}
+              </span>
+              <ChatUnreadBadge channel={channel} activity={activity} />
+            </Link>
+          </div>
+        );
+      })}
+      {newDirectCandidates && newDirectCandidates.length > 0 && (
+        // Formulaire GET natif : /chat?canal=dm-<joueur> ouvre le fil (vide si nouveau).
+        <form action="/chat" method="get" className={`${styles.row} ${styles.newDirect} glass-card`}>
+          <label htmlFor="new-direct" className={styles.srOnly}>
+            Joueur à qui écrire en privé
+          </label>
+          <select id="new-direct" name="canal" required defaultValue="" className={styles.newDirectSelect}>
+            <option value="" disabled>
+              Écrire en privé à…
+            </option>
+            {newDirectCandidates.map((player) => (
+              <option key={player.id} value={directChannelKey(player.id)}>
+                {player.pseudo}
+              </option>
+            ))}
+          </select>
+          <button type="submit" className={styles.newDirectButton}>
+            Ouvrir
+          </button>
+        </form>
+      )}
       <div className={`${styles.row} glass-card`}>
         <Link href="/chat?canal=general" className={styles.rowLink}>
           Général

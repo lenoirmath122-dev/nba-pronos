@@ -127,6 +127,7 @@ export function ChatComposer({ scope, roster, currentUserId, initialText }: Chat
     <form ref={formRef} action={formAction} className={styles.form}>
       <input type="hidden" name="scopeType" value={scope.type} />
       {scope.type === "LEAGUE" && <input type="hidden" name="leagueId" value={scope.leagueId} />}
+      {scope.type === "DIRECT" && <input type="hidden" name="peerId" value={scope.peerId} />}
       {suggestions.length > 0 && (
         <ul className={styles.suggestions} role="listbox" aria-label="Identifier un joueur">
           {suggestions.map((u, index) => (

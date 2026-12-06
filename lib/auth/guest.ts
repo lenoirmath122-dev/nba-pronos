@@ -9,6 +9,7 @@ import { normalizePseudo, pseudoLengthError } from "@/lib/pseudo/rules";
 import type { BasketItem } from "@/lib/publicHome/basket";
 import { FUNNEL_VID_META } from "@/lib/funnel/events";
 import { currentVisitorId, trackAccountCreated } from "@/lib/funnel/record";
+import { notifyAdminsNewSignup } from "@/lib/push/notifyAdminsNewSignup";
 import { buildPredictionRows, registrationError, type MatchForBasket } from "@/lib/publicHome/register";
 
 // Parcours « jouer d'abord, s'inscrire ensuite » (plan d'attractivité, §1.6) :
@@ -88,6 +89,7 @@ export async function registerPronos(input: {
   }
 
   await trackAccountCreated();
+  await notifyAdminsNewSignup({ userId: created.user.id, pseudo, method: "guest" });
   await insertPredictions(created.user.id, input.items);
   return (await sendLoginLink(email)) ? SENT_OK : { ok: false, error: SEND_ERROR };
 }

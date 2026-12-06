@@ -3,7 +3,16 @@ import { getRowShowcases } from "@/lib/queries/badges";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getServerClient } from "@/lib/supabase/server";
-import { getChatMessages, getChatRoster, getMutedChannels, getRecentChatActivity, type ChatScope } from "@/lib/queries/chat";
+import {
+  DIRECT_CHANNEL_PREFIX,
+  getChatMessages,
+  getChatRoster,
+  getDirectThreads,
+  getMutedChannels,
+  getRecentChatActivity,
+  chatScopeKey,
+  type ChatScope,
+} from "@/lib/queries/chat";
 import { getMyLeagues, resolveLeagueScope } from "@/lib/queries/leagues";
 import { ChatChannelList } from "@/components/chat/ChatChannelList";
 import { ChatSubscriber } from "@/components/chat/ChatSubscriber";
@@ -60,17 +69,40 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
   }
 
   const [myLeagues, roster, muted] = await Promise.all([getMyLeagues(), getChatRoster(), getMutedChannels()]);
+  const isCurrentUserAdmin = roster.find((u) => u.id === user.id)?.isAdmin ?? false;
 
   if (!canal) {
     // Relue ici plutôt que reprise du layout : celui-ci n'est pas relu à
     // chaque navigation, la liste doit montrer les messages arrivés depuis.
-    const activity = await getRecentChatActivity();
+    const [activity, threads] = await Promise.all([getRecentChatActivity(), getDirectThreads()]);
+    // Fils privés (06/12/2026) : un admin voit le pseudo du joueur ; le joueur
+    // voit « Équipe Panier Ballon » (au plus un fil, le sien, ouvert par un admin).
+    const rosterById = new Map(roster.map((u) => [u.id, u]));
+    const directThreads = threads.map((thread) => {
+      const peer = rosterById.get(thread.peerId);
+      return isCurrentUserAdmin
+        ? { peerId: thread.peerId, label: peer?.pseudo ?? "Joueur", avatarUrl: peer?.avatarUrl ?? null }
+        : { peerId: thread.peerId, label: "Équipe Panier Ballon", avatarUrl: null };
+    });
+    const openThreads = new Set(threads.map((t) => t.peerId));
+    const newDirectCandidates = isCurrentUserAdmin
+      ? roster
+          .filter((u) => !u.isAdmin && !openThreads.has(u.id))
+          .map((u) => ({ id: u.id, pseudo: u.pseudo }))
+          .sort((a, b) => a.pseudo.localeCompare(b.pseudo, "fr"))
+      : undefined;
     return (
       <div className={`${styles.page} photo-page`}>
         <div className={`${styles.header} glass-card`}>
           <h1 className={styles.title}>Chat</h1>
         </div>
-        <ChatChannelList myLeagues={myLeagues} muted={muted} activity={activity} />
+        <ChatChannelList
+          myLeagues={myLeagues}
+          muted={muted}
+          activity={activity}
+          directThreads={directThreads}
+          newDirectCandidates={newDirectCandidates}
+        />
       </div>
     );
   }
@@ -80,6 +112,19 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
   if (canal === "general") {
     scope = { type: "GLOBAL" };
     channelName = "Général";
+  } else if (canal.startsWith(DIRECT_CHANNEL_PREFIX)) {
+    // Fil privé : un admin ouvre celui de n'importe quel joueur (non admin) ;
+    // un joueur n'ouvre que le sien, et seulement si un admin l'a commencé.
+    const peerId = canal.slice(DIRECT_CHANNEL_PREFIX.length);
+    const peer = roster.find((u) => u.id === peerId);
+    if (!peer || peer.isAdmin) redirect("/chat");
+    if (!isCurrentUserAdmin) {
+      if (peerId !== user.id) redirect("/chat");
+      const threads = await getDirectThreads();
+      if (threads.length === 0) redirect("/chat");
+    }
+    scope = { type: "DIRECT", peerId };
+    channelName = isCurrentUserAdmin ? `Privé · ${peer.pseudo}` : "Équipe Panier Ballon";
   } else {
     const resolved = await resolveLeagueScope(supabase, canal);
     if (!resolved) redirect("/chat");
@@ -91,8 +136,6 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
   const showcases = Object.fromEntries(
     await getRowShowcases([...new Set(messages.map((m) => m.userId))], 1).catch(() => new Map())
   );
-  const currentUserRole = roster.find((u) => u.id === user!.id);
-  const isCurrentUserAdmin = currentUserRole?.isAdmin ?? false;
 
   return (
     <div className={`${styles.page} photo-page`}>
@@ -105,7 +148,7 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
 
       <ShowcaseProvider showcases={showcases}>
       <ChatSubscriber
-        key={scope.type === "LEAGUE" ? scope.leagueId : "GLOBAL"}
+        key={chatScopeKey(scope)}
         seed={messages}
         roster={roster}
         scope={scope}

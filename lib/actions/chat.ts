@@ -9,7 +9,8 @@ import { boundedText } from "@/lib/actions/validation";
 import { checkRateLimit } from "@/lib/actions/rateLimit";
 import { isChatReactionEmoji } from "@/lib/chat/reactions";
 
-const ChatScopeSchema = z.enum(["GLOBAL", "LEAGUE"]);
+const ChatScopeSchema = z.enum(["GLOBAL", "LEAGUE", "DIRECT"]);
+const PeerIdSchema = z.string().uuid();
 
 // Server actions du chat (SPEC_CHAT_V0_1.md, 27/08/2026). PAS le patron
 // "formulaire natif + redirect" du reste de lib/actions/* (profile.ts,
@@ -37,9 +38,14 @@ export async function postChatMessageFormAction(
   const scopeType = scopeParsed.data;
   const leagueIdRaw = String(formData.get("leagueId") ?? "");
   const leagueId = leagueIdRaw === "" ? null : leagueIdRaw;
+  const peerIdRaw = String(formData.get("peerId") ?? "");
+  const peerId = scopeType === "DIRECT" && PeerIdSchema.safeParse(peerIdRaw).success ? peerIdRaw : null;
   const body = String(formData.get("body") ?? "").trim();
 
   if (scopeType === "LEAGUE" && !leagueId) {
+    return { error: "Canal invalide." };
+  }
+  if (scopeType === "DIRECT" && !peerId) {
     return { error: "Canal invalide." };
   }
   if (body.length === 0) {
@@ -65,6 +71,7 @@ export async function postChatMessageFormAction(
   const { error } = await supabase.from("chat_messages").insert({
     scope_type: scopeType,
     league_id: scopeType === "LEAGUE" ? leagueId : null,
+    peer_id: scopeType === "DIRECT" ? peerId : null,
     user_id: user.id,
     body,
   });
@@ -85,6 +92,7 @@ export async function postChatMessageFormAction(
   await notifyNewChatMessage({
     scopeType,
     leagueId,
+    peerId,
     authorId: user.id,
     authorPseudo: author?.pseudo ?? "Joueur",
     channelLabel,
@@ -96,8 +104,13 @@ export async function postChatMessageFormAction(
 
 type SupabaseServerClient = Awaited<ReturnType<typeof getServerClient>>;
 
-async function resolveChannelLabel(supabase: SupabaseServerClient, scopeType: "GLOBAL" | "LEAGUE", leagueId: string | null): Promise<string> {
+async function resolveChannelLabel(
+  supabase: SupabaseServerClient,
+  scopeType: "GLOBAL" | "LEAGUE" | "DIRECT",
+  leagueId: string | null
+): Promise<string> {
   if (scopeType === "GLOBAL") return "Général";
+  if (scopeType === "DIRECT") return "Message privé";
   const { data } = await supabase.from("leagues").select("name").eq("id", leagueId!).single<{ name: string }>();
   return data?.name ?? "Ligue";
 }
