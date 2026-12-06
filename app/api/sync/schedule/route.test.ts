@@ -4,7 +4,7 @@ const syncSchedule = vi.fn();
 const invalidate = vi.fn();
 let authorized = true;
 
-vi.mock("@/lib/sync/auth", () => ({ isAuthorizedSyncRequest: () => authorized }));
+vi.mock("@/lib/sync/auth", () => ({ isAuthorizedCronRequest: () => authorized }));
 vi.mock("@/lib/sync/logging", () => ({ writeSyncLog: vi.fn() }));
 vi.mock("@/lib/supabase/service", () => ({ getServiceClient: () => ({}) }));
 vi.mock("@/lib/sync/schedule", () => ({ syncSchedule: (d: unknown) => syncSchedule(d) }));

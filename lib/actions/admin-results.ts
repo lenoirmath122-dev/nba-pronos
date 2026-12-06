@@ -7,6 +7,7 @@ import { getServiceClient } from "@/lib/supabase/service";
 import { logAdminAction } from "@/lib/actions/audit";
 import { recomputeMatch } from "@/lib/scoring/recompute";
 import { advanceWinnerIfDecided } from "@/lib/scoring/advancement";
+import { syncScheduleAfterAdvance } from "@/lib/sync/scheduleAfterAdvance";
 import { parisLocalToUtcIso } from "@/lib/dates/paris";
 import { toClientError } from "@/lib/actions/errors";
 import { recomputeBracketDeadline } from "@/lib/competitions/bracketDeadline";
@@ -140,7 +141,8 @@ export async function saveMatchResult(input: {
   if (error) return { success: false, error: toClientError("saveMatchResult", error) };
 
   await recomputeMatch(input.matchId);
-  await advanceWinnerIfDecided(before.series_id);
+  const completed = await advanceWinnerIfDecided(before.series_id);
+  await syncScheduleAfterAdvance(completed, "qualification-admin");
 
   await logAdminAction(supabase, {
     actorUserId: user.id,

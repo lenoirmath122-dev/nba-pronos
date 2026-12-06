@@ -1,13 +1,12 @@
 name: Sync — calendrier des matchs
 
 # Appelle /api/sync/schedule (T4/T8) : rattache les matchs Highlightly aux
-# séries internes. 1x/jour (doc maître §2, A8) — pas besoin de plus, le
-# calendrier ne change pas d'heure en heure. GitHub Actions n'exécute qu'en
-# UTC : 08:00 UTC = 09:00 ou 10:00 heure de Paris selon l'heure d'été.
+# séries internes. Le passage planifié est désormais assuré par les crons
+# Vercel (vercel.json, 4x/jour) : le cron GitHub quotidien arrivait avec
+# jusqu'à 9 h de retard, voire sautait un jour (constaté le 06/12/2026).
+# Ce workflow reste pour un déclenchement manuel depuis l'onglet Actions.
 on:
-  schedule:
-    - cron: "0 8 * * *"
-  workflow_dispatch: {} # déclenchement manuel possible depuis l'onglet Actions.
+  workflow_dispatch: {}
 
 jobs:
   call:
