@@ -5,6 +5,7 @@ import { nyDayToSlot } from "@/lib/dates/paris";
 import type { CompetitionType } from "@/lib/competitions/types";
 import { cupRoundAllowsDay } from "@/lib/competitions/cupWindows";
 import { recomputeBracketDeadline } from "@/lib/competitions/bracketDeadline";
+import { notifyNewMatches } from "@/lib/push/notifyNewMatches";
 
 // Writer de /api/sync/schedule (SPEC_TECHNIQUE_SYNCHRO_V0.1 §5/§6, correctif
 // post-validation §5.2/§12 — voir la discussion tenue avec l'utilisateur le
@@ -129,6 +130,7 @@ export async function syncSchedule(referenceDate: Date = new Date()): Promise<Sy
     (matchMapData ?? []).map((r) => [r.source_ref as string, r.internal_id as string])
   );
   const allSeries = (seriesData ?? []) as SeriesRow[];
+  const createdMatchIds: string[] = [];
 
   const { data: matchCountData } = await supabase
     .from("matches")
@@ -236,6 +238,7 @@ export async function syncSchedule(referenceDate: Date = new Date()): Promise<Sy
 
     matchInternalIdBySourceRef.set(sourceRef, inserted.id); // évite un doublon si le même match reparaît sur 2 dates de l'horizon
     matchCountBySeries.set(series.id, gameNumber);
+    createdMatchIds.push(inserted.id);
     result.created++;
   }
 
@@ -243,6 +246,16 @@ export async function syncSchedule(referenceDate: Date = new Date()): Promise<Sy
   // que la synchro crée des matchs, sans passer par la saisie admin.
   if (!isDaily && result.created > 0) {
     await recomputeBracketDeadline(supabase, activeCompetition.id);
+  }
+
+  // Annonce push des matchs créés dans CE passage uniquement ; ne doit jamais
+  // faire échouer la synchro.
+  if (!isDaily && createdMatchIds.length > 0) {
+    try {
+      await notifyNewMatches(createdMatchIds);
+    } catch (error) {
+      console.error("syncSchedule: notification nouveaux matchs échouée", error);
+    }
   }
 
   return result;
