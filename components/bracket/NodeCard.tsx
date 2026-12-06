@@ -147,10 +147,9 @@ export function NodeCard({ node, isOpen, disabled, onToggle, showBetLink }: Node
   const liveStatus = useLiveSeriesStatus(node.nodeId, node.status);
   const isFinal = FINAL_ROUNDS.has(node.round);
   const hasChampion = isFinal && actualWinnerAbbreviation !== null;
-  // Surbrillance de carte demandée par l'utilisateur (30/07/2026) : série
-  // terminée = bordure/fond teintés, en plus du texte déjà coloré du
-  // vainqueur (§17 — vert pour un résultat gagné, or réservé au champion,
-  // jamais de rouge pour l'équipe battue).
+  // Série terminée (hors finale) : carte en retrait ; teinte verte seulement
+  // si le prono du joueur est juste (06/12/2026 — avant, toute série décidée
+  // était verte). Or réservé au champion, jamais de rouge (§17).
   const isDecided = !isFinal && actualWinnerAbbreviation !== null;
   const isLive = liveStatus === "IN_PROGRESS";
   const isMyPickCorrect =
@@ -182,6 +181,8 @@ export function NodeCard({ node, isOpen, disabled, onToggle, showBetLink }: Node
     styles.card,
     isLive && styles.cardLive,
     isDecided && styles.cardDecided,
+    // Vert de carte = prono JUSTE (06/12/2026), plus « série terminée ».
+    isDecided && isMyPickCorrect && styles.cardPickCorrect,
     hasChampion && styles.cardChampion,
     isOpen && styles.cardOpen,
     disabled && styles.cardDisabled,
