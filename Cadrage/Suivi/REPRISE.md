@@ -1,5 +1,5 @@
 # Reprise — NBA Pronos (18/11/2026, passation 44)
-- **Messages privés admin ↔ joueur + push admin à chaque inscription (06/12)** : branche `feat/messages-prives`. Migration `20261207090000_chat_direct_messages` à pousser AVANT de déployer le code. RLS vérifiée en base (transaction annulée) ; reste recette navigateur.
+- **Messages privés admin ↔ joueur + push admin à chaque inscription (06/12)** : branche `feat/messages-prives`. Migration `20261207090000_chat_direct_messages` poussée en prod le 06/12 (historique Supabase à jour). RLS vérifiée en base (transaction annulée) ; reste recette navigateur.
 - **BUG signalé le 22/11** : le récap des points de la nuit du 21 au 22 additionne deux nuits (match tôt le matin
   du 21 + match avancé le soir du 21 ; coksino 22 pts au lieu de 12 ou 10). Détail et pistes : `GAPS_OUVERTS.md` › Bugs ouverts.
 - **Invité dans la vraie appli : PR #309 mergée et recettée (18/11)**. SEO : `/play` ouvert aux robots (titre d'accueil, canonique,
