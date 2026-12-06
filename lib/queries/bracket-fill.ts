@@ -1,4 +1,5 @@
 import { getServerClient } from "@/lib/supabase/server";
+import { sortRoundsByTree } from "@/lib/bracket/treeOrder";
 import { getActiveCompetition } from "@/lib/cache/commonData";
 import { ROUND_LABELS } from "@/lib/labels/rounds";
 import { RELEASED_BET_STATUSES } from "@/lib/labels/bets";
@@ -240,40 +241,23 @@ export async function getBracketFillData(): Promise<BracketFillData> {
 
   const candidatesBySeriesId = computeCandidateTeamIds(series, myWinnerBySeriesId, competition.type);
 
-  // Coup d'envoi le plus tôt par série — sert UNIQUEMENT à l'ordre d'affichage
-  // en NBA Cup (slot_index seul ne reflète pas l'ordre réel des demies/
-  // finale) ; la deadline des paris SÉRIE, elle, vit désormais dans
-  // lib/queries/series-bets.ts (VRAIES équipes qualifiées, pas les picks du
-  // joueur — bug corrigé le 04/08/2026).
-  const earliestKickoffBySeries = new Map<string, number>();
-  if (competition.type === "NBA_CUP") {
-    const { data: matches } = await supabase
-      .from("matches")
-      .select("series_id, scheduled_at")
-      .eq("competition_id", competition.id)
-      .not("scheduled_at", "is", null);
-    for (const match of matches ?? []) {
-      const seriesId = match.series_id as string;
-      const scheduledMs = Date.parse(match.scheduled_at as string);
-      const current = earliestKickoffBySeries.get(seriesId);
-      if (current === undefined || scheduledMs < current) {
-        earliestKickoffBySeries.set(seriesId, scheduledMs);
-      }
-    }
-  }
-
   const roundOrder = competition.type === "PLAYOFFS" ? PLAYOFFS_ROUNDS : CUP_ROUNDS;
 
+  // Cup : ordre de l'arbre (liens next_series), pas l'heure des matchs — cf.
+  // lib/bracket/treeOrder.ts. Playoffs : conférence puis emplacement.
+  const seriesByRound = roundOrder.map((roundKey) => series.filter((row) => row.round === roundKey));
+  const sortedSeriesByRound =
+    competition.type === "PLAYOFFS"
+      ? seriesByRound.map((rows) =>
+          [...rows].sort(
+            (a, b) => conferenceRank(a.conference) - conferenceRank(b.conference) || a.slot_index - b.slot_index
+          )
+        )
+      : sortRoundsByTree(seriesByRound);
+
   const rounds: BracketFillRound[] = roundOrder
-    .map((roundKey) => {
-      const roundSeries = series
-        .filter((row) => row.round === roundKey)
-        .sort((a, b) =>
-          competition.type === "PLAYOFFS"
-            ? conferenceRank(a.conference) - conferenceRank(b.conference) || a.slot_index - b.slot_index
-            : kickoff(earliestKickoffBySeries, a.id) - kickoff(earliestKickoffBySeries, b.id) ||
-              a.slot_index - b.slot_index
-        );
+    .map((roundKey, roundIndex) => {
+      const roundSeries = sortedSeriesByRound[roundIndex];
 
       const seriesOut: BracketFillSeries[] = roundSeries.map((row) => {
         const candidates = candidatesBySeriesId.get(row.id) ?? { teamAId: null, teamBId: null };
@@ -353,8 +337,4 @@ function resolveTeam(teams: Map<string, { name: string; abbreviation: string }>,
 
 function conferenceRank(conference: "EAST" | "WEST" | null): number {
   return conference ? (CONFERENCE_RANK[conference] ?? 2) : 2;
-}
-
-function kickoff(map: Map<string, number>, seriesId: string): number {
-  return map.get(seriesId) ?? Number.POSITIVE_INFINITY;
 }

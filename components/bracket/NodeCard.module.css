@@ -23,11 +23,17 @@
   box-shadow: var(--focus-ring);
 }
 
-/* Série terminée : carte teintée en plus du texte du vainqueur déjà coloré
-   (§17 — vert = gagné, jamais de rouge pour l'équipe battue). Déclarées
-   AVANT .cardOpen : au tap sur une série déjà décidée, la bordure d'état
-   "ouvert" (accent) reste prioritaire sur la teinte de résultat. */
+/* Série terminée (06/12/2026, demandé par l'utilisateur) : la carte n'est
+   plus verte pour TOUTE série décidée — on la lisait comme « prono juste »
+   même quand il était faux. Terminée = carte neutre, en retrait ; vert
+   seulement si le prono du joueur est juste (.cardPickCorrect). Le nom et le
+   score du vainqueur restent verts (résultat réel, §17 ; jamais de rouge).
+   Déclarées AVANT .cardOpen : au tap, la bordure "ouvert" reste prioritaire. */
 .cardDecided {
+  background: var(--color-surface-inset);
+}
+
+.cardPickCorrect {
   border-color: var(--color-win);
   background: color-mix(in srgb, var(--color-win) 10%, var(--color-surface-raised));
 }

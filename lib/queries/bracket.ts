@@ -1,4 +1,5 @@
 import { getServerClient } from "@/lib/supabase/server";
+import { sortRoundsByTree } from "@/lib/bracket/treeOrder";
 import { getActiveCompetition } from "@/lib/cache/commonData";
 import { getAllTeams } from "@/lib/queries/teams";
 import { ROUND_LABELS } from "@/lib/labels/rounds";
@@ -306,25 +307,6 @@ export async function getBracket(leagueId?: string | null): Promise<BracketData>
   // carte (cliquable, mais qui échoue une fois dans le formulaire).
   const NON_BETTABLE_SERIES_STATUSES = new Set<BracketSeriesStatus>(["FINISHED", "POSTPONED", "CANCELLED"]);
 
-  // Ordre des nœuds en NBA Cup : « matchs ordonnés par coup d'envoi » (§14) —
-  // besoin du 1er coup d'envoi par série (Cup = match sec, 1 match/série).
-  const earliestKickoffBySeries = new Map<string, number>();
-  if (competition.type === "NBA_CUP") {
-    const { data: matches } = await supabase
-      .from("matches")
-      .select("series_id, scheduled_at")
-      .eq("competition_id", competition.id)
-      .not("scheduled_at", "is", null);
-    for (const match of matches ?? []) {
-      const seriesId = match.series_id as string;
-      const scheduledMs = Date.parse(match.scheduled_at as string);
-      const current = earliestKickoffBySeries.get(seriesId);
-      if (current === undefined || scheduledMs < current) {
-        earliestKickoffBySeries.set(seriesId, scheduledMs);
-      }
-    }
-  }
-
   // Score par équipe des séries IN_PROGRESS ET FINISHED (14/08/2026, étendu
   // le 18/08/2026 aux séries terminées à la demande de l'utilisateur — même
   // représentation X-Y qu'une série en cours, cf. NodeCard.tsx) — victoires
@@ -373,16 +355,21 @@ export async function getBracket(leagueId?: string | null): Promise<BracketData>
 
   const roundOrder = competition.type === "PLAYOFFS" ? PLAYOFFS_ROUNDS : CUP_ROUNDS;
 
+  // Cup : ordre de l'arbre (liens next_series), pas l'heure des matchs — cf.
+  // lib/bracket/treeOrder.ts. Playoffs : conférence puis emplacement.
+  const seriesByRound = roundOrder.map((roundKey) => series.filter((row) => row.round === roundKey));
+  const sortedSeriesByRound =
+    competition.type === "PLAYOFFS"
+      ? seriesByRound.map((rows) =>
+          [...rows].sort(
+            (a, b) => conferenceRank(a.conference) - conferenceRank(b.conference) || a.slot_index - b.slot_index
+          )
+        )
+      : sortRoundsByTree(seriesByRound);
+
   const rounds: BracketRound[] = roundOrder
-    .map((roundKey) => {
-      const roundSeries = series
-        .filter((row) => row.round === roundKey)
-        .sort((a, b) =>
-          competition.type === "PLAYOFFS"
-            ? conferenceRank(a.conference) - conferenceRank(b.conference) || a.slot_index - b.slot_index
-            : kickoff(earliestKickoffBySeries, a.id) - kickoff(earliestKickoffBySeries, b.id) ||
-              a.slot_index - b.slot_index
-        );
+    .map((roundKey, roundIndex) => {
+      const roundSeries = sortedSeriesByRound[roundIndex];
 
       const nodes: BracketNode[] = roundSeries.map((row) => ({
         nodeId: row.id,
@@ -513,10 +500,6 @@ export async function getSeriesLiveSeed(competitionId: string): Promise<SeriesLi
 
 function conferenceRank(conference: "EAST" | "WEST" | null): number {
   return conference ? (CONFERENCE_RANK[conference] ?? 2) : 2;
-}
-
-function kickoff(map: Map<string, number>, seriesId: string): number {
-  return map.get(seriesId) ?? Number.POSITIVE_INFINITY;
 }
 
 type SupabaseServerClient = Awaited<ReturnType<typeof getServerClient>>;
