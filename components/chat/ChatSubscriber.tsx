@@ -4,7 +4,8 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { markChatChannelSeen } from "@/lib/nav/chatSeen";
 import { setChatReaction } from "@/lib/actions/chat";
-import type { ChatMessage, ChatReaction, ChatRosterEntry, ChatScope } from "@/lib/queries/chat";
+import type { ChatMessage, ChatReaction, ChatRosterEntry } from "@/lib/queries/chat";
+import { chatScopeKey, type ChatScope } from "@/lib/chat/channelKey";
 import { chatDayKey, chatDayLabel } from "@/lib/chat/dayLabel";
 import { ChatMessageRow } from "./ChatMessageRow";
 import { ChatComposer } from "./ChatComposer";
@@ -52,7 +53,7 @@ export function ChatSubscriber({ seed, roster, scope, currentUserId, isCurrentUs
   const isGuest = currentUserId === null;
   const requireAuth = useRequireAuth();
   const [messages, setMessages] = useState<ChatMessage[]>(seed);
-  const scopeKey = scope.type === "LEAGUE" ? scope.leagueId : "GLOBAL";
+  const scopeKey = chatScopeKey(scope);
 
   // Pas de resynchro `seed` -> état ici : le parent (app/(app)/chat/page.tsx)
   // pose `key={scopeKey}` sur ce composant, donc un changement de canal le
@@ -76,7 +77,12 @@ export function ChatSubscriber({ seed, roster, scope, currentUserId, isCurrentUs
     // Invité : pas de canal Realtime (une connexion par visiteur anonyme).
     if (isGuest) return;
     const supabase = getBrowserClient();
-    const filter = scope.type === "GLOBAL" ? "scope_type=eq.GLOBAL" : `league_id=eq.${scope.leagueId}`;
+    const filter =
+      scope.type === "GLOBAL"
+        ? "scope_type=eq.GLOBAL"
+        : scope.type === "LEAGUE"
+          ? `league_id=eq.${scope.leagueId}`
+          : `peer_id=eq.${scope.peerId}`;
     const channelName = `chat-${scopeKey}`;
 
     function applyInsert(payload: { new: RawChatRow }) {
@@ -140,8 +146,8 @@ export function ChatSubscriber({ seed, roster, scope, currentUserId, isCurrentUs
   // ceux reçus en direct pendant qu'elle reste à l'écran (pastilles p3-7).
   const latestAt = messages.at(-1)?.createdAt;
   useEffect(() => {
-    if (!isGuest && latestAt) markChatChannelSeen(scope.type === "LEAGUE" ? scope.leagueId : "general", latestAt);
-  }, [scope, latestAt, isGuest]);
+    if (!isGuest && latestAt) markChatChannelSeen(scopeKey, latestAt);
+  }, [scopeKey, latestAt, isGuest]);
 
   // Ouverture au dernier message (page-scroll, cf. ChatSubscriber.module.css) :
   // saut instantané en bas au montage, puis défilement doux à chaque nouveau

@@ -1,4 +1,5 @@
 import { getServerClient } from "@/lib/supabase/server";
+import { channelKeyOfRow, type ChatScope } from "@/lib/chat/channelKey";
 
 // Lecture du chat (SPEC_CHAT_V0_1.md, 27/08/2026) : 200 derniers messages du
 // canal actif (pas de pagination en V0.1), RLS seule autorité côté portée
@@ -9,7 +10,7 @@ import { getServerClient } from "@/lib/supabase/server";
 
 const CHAT_HISTORY_LIMIT = 200;
 
-export type ChatScope = { type: "GLOBAL" } | { type: "LEAGUE"; leagueId: string };
+export { chatScopeKey, directChannelKey, DIRECT_CHANNEL_PREFIX, type ChatScope } from "@/lib/chat/channelKey";
 
 export type ChatMessage = {
   id: string;
@@ -84,14 +85,16 @@ export async function getRecentChatActivity(): Promise<ChatActivity[]> {
   const since = new Date(Date.now() - CHAT_UNREAD_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
   const { data } = await supabase
     .from("chat_messages")
-    .select("scope_type, league_id, created_at")
+    .select("scope_type, league_id, peer_id, created_at")
     .neq("user_id", user.id)
     .gte("created_at", since)
     .order("created_at", { ascending: false })
     .limit(CHAT_UNREAD_LIMIT);
 
-  return ((data ?? []) as { scope_type: string; league_id: string | null; created_at: string }[]).map((row) => ({
-    channel: row.scope_type === "LEAGUE" ? (row.league_id as string) : "general",
+  return (
+    (data ?? []) as { scope_type: string; league_id: string | null; peer_id: string | null; created_at: string }[]
+  ).map((row) => ({
+    channel: channelKeyOfRow(row),
     createdAt: row.created_at,
   }));
 }
@@ -126,7 +129,9 @@ export async function getChatMessages(scope: ChatScope): Promise<ChatMessage[]> 
   query =
     scope.type === "GLOBAL"
       ? query.eq("scope_type", "GLOBAL")
-      : query.eq("scope_type", "LEAGUE").eq("league_id", scope.leagueId);
+      : scope.type === "LEAGUE"
+        ? query.eq("scope_type", "LEAGUE").eq("league_id", scope.leagueId)
+        : query.eq("scope_type", "DIRECT").eq("peer_id", scope.peerId);
 
   const { data: rows } = await query;
   const messages = (rows ?? []) as { id: string; user_id: string; body: string; created_at: string }[];
@@ -180,7 +185,7 @@ export type ChatPreviewMessage = {
   avatarUrl: string | null;
   body: string;
   createdAt: string;
-  /** Valeur de `?canal=` : "general" ou l'id de la ligue. */
+  /** Valeur de `?canal=` : "general", l'id de la ligue ou "dm-<joueur>". */
   channel: string;
   channelName: string;
 };
@@ -192,7 +197,7 @@ export async function getChatPreview(limit = 2): Promise<ChatPreviewMessage[]> {
   const supabase = await getServerClient();
   const { data } = await supabase
     .from("chat_messages")
-    .select("id, user_id, body, created_at, scope_type, league_id")
+    .select("id, user_id, body, created_at, scope_type, league_id, peer_id")
     .order("created_at", { ascending: false })
     .limit(limit);
   const rows = (data ?? []) as {
@@ -202,6 +207,7 @@ export async function getChatPreview(limit = 2): Promise<ChatPreviewMessage[]> {
     created_at: string;
     scope_type: string;
     league_id: string | null;
+    peer_id: string | null;
   }[];
   if (rows.length === 0) return [];
 
@@ -220,14 +226,35 @@ export async function getChatPreview(limit = 2): Promise<ChatPreviewMessage[]> {
   return rows.map((row) => {
     const author = userById.get(row.user_id);
     const isLeague = row.scope_type === "LEAGUE" && row.league_id !== null;
+    const isDirect = row.scope_type === "DIRECT";
     return {
       id: row.id,
       pseudo: author?.pseudo ?? "Joueur",
       avatarUrl: author?.avatar_url ?? null,
       body: row.body,
       createdAt: row.created_at,
-      channel: isLeague ? (row.league_id as string) : "general",
-      channelName: isLeague ? (leagueName.get(row.league_id as string) ?? "Ligue") : "Général",
+      channel: channelKeyOfRow(row),
+      channelName: isDirect ? "Message privé" : isLeague ? (leagueName.get(row.league_id as string) ?? "Ligue") : "Général",
     };
   });
+}
+
+/** Fil privé listé dans le Chat : le joueur concerné et la date du dernier message. */
+export type DirectThread = { peerId: string; lastMessageAt: string };
+
+/** Fils privés visibles (RLS chat_messages_select) : tous pour un admin, au
+ *  plus le sien pour un joueur. Du plus récent au plus ancien. */
+export async function getDirectThreads(): Promise<DirectThread[]> {
+  const supabase = await getServerClient();
+  const { data } = await supabase
+    .from("chat_messages")
+    .select("peer_id, created_at")
+    .eq("scope_type", "DIRECT")
+    .order("created_at", { ascending: false })
+    .limit(1000);
+  const threads = new Map<string, string>();
+  for (const row of (data ?? []) as { peer_id: string; created_at: string }[]) {
+    if (!threads.has(row.peer_id)) threads.set(row.peer_id, row.created_at);
+  }
+  return [...threads].map(([peerId, lastMessageAt]) => ({ peerId, lastMessageAt }));
 }
