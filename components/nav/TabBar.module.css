@@ -56,6 +56,26 @@
   background: var(--color-accent-soft);
 }
 
+/* Retour tactile immédiat à l'appui (perf ressentie, 07/12/2026) : l'icône
+   se tasse légèrement sous le doigt, avant même que la navigation parte. */
+.iconWrap {
+  transition: transform 120ms ease-out, background-color 120ms ease-out;
+}
+
+.tab:active .iconWrap {
+  transform: scale(0.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iconWrap {
+    transition: none;
+  }
+
+  .tab:active .iconWrap {
+    transform: none;
+  }
+}
+
 .label {
   font-family: var(--font-ui);
   font-size: var(--font-size-xs);

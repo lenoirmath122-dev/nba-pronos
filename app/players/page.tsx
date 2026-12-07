@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LinkPending } from "@/components/ui/LinkPending";
 import { getServerClient } from "@/lib/supabase/server";
 import { getPlayersDirectory } from "@/lib/queries/players-directory";
 import { ScreenShell } from "@/components/nav/ScreenShell";
@@ -41,7 +42,9 @@ export default async function PlayersDirectoryPage() {
                   ) : (
                     <span className={styles.noTeam} aria-hidden="true" />
                   )}
-                  <span className={styles.pseudo}>{player.pseudo}</span>
+                  <span className={styles.pseudo}>
+                    <LinkPending>{player.pseudo}</LinkPending>
+                  </span>
                   {player.isAdmin && <span className={styles.badge}>Admin</span>}
                   {player.isInactive && <span className={styles.badge}>Compte désactivé</span>}
                 </Link>

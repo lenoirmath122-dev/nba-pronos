@@ -14,6 +14,7 @@ import { useGuardedNavigation } from "@/lib/hooks/useUnsavedGuard";
 import { FEED_SEEN_KEY, useSeenStateSync, useSeenValue } from "@/lib/seen/store";
 import { useChatReadSync, useUnreadChatCounts, type SeenMap } from "@/lib/nav/chatSeen";
 import type { NavBadgeData } from "@/lib/queries/home";
+import { usePendingTab } from "@/lib/nav/usePendingTab";
 import { SettingsDrawer } from "@/components/profile/SettingsDrawer";
 import {
   markInternalNavigation,
@@ -99,6 +100,8 @@ export function TabBar({ navBadges }: TabBarProps) {
   // (C2, écrans pronos/paris/bracket personnel) — inerte tant qu'aucun écran
   // ne déclare de saisie sale (lib/hooks/useUnsavedGuard.tsx).
   const guardNavigation = useGuardedNavigation();
+  // Surlignage immédiat de l'onglet cliqué (lib/nav/usePendingTab.ts).
+  const { isOnTab, isHighlighted, markPending } = usePendingTab(pathname);
 
   // « Nouveaux résultats » : point d'alerte tant que le feed n'a pas été vu
   // par le COMPTE (user_seen_state, synchronisé entre appareils). `undefined` =
@@ -123,7 +126,7 @@ export function TabBar({ navBadges }: TabBarProps) {
     <nav className={styles.bar} aria-label="Navigation principale" data-tour={TOUR_TARGETS.tabBar}>
       {TABS.map(({ href, label, Icon }) => {
         if (href === "/profile") {
-          const settingsActive = settingsOpen || pathname === href || pathname.startsWith(`${href}/`);
+          const settingsActive = settingsOpen || isHighlighted(href);
           return (
             <button
               key={href}
@@ -140,7 +143,8 @@ export function TabBar({ navBadges }: TabBarProps) {
             </button>
           );
         }
-        const active = pathname === href || pathname.startsWith(`${href}/`);
+        const current = isOnTab(href);
+        const active = isHighlighted(href);
         const count = href === "/play" ? navBadges.playPendingCount : href === "/chat" ? chatUnreadCount : 0;
         const dot = href === "/home" && hasNewFeed;
         return (
@@ -148,8 +152,20 @@ export function TabBar({ navBadges }: TabBarProps) {
             key={href}
             href={href}
             className={active ? styles.tabActive : styles.tab}
-            aria-current={active ? "page" : undefined}
-            onNavigate={(event) => guardNavigation(event, href)}
+            aria-current={current ? "page" : undefined}
+            onNavigate={(event) => {
+              let blocked = false;
+              guardNavigation(
+                {
+                  preventDefault: () => {
+                    blocked = true;
+                    event.preventDefault();
+                  },
+                },
+                href,
+              );
+              if (!blocked) markPending(href);
+            }}
           >
             <span className={active ? styles.iconWrapActive : styles.iconWrap}>
               <Icon size={24} />
