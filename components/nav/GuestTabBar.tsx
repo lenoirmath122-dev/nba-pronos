@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { NewsIcon, PlayIcon, RankingIcon, ChatIcon, ProfileIcon } from "@/components/icons/nav-icons";
 import { useRequireAuth } from "@/components/auth/AuthGateProvider";
 import { TOUR_TARGETS } from "@/lib/tour/steps";
+import { usePendingTab } from "@/lib/nav/usePendingTab";
 import styles from "./TabBar.module.css";
 
 // Barre d'onglets de l'invité : même navigation que le joueur (mêmes onglets,
@@ -20,11 +21,19 @@ const OPEN_TABS = [
 export function GuestTabBar() {
   const pathname = usePathname();
   const requireAuth = useRequireAuth();
+  // Surlignage immédiat de l'onglet cliqué (lib/nav/usePendingTab.ts).
+  const { isOnTab, isHighlighted, markPending } = usePendingTab(pathname);
 
   function tabLink({ href, label, Icon }: (typeof OPEN_TABS)[number]) {
-    const active = pathname === href || pathname.startsWith(`${href}/`);
+    const active = isHighlighted(href);
     return (
-      <Link key={href} href={href} className={active ? styles.tabActive : styles.tab} aria-current={active ? "page" : undefined}>
+      <Link
+        key={href}
+        href={href}
+        className={active ? styles.tabActive : styles.tab}
+        aria-current={isOnTab(href) ? "page" : undefined}
+        onNavigate={() => markPending(href)}
+      >
         <span className={active ? styles.iconWrapActive : styles.iconWrap}>
           <Icon size={24} />
         </span>

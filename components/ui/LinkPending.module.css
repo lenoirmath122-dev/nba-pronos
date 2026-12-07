@@ -1,0 +1,21 @@
+.pending {
+  animation: link-pending 900ms ease-in-out 100ms infinite;
+}
+
+@keyframes link-pending {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pending {
+    animation: none;
+    opacity: 0.6;
+  }
+}

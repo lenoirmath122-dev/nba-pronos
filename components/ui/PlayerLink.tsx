@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { MouseEventHandler } from "react";
+import { LinkPending } from "./LinkPending";
 
 // Lien partagé vers la page "profil joueur" (`/players/[userId]`), posé le
 // 30/07/2026 sur CHAQUE pseudo déjà affiché en lecture seule à travers le
@@ -22,7 +23,8 @@ type PlayerLinkProps = {
 export function PlayerLink({ userId, pseudo, className, onClick }: PlayerLinkProps) {
   return (
     <Link href={`/players/${userId}`} prefetch={false} className={className} onClick={onClick}>
-      {pseudo}
+      {/* Pas de préchargement : le pseudo pulse pendant le chargement du profil. */}
+      <LinkPending>{pseudo}</LinkPending>
     </Link>
   );
 }

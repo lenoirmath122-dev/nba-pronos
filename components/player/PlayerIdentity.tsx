@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { MouseEventHandler, ReactNode } from "react";
 import { BadgeStrip } from "@/components/badges/BadgeStrip";
 import { PlayerLink } from "@/components/ui/PlayerLink";
+import { LinkPending } from "@/components/ui/LinkPending";
 import { getInitials } from "@/lib/player/initials";
 import type { BadgeDisplay } from "@/lib/queries/badges";
 import styles from "./PlayerIdentity.module.css";
@@ -73,7 +74,7 @@ export function PlayerIdentity({
           aria-hidden="true"
           onClick={onPseudoClick}
         >
-          {avatar}
+          <LinkPending>{avatar}</LinkPending>
         </Link>
       ) : (
         avatar
