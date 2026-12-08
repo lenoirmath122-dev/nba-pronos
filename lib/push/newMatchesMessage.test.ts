@@ -22,7 +22,7 @@ describe("composeNewMatchesMessage", () => {
   it("plusieurs matchs : titre avec le nombre, corps listant les matchs datés", () => {
     const msg = composeNewMatchesMessage([m("a"), { ...m("b"), home: "LAL", away: "GSW", scheduledAt: "2026-12-09T03:30:00Z" }]);
     expect(msg.title).toBe("2 nouveaux matchs à pronostiquer");
-    expect(msg.body).toBe("NYK - BOS · 08/12 02:00\nLAL - GSW · 09/12 04:30");
+    expect(msg.body).toBe("NYK - BOS 08/12 02:00, LAL - GSW 09/12 04:30");
     expect(msg.url).toBe("/play");
   });
 });

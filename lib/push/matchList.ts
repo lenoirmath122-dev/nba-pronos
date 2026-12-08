@@ -1,13 +1,15 @@
 import { parisDateTimeLabel, parisTimeLabel } from "@/lib/dates/paris";
 
 // Liste de matchs dans le corps d'un push (fonctions pures, testables sans base).
-// Un push affiche environ 4 lignes : au-delà de MAX_LISTED, on coupe en « +N autres ».
+// Une seule ligne séparée par des virgules : Android n'affiche que la première
+// ligne d'une notification repliée (constaté en test le 08/12/2026). Au-delà
+// de MAX_LISTED matchs, on coupe en « +N autres ».
 
 export const MAX_LISTED = 4;
 
 export type ListedMatch = { home: string; away: string; scheduledAt: string };
 
-/** Une ligne par match, triée par coup d'envoi : « NYK - BOS · 01:00 ». */
+/** Matchs triés par coup d'envoi, sur une ligne : « NYK - BOS 01:00, MIA - CHI 02:00 ». */
 export function formatMatchList(
   matches: ListedMatch[],
   when: "time" | "dateTime" = "time",
@@ -15,12 +17,12 @@ export function formatMatchList(
 ): string {
   const sorted = [...matches].sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
   const label = when === "time" ? parisTimeLabel : parisDateTimeLabel;
-  // Si on doit couper, la ligne « +N » prend la place d'un match (donc N ≥ 2).
+  // Si on doit couper, « +N autres » prend la place d'un match (donc N ≥ 2).
   const shown = sorted.length > max ? sorted.slice(0, max - 1) : sorted;
-  const lines = shown.map((m) => `${m.home} - ${m.away} · ${label(m.scheduledAt)}`);
+  const items = shown.map((m) => `${m.home} - ${m.away} ${label(m.scheduledAt)}`);
   const rest = sorted.length - shown.length;
-  if (rest > 0) lines.push(`+${rest} autres`);
-  return lines.join("\n");
+  if (rest > 0) items.push(`+${rest} autres`);
+  return items.join(", ");
 }
 
 export type ReminderKind = "MATCH_TONIGHT" | "MATCH_8H";
