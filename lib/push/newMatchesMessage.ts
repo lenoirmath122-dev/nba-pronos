@@ -1,4 +1,5 @@
 import { ROUND_LABELS } from "@/lib/labels/rounds";
+import { formatMatchList } from "@/lib/push/matchList";
 
 // Fonctions pures du push « nouveau match disponible » (testables sans base).
 
@@ -10,7 +11,7 @@ export type AnnouncedMatch = {
   scheduledAt: string;
 };
 
-/** 1 match : « Nouveau match : NYK - BOS (Demi-finales) » ; N : « N nouveaux matchs à pronostiquer ». */
+/** 1 match : « NYK - BOS (Demi-finales) » ; N : titre « N nouveaux matchs à pronostiquer » + liste datée. */
 export function composeNewMatchesMessage(matches: AnnouncedMatch[]): { title: string; body: string; url: string } {
   if (matches.length === 1) {
     const m = matches[0];
@@ -22,8 +23,8 @@ export function composeNewMatchesMessage(matches: AnnouncedMatch[]): { title: st
     };
   }
   return {
-    title: "Nouveaux matchs disponibles",
-    body: `${matches.length} nouveaux matchs à pronostiquer`,
+    title: `${matches.length} nouveaux matchs à pronostiquer`,
+    body: formatMatchList(matches, "dateTime"),
     url: "/play",
   };
 }

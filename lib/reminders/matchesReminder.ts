@@ -1,6 +1,7 @@
 import { getServiceClient } from "@/lib/supabase/service";
 import { sendPushToSubscriptions, ttlUntil, type PushSubscriptionRow } from "@/lib/push/send";
 import { unpublishedDailySeriesIds } from "@/lib/queries/dailyVisibility";
+import { composeMatchesReminderMessage, type ReminderKind } from "@/lib/push/matchList";
 
 // Rappel "match du soir non pronostiqué" (backlog "Rappels ciblés", PRIORITÉ).
 // Fenêtre de déclenchement (choix d'implémentation, non fixé par le backlog —
@@ -15,8 +16,6 @@ const WINDOW_HOURS = 4;
 // Les deux fenêtres ne se chevauchent pas ; un match entré tard dans la fenêtre
 // (moins de 4 h) ne reçoit que le rappel « ce soir ».
 const EARLY_WINDOW_HOURS = 8;
-
-type ReminderKind = "MATCH_TONIGHT" | "MATCH_8H";
 
 type MatchRow = {
   id: string;
@@ -102,19 +101,24 @@ export async function runMatchesReminder(): Promise<{ notified: number; matchesC
     .in("ref_id", matchIds);
   const alreadySent = new Set((alreadySentData ?? []).map((r) => `${r.kind}:${r.user_id}:${r.ref_id}`));
 
-  const toNotify: { userId: string; match: MatchRow; kind: ReminderKind }[] = [];
+  // Un seul push par joueur et par fenêtre, listant tous ses matchs non
+  // pronostiqués (au lieu d'un push par match : jusqu'à 10 notifs un soir chargé).
+  const toNotify = new Map<string, { userId: string; kind: ReminderKind; matches: MatchRow[] }>();
   for (const match of matches) {
     const kind: ReminderKind = new Date(match.scheduled_at).getTime() <= tonightLimitMs ? "MATCH_TONIGHT" : "MATCH_8H";
     const committed = committedByMatch.get(match.id) ?? new Set<string>();
     for (const user of pushUsers) {
       if (committed.has(user.id)) continue;
       if (alreadySent.has(`${kind}:${user.id}:${match.id}`)) continue;
-      toNotify.push({ userId: user.id, match, kind });
+      const key = `${kind}:${user.id}`;
+      const entry = toNotify.get(key) ?? { userId: user.id, kind, matches: [] };
+      entry.matches.push(match);
+      toNotify.set(key, entry);
     }
   }
-  if (toNotify.length === 0) return { notified: 0, matchesChecked: matches.length };
+  if (toNotify.size === 0) return { notified: 0, matchesChecked: matches.length };
 
-  const userIds = [...new Set(toNotify.map((t) => t.userId))];
+  const userIds = [...new Set([...toNotify.values()].map((t) => t.userId))];
   const { data: subscriptionsData } = await supabase
     .from("push_subscriptions")
     .select("id, user_id, endpoint, p256dh_key, auth_key")
@@ -129,24 +133,26 @@ export async function runMatchesReminder(): Promise<{ notified: number; matchesC
   const deadSubscriptionIds = new Set<string>();
   let notified = 0;
 
-  for (const { userId, match, kind } of toNotify) {
+  for (const { userId, kind, matches: pending } of toNotify.values()) {
     const subscriptions = subscriptionsByUser.get(userId) ?? [];
     if (subscriptions.length === 0) continue; // préférence PUSH mais aucun abonnement navigateur actif
 
-    const home = teamById.get(match.home_team_id) ?? "?";
-    const away = teamById.get(match.away_team_id) ?? "?";
+    const listed = pending.map((m) => ({
+      home: teamById.get(m.home_team_id) ?? "?",
+      away: teamById.get(m.away_team_id) ?? "?",
+      scheduledAt: m.scheduled_at,
+    }));
+    const earliest = pending.reduce((x, y) => (x.scheduled_at <= y.scheduled_at ? x : y));
     const { deadSubscriptionIds: dead } = await sendPushToSubscriptions(
       subscriptions,
-      {
-        title: kind === "MATCH_8H" ? "Match ce soir" : "Match dans quelques heures",
-        body: `${home} - ${away} : tu n'as pas encore pronostiqué.`,
-        url: "/play",
-      },
-      { ttlSeconds: ttlUntil(match.scheduled_at) }
+      composeMatchesReminderMessage(kind, listed),
+      { ttlSeconds: ttlUntil(earliest.scheduled_at) }
     );
     dead.forEach((id) => deadSubscriptionIds.add(id));
 
-    await supabase.from("reminder_log").insert({ user_id: userId, kind, ref_id: match.id });
+    await supabase
+      .from("reminder_log")
+      .insert(pending.map((m) => ({ user_id: userId, kind, ref_id: m.id })));
     notified += 1;
   }
 

@@ -54,6 +54,11 @@ export function parisDateTimeLabel(iso: string): string {
   return `${datePart} ${timePart}`;
 }
 
+/** "HH:mm" en Europe/Paris (heure seule, pour les listes de matchs du soir). */
+export function parisTimeLabel(iso: string): string {
+  return new Intl.DateTimeFormat("fr-FR", { timeZone: DAY_TIMEZONE, hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+}
+
 // --- Match du jour (DAILY_MATCH) : fenêtre glissante de 7 jours. Le match du
 // jour NY D est publié à 10h Paris le jour D-6 (donc chaque jour à 10h le match
 // de J+6 apparaît, et 7 matchs sont visibles en permanence), sans jamais passer
