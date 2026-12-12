@@ -341,7 +341,13 @@ def finished_candidates(ny_date: str, raw_games: list) -> list[dict]:
         for team in (home, away):
             if isinstance(team.get("score"), int) and not isinstance(team.get("score"), bool):
                 scores[team["teamTricode"]] = team["score"]
-        out.append({"gameId": game_id, "date": ny_date, "tricodes": tricodes, "scores": scores})
+        candidate = {"gameId": game_id, "date": ny_date, "tricodes": tricodes, "scores": scores}
+        # Identifiants NBA des équipes (domicile, extérieur) : servent à refresh_daily pour
+        # importer un match absent de leaguegamefinder (finale NBA Cup). Absents si douteux.
+        team_ids = (home.get("teamId"), away.get("teamId"))
+        if all(isinstance(t, int) and not isinstance(t, bool) and t > 0 for t in team_ids):
+            candidate["teamIds"] = team_ids
+        out.append(candidate)
     return out
 
 

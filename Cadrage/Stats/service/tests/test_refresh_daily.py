@@ -230,6 +230,61 @@ def test_matchs_joues_avant_compte_pour_les_matchs_complets(env):
     assert by_game == {"G1": {0}, "G2": {1}}
 
 
+# ------------------------------------------- finale NBA Cup (absente de leaguegamefinder)
+
+
+def cup_final(gid="0062600001", date="2026-12-11", team_ids=(HOME, AWAY)):
+    """Candidat tel que box_scores.finished_candidates le produit."""
+    game = {"gameId": gid, "date": date, "tricodes": ("AAA", "BBB"), "scores": {"AAA": 94, "BBB": 84}}
+    if team_ids is not None:
+        game["teamIds"] = team_ids
+    return game
+
+
+def test_finale_cup_retenue_avec_domicile_et_exterieur():
+    extra = rd.scoreboard_extra_games([cup_final()], SEASON)
+    assert extra == {"0062600001": {
+        "game_date": "2026-12-11", "season": SEASON, "season_type": "NBA Cup",
+        "teams": {HOME: "AAA vs. BBB", AWAY: "BBB @ AAA"},
+    }}
+    assert rd.home_away_opponent(extra["0062600001"]["teams"])[:2] == (HOME, AWAY)
+
+
+@pytest.mark.parametrize("gid", [
+    "0022601229",  # saison régulière : déjà couverte par leaguegamefinder
+    "0012600029",  # présaison : jamais par cette porte (mode presaison seulement)
+    "0032600001",  # All-Star Game
+    "0062500001",  # finale de la saison précédente
+    "62600001",    # numéro mal formé
+])
+def test_seule_la_finale_cup_de_la_saison_est_retenue(gid):
+    assert rd.scoreboard_extra_games([cup_final(gid=gid)], SEASON) == {}
+
+
+@pytest.mark.parametrize("team_ids", [None, (HOME,), (HOME, HOME)])
+def test_finale_sans_equipes_valides_ignoree(team_ids):
+    assert rd.scoreboard_extra_games([cup_final(team_ids=team_ids)], SEASON) == {}
+
+
+def test_finale_cup_importee_depuis_les_scoreboards(env):
+    env["games"] = {}  # leaguegamefinder ne la voit pas
+    client = FakeClient()
+    ok, summary = rd._run(client, SEASON, ["Regular Season"], strict=True, extra_candidates=[cup_final()])
+    assert ok is True and "1 matchs" in summary
+    (match,) = client.writes("stats_matchs")[0][2]
+    assert match["game_id"] == "0062600001" and match["season_type"] == "NBA Cup"
+    assert (match["home_team_id"], match["away_team_id"]) == (HOME, AWAY)
+    assert {r["game_id"] for r in client.writes("stats_box_scores")[0][2]} == {"0062600001"}
+
+
+def test_finale_cup_deja_connue_pas_reimportee(env, monkeypatch):
+    env["games"] = {}
+    monkeypatch.setattr(rd, "known_game_ids", lambda client, season: {"0062600001"})
+    client = FakeClient()
+    ok, summary = rd._run(client, SEASON, ["Regular Season"], strict=True, extra_candidates=[cup_final()])
+    assert ok is True and "rien de nouveau" in summary and client.writes() == []
+
+
 def test_minutes_to_float():
     assert rd.minutes_to_float("30:30") == 30.5
     assert rd.minutes_to_float("") == 0.0

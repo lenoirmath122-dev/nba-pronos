@@ -207,3 +207,19 @@ def test_feuilles_de_match_désactivées_par_défaut(wiring, monkeypatch):
     monkeypatch.setattr(rd, "run", lambda *a, **k: None)
     monkeypatch.setattr(bs, "fetch_box_score", lambda *a, **k: pytest.fail("aucun appel NBA attendu"))
     assert job.main(["--season", "2026-27"]) == 0
+
+
+def test_les_matchs_des_scoreboards_sont_passes_a_l_import(wiring, monkeypatch):
+    finale = {"gameId": "0062600001", "date": "2026-12-11", "tricodes": ("BOS", "SAS"), "scores": {},
+              "teamIds": (1610612738, 1610612759)}
+
+    def fake_backup(dates, dry_run, finished_sink=None):
+        finished_sink.append(finale)
+        return True
+
+    seen = {}
+    monkeypatch.setattr(pr, "run", fake_backup)
+    monkeypatch.setattr(job.bs, "publish", lambda *a, **k: {})
+    monkeypatch.setattr(rd, "run", lambda *a, **k: seen.update(k))
+    assert job.main(["--season", "2026-27"]) == 0
+    assert seen["extra_candidates"] == [finale]

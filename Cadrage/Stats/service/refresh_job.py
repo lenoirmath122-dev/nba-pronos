@@ -129,7 +129,10 @@ def scoreboard_backup():
     Les mêmes scoreboards servent aux feuilles de match (box_scores.publish, mode
     réécriture) : chaque match d'un jour NY passé est republié une fois, pour prendre
     les corrections de stats de la NBA, et ceux que le poller a manqués sont rattrapés.
-    Même interrupteur BOX_SCORES_PUBLISH que le poller."""
+    Même interrupteur BOX_SCORES_PUBLISH que le poller.
+
+    Renvoie les matchs terminés vus : l'import s'en sert pour rattraper la finale
+    NBA Cup, absente de leaguegamefinder (refresh_daily.scoreboard_extra_games)."""
     finished: list[dict] = []
     try:
         dry_run = pr.resolve_dry_run(os.environ.get("RESULTS_POLL_DRYRUN"))
@@ -140,6 +143,7 @@ def scoreboard_backup():
     # d'appels : 3 jours NY, ~45 matchs au plus.
     bs.publish(finished, bs.publish_mode(os.environ.get("BOX_SCORES_PUBLISH")),
                rewrite=True, source="import", budget_seconds=None, max_games=60)
+    return finished
 
 
 def main(argv=None) -> int:
@@ -150,11 +154,11 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     season = args.season or rd.current_season_label(dt.date.today())
 
-    scoreboard_backup()
+    finished = scoreboard_backup()
 
     import_ok = True
     try:
-        rd.run(season, args.season_types, strict=True, trigger=args.trigger)
+        rd.run(season, args.season_types, strict=True, trigger=args.trigger, extra_candidates=finished)
     except SystemExit as exc:
         if exc.code not in (None, 0):
             import_ok = False  # import incomplet, déjà tracé par rd.run
