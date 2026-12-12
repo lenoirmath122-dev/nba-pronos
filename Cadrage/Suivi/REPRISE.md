@@ -1,4 +1,17 @@
-# Reprise — NBA Pronos (18/11/2026, passation 44)
+# Reprise — NBA Pronos (12/12/2026, passation 46)
+- **Finale NBA Cup absente de l'import (12/12)** : corrigé par #337 (mergée). La finale (`006AA00001`) n'est dans
+  leaguegamefinder pour aucun type demandé ; elle est désormais prise dans les scoreboards relus par `refresh_job`
+  (`season_type = "NBA Cup"`). Finale BOS-SAS du 11/12 importée et 6 paris calculables résolus, tous vérifiés.
+- **À DÉCIDER — résolution des paris non calculables (12/12, décision de l'utilisateur en attente)** : 3 paris de la
+  finale restent `VALIDATED` (`is_calculable=false`, champs structurés vides : Wemby ≥ 45 % des points de l'équipe,
+  Tatum ≥ 1/4 des points, Spurs +4 dans chaque quart) ; tous perdus d'après le box score (36 %, 15 %, écarts
+  −7/−6/+1/+2), à passer à la main dans `/admin/resolution` si ce n'est pas déjà fait. Cause : la résolution ne lit
+  que les champs structurés, jamais le texte. Pistes : (a) IA à la résolution (texte + box score complet → gagné /
+  perdu / incertain avec le calcul), en proposition validée en un clic par l'admin (recommandé : textes ambigus,
+  enjeu cartes cadeaux) ou en application automatique si certaine ; un appel IA par pari ; (b) sans IA à la
+  résolution : nouveaux types « part des points d'un joueur dans le total de son équipe » (réutiliser le calcul
+  `STARTERS_SHARE`) et « écart minimum dans chaque quart », résolus en code, sans modèle de proba (difficulté fixée
+  par l'admin). Rejoint « outil admin pour les paris non calculables (non cadré) » de `GAPS_OUVERTS.md`.
 - **Perf ressentie de la navigation (07/12)** : branche `perf/navigation-instantanee` (PR à recetter sur la preview mobile). loading.tsx ajoutés (racine, `/play/*`, `/profile/*`, `/players/*`), onglet surligné dès le clic, pseudo qui pulse sur les liens joueurs sans préchargement. Piste suivante : 3 `getUser()` réseau par navigation (proxy + layout + page).
 - **Messages privés admin ↔ joueur + push admin à chaque inscription (06/12)** : branche `feat/messages-prives`. Migration `20261207090000_chat_direct_messages` poussée en prod le 06/12 (historique Supabase à jour). RLS vérifiée en base (transaction annulée) ; reste recette navigateur.
 - **BUG signalé le 22/11** : le récap des points de la nuit du 21 au 22 additionne deux nuits (match tôt le matin

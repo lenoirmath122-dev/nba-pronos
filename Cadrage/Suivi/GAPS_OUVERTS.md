@@ -53,7 +53,7 @@ Cadrage : `Cadrage/Fonctionnel/nba_pronos_cadrage_enrichissement_modeles_paris.m
 - **Revue des 28 paris traités par l'admin (28/10/2026)** : lots 1 à 4 mergés (#260, #261), lot 5 réduit à
   l'aiguillage (#263). Reste : premier essai réel de `GENERAL>X`, question de précision, Estimation IA et combos de
   quarts. Détail dans `chantiers/CHANTIER_ENRICHISSEMENT_MODELES.md`, section « Revue du 28/10/2026 ».
-- Après le plan A : outil admin pour les paris non calculables (non cadré).
+- Après le plan A : outil admin pour les paris non calculables (non cadré). Pistes notées dans `REPRISE.md` (12/12/2026, finale NBA Cup) : IA à la résolution ou nouveaux types sans modèle de proba.
 
 ### Communication et Match du jour — [`chantiers/CHANTIER_COMMUNICATION.md`](chantiers/CHANTIER_COMMUNICATION.md)
 - Étapes A et C faites. **B (Instagram)** : publier le Reel R1 v3 et le Reel
