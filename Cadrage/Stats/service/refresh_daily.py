@@ -62,6 +62,16 @@ def minutes_to_float(m) -> float:
 
 
 DEFAULT_SEASON_TYPES = ["Regular Season", "Playoffs", "PlayIn"]
+
+# Finale de la NBA Cup : absente de leaguegamefinder pour les trois types ci-dessus
+# (elle ne compte pas dans le bilan des équipes et a sa propre série de numéros,
+# 006AA00001). Les quarts et les demies sont des matchs de saison régulière (002…)
+# et passent normalement. Sans ce rattrapage, la finale n'entrait jamais dans
+# stats_matchs et ses paris restaient VALIDATED pour toujours (finale BOS-SAS du
+# 11/12/2026, et celle de 2025 avant elle). On la prend dans les scoreboards déjà
+# relus par refresh_job (scoreboard_backup) : voir scoreboard_extra_games().
+CUP_FINAL_TYPE_DIGIT = "6"
+CUP_FINAL_SEASON_TYPE = "NBA Cup"  # hors "Regular Season" : exclue des stats d'aide aux débutants
 DELAY_MIN, DELAY_MAX = 0.6, 1.2
 
 # Timeout/tentatives réduits SPÉCIFIQUEMENT pour leaguegamefinder (juste "y
@@ -198,6 +208,35 @@ def fetch_season_games(season: str, season_types: list, strict: bool = False) ->
             })
             g["teams"][int(row["TEAM_ID"])] = row["MATCHUP"]
     return games, failed_types
+
+
+def scoreboard_extra_games(candidates: list, season: str) -> dict:
+    """game_id -> meta (même forme que fetch_season_games) pour les finales NBA Cup
+    terminées vues dans les scoreboards (box_scores.finished_candidates). Seules les
+    finales de la saison ciblée sont retenues (3e chiffre 6, 4e-5e = année de début
+    de saison) : la présaison ou un All-Star Game vus dans un scoreboard ne doivent
+    pas entrer dans stats_matchs par cette porte. Un candidat sans identifiants
+    d'équipes valides est ignoré."""
+    season_digits = season[2:4]
+    out: dict = {}
+    for game in candidates or []:
+        gid = game.get("gameId")
+        team_ids = game.get("teamIds")
+        if not (isinstance(gid, str) and len(gid) == 10 and gid.isdigit()):
+            continue
+        if gid[2] != CUP_FINAL_TYPE_DIGIT or gid[3:5] != season_digits:
+            continue
+        tricodes = game.get("tricodes")
+        if not team_ids or len(team_ids) != 2 or not tricodes or len(tricodes) != 2 or team_ids[0] == team_ids[1]:
+            continue
+        home_id, away_id = (int(t) for t in team_ids)
+        home_tri, away_tri = tricodes
+        out[gid] = {
+            "game_date": game["date"], "season": season, "season_type": CUP_FINAL_SEASON_TYPE,
+            # Même format MATCHUP que leaguegamefinder : "@" = équipe à l'extérieur.
+            "teams": {home_id: f"{home_tri} vs. {away_tri}", away_id: f"{away_tri} @ {home_tri}"},
+        }
+    return out
 
 
 def home_away_opponent(teams: dict) -> tuple:
@@ -503,15 +542,19 @@ def collect_game(game_id: str, meta: dict, season: str, home_id: int, away_id: i
     return rows, None
 
 
-def run(season: str, season_types: list, strict: bool = False, trigger: str = "cron"):
+def run(season: str, season_types: list, strict: bool = False, trigger: str = "cron",
+        extra_candidates: list | None = None):
     """strict (lancement manuel du workflow) : timeout/tentatives complets pour
     leaguegamefinder, et sortie en code 1 (job rouge, donc /api/resolve-bets
     non lancé) si l'import est incomplet -- au lieu d'un job vert silencieux
     qui résoudrait les paris sans box scores. Le cron (non strict) garde le
-    comportement hors-saison rapide et ne fait que tracer l'échec."""
+    comportement hors-saison rapide et ne fait que tracer l'échec.
+
+    extra_candidates : matchs terminés des scoreboards (refresh_job), d'où l'on
+    rattrape la finale NBA Cup (scoreboard_extra_games)."""
     client = get_supabase_client()
     try:
-        ok, summary = _run(client, season, season_types, strict)
+        ok, summary = _run(client, season, season_types, strict, extra_candidates)
     except Exception as exc:
         write_sync_log(client, False, f"[{trigger}] {season} ({', '.join(season_types)}) : exception {exc!r}")
         raise
@@ -520,7 +563,7 @@ def run(season: str, season_types: list, strict: bool = False, trigger: str = "c
         raise SystemExit(1)
 
 
-def _run(client, season: str, season_types: list, strict: bool) -> tuple:
+def _run(client, season: str, season_types: list, strict: bool, extra_candidates: list | None = None) -> tuple:
     """(ok, résumé) -- ok=False si un appel leaguegamefinder a échoué ou si
     au moins un match a été sauté (box score non récupéré, équipes ambiguës)."""
     head = f"{season} ({', '.join(season_types)})"
@@ -529,6 +572,10 @@ def _run(client, season: str, season_types: list, strict: bool) -> tuple:
     print(f"Matchs déjà connus en base pour cette saison : {len(known)}")
 
     season_games, failed_types = fetch_season_games(season, season_types, strict)
+    for gid, meta in scoreboard_extra_games(extra_candidates, season).items():
+        if gid not in season_games:
+            print(f"Finale NBA Cup trouvée dans les scoreboards : {gid} ({meta['game_date']})")
+            season_games[gid] = meta
     new_game_ids = sorted(
         (gid for gid in season_games if gid not in known),
         key=lambda gid: season_games[gid]["game_date"],

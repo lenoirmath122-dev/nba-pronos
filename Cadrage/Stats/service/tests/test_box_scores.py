@@ -96,7 +96,8 @@ def test_candidats_matchs_terminés_seulement():
     live = copy.deepcopy(SCOREBOARD)
     live["gameId"], live["gameStatus"] = "0012600030", 2
     candidates = bs.finished_candidates("2026-10-07", [SCOREBOARD, live, {"gameStatus": 3}])
-    assert candidates == [{"gameId": "0012600029", "date": "2026-10-07", "tricodes": ("IND", "MIN"), "scores": {"IND": 123, "MIN": 112}}]
+    assert candidates == [{"gameId": "0012600029", "date": "2026-10-07", "tricodes": ("IND", "MIN"), "scores": {"IND": 123, "MIN": 112},
+                          "teamIds": (1610612754, 1610612750)}]
 
 
 # --------------------------------------------------------------------- publication
