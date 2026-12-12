@@ -12,6 +12,11 @@
   résolution : nouveaux types « part des points d'un joueur dans le total de son équipe » (réutiliser le calcul
   `STARTERS_SHARE`) et « écart minimum dans chaque quart », résolus en code, sans modèle de proba (difficulté fixée
   par l'admin). Rejoint « outil admin pour les paris non calculables (non cadré) » de `GAPS_OUVERTS.md`.
+  **Préférence de l'utilisateur : un modèle GRATUIT** pour (a) (Gemini Flash en offre gratuite, Groq, OpenRouter `:free`…,
+  quotas à revérifier le moment venu ; volume minime, quelques paris par nuit). Piste de fiabilité : le modèle ne fait
+  pas le calcul, il traduit le texte en formule structurée (stats, joueurs/équipes, période, comparaison, seuil)
+  et le code calcule sur le box score ; « incertain » si la formule ne se construit pas. Attention : l'offre
+  gratuite de Google peut réutiliser les données envoyées (texte des paris), à vérifier selon le fournisseur.
 - **Perf ressentie de la navigation (07/12)** : branche `perf/navigation-instantanee` (PR à recetter sur la preview mobile). loading.tsx ajoutés (racine, `/play/*`, `/profile/*`, `/players/*`), onglet surligné dès le clic, pseudo qui pulse sur les liens joueurs sans préchargement. Piste suivante : 3 `getUser()` réseau par navigation (proxy + layout + page).
 - **Messages privés admin ↔ joueur + push admin à chaque inscription (06/12)** : branche `feat/messages-prives`. Migration `20261207090000_chat_direct_messages` poussée en prod le 06/12 (historique Supabase à jour). RLS vérifiée en base (transaction annulée) ; reste recette navigateur.
 - **BUG signalé le 22/11** : le récap des points de la nuit du 21 au 22 additionne deux nuits (match tôt le matin
