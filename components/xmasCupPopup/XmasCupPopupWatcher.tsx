@@ -133,7 +133,9 @@ export function XmasCupPopupWatcher() {
   return (
     <ModalDialog title="Christmas Cup" onClose={() => close("session")}>
       <div className={styles.card}>
+        <Garland />
         <div className={styles.hero}>
+          <SantaHat />
           <XmasVisual />
           <div className={styles.heroText}>
             <p className={styles.kicker}>Match du jour</p>
@@ -183,6 +185,41 @@ function XmasVisual() {
         <circle cx="40" cy="72" r="3" />
         <circle cx="58" cy="76" r="3" />
       </g>
+    </svg>
+  );
+}
+
+const BULB_COLORS = ["#e5484d", "#f5b83d", "#3fae6a", "#4f8ff7"];
+const BULBS = Array.from({ length: 12 }, (_, i) => i);
+
+// Guirlande lumineuse décorative le long du bord supérieur (clignotement
+// coupé par prefers-reduced-motion dans le CSS).
+function Garland() {
+  return (
+    <svg className={styles.garland} viewBox="0 0 240 20" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path className={styles.wire} d="M0 3Q10 14 20 3T40 3T60 3T80 3T100 3T120 3T140 3T160 3T180 3T200 3T220 3T240 3" fill="none" strokeWidth="1.2" />
+      {BULBS.map((i) => (
+        <circle
+          key={i}
+          className={styles.bulb}
+          style={{ animationDelay: `${(i % 4) * 0.4}s` }}
+          cx={10 + i * 20}
+          cy="10"
+          r="3.2"
+          fill={BULB_COLORS[i % BULB_COLORS.length]}
+        />
+      ))}
+    </svg>
+  );
+}
+
+// Bonnet de Père Noël décoratif, posé de travers sur le coin du visuel.
+function SantaHat() {
+  return (
+    <svg className={styles.hat} viewBox="0 0 48 40" aria-hidden="true" focusable="false">
+      <path d="M6 32C8 14 20 4 36 6c-6 4-6 10-4 14l8 12z" fill="#d93a3a" />
+      <rect x="2" y="29" width="42" height="9" rx="4.5" fill="#fff" />
+      <circle cx="38" cy="7" r="5" fill="#fff" />
     </svg>
   );
 }

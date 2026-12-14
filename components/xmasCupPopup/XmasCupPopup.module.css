@@ -1,11 +1,13 @@
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-4);
+  padding: var(--space-5) var(--space-4) var(--space-4);
 }
 
 .hero {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -134,4 +136,45 @@
 .rules:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+.garland {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 1.25rem;
+  pointer-events: none;
+}
+
+.wire {
+  stroke: var(--color-text-muted);
+}
+
+.bulb {
+  opacity: 0.95;
+  animation: twinkle 1.6s ease-in-out infinite;
+}
+
+@keyframes twinkle {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.hat {
+  position: absolute;
+  top: -1.1rem;
+  left: -0.5rem;
+  width: 2.75rem;
+  height: auto;
+  transform: rotate(-14deg);
+  pointer-events: none;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bulb {
+    animation: none;
+  }
 }
