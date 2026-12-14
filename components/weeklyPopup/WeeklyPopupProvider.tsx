@@ -23,6 +23,10 @@ const SetRecapOpenContext = createContext<(open: boolean) => void>(() => {});
 // valeurs par défaut (faux, setter vide) laissent la popup NBA Cup seule.
 const NbaCupOpenContext = createContext(false);
 const SetNbaCupOpenContext = createContext<(open: boolean) => void>(() => {});
+// Popup Christmas Cup (chantier du 14/12/2026) : même place que la NBA Cup
+// (les deux ne s'affichent jamais ensemble : types de compétition différents).
+const XmasCupOpenContext = createContext(false);
+const SetXmasCupOpenContext = createContext<(open: boolean) => void>(() => {});
 const OnboardingOpenContext = createContext(false);
 const SetOnboardingOpenContext = createContext<(open: boolean) => void>(() => {});
 
@@ -30,15 +34,18 @@ export function WeeklyPopupProvider({ children }: { children: React.ReactNode })
   const [open, setOpen] = useState(true);
   const [recapOpen, setRecapOpen] = useState(true);
   const [nbaCupOpen, setNbaCupOpen] = useState(true);
+  const [xmasCupOpen, setXmasCupOpen] = useState(true);
   const [onboardingOpen, setOnboardingOpen] = useState(true);
   return (
     <SetOnboardingOpenContext.Provider value={setOnboardingOpen}>
       <OnboardingOpenContext.Provider value={onboardingOpen}>
+        <SetXmasCupOpenContext.Provider value={setXmasCupOpen}>
+        <XmasCupOpenContext.Provider value={xmasCupOpen}>
         <SetNbaCupOpenContext.Provider value={setNbaCupOpen}>
           <NbaCupOpenContext.Provider value={nbaCupOpen}>
             <SetOpenContext.Provider value={setOpen}>
               {/* Récap et badges lisent ce drapeau : ils attendent donc aussi la popup NBA Cup. */}
-              <OpenContext.Provider value={open || nbaCupOpen}>
+              <OpenContext.Provider value={open || nbaCupOpen || xmasCupOpen}>
                 <SetRecapOpenContext.Provider value={setRecapOpen}>
                   <RecapOpenContext.Provider value={recapOpen}>{children}</RecapOpenContext.Provider>
                 </SetRecapOpenContext.Provider>
@@ -46,6 +53,8 @@ export function WeeklyPopupProvider({ children }: { children: React.ReactNode })
             </SetOpenContext.Provider>
           </NbaCupOpenContext.Provider>
         </SetNbaCupOpenContext.Provider>
+        </XmasCupOpenContext.Provider>
+        </SetXmasCupOpenContext.Provider>
       </OnboardingOpenContext.Provider>
     </SetOnboardingOpenContext.Provider>
   );
@@ -74,6 +83,15 @@ export function useIsNbaCupPopupOpen(): boolean {
 
 export function useSetNbaCupPopupOpen(): (open: boolean) => void {
   return useContext(SetNbaCupOpenContext);
+}
+
+/** Popup Christmas Cup à l'écran (ou pas encore résolue) : la popup hebdo attend. */
+export function useIsXmasCupPopupOpen(): boolean {
+  return useContext(XmasCupOpenContext);
+}
+
+export function useSetXmasCupPopupOpen(): (open: boolean) => void {
+  return useContext(SetXmasCupOpenContext);
 }
 
 /** Guide d'arrivée à l'écran (ou pas encore résolu) : la popup NBA Cup attend. */

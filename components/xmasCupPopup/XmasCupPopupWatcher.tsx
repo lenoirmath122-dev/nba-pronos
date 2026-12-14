@@ -1,0 +1,188 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { ModalDialog } from "@/components/ui/ModalDialog";
+import { useIsValidatedDialogOpen } from "@/components/ui/ValidatedDialog";
+import {
+  useIsGuidedTourOpen,
+  useIsOnboardingGuideOpen,
+  useSetXmasCupPopupOpen,
+} from "@/components/weeklyPopup/WeeklyPopupProvider";
+import { getMyXmasCupPopup } from "@/lib/actions/xmas-cup-popup";
+import { nextParisMidnightMs } from "@/lib/nbaCupPopup/dismissal";
+import { MARGIN_BONUS_DISPLAY_TIERS, MATCH_WINNER_POINTS } from "@/lib/scoring/engine";
+import { XMAS_COMBO_TIERS, formatMultiplier } from "@/lib/scoring/xmasCombo";
+import type { XmasCupPopupAudience, XmasCupPopupState } from "@/lib/xmasCupPopup/eligibility";
+import {
+  XMAS_CUP_POPUP_DISABLED_KEY,
+  closedStorageKey,
+  doneStorageKey,
+  isXmasCupPopupHidden,
+  snoozeStorageKey,
+} from "@/lib/xmasCupPopup/dismissal";
+import styles from "./XmasCupPopup.module.css";
+
+// Popup « Christmas Cup » (chantier du 14/12/2026,
+// Cadrage/Suivi/chantiers/CHANTIER_POPUP_CHRISTMAS_CUP.md). Visiteurs et
+// connectés, à chaque ouverture tant que le bouton principal n'a pas été
+// cliqué, jusqu'au coup d'envoi du dernier match du 25. Aucun lot à gagner.
+// Même cycle que NbaCupPopupWatcher ; « vu » côté client seulement (dismissal.ts).
+
+const INITIAL_DELAY_MS = 800;
+
+// Valeurs du barème lues dans le code, jamais recopiées.
+const MAX_MARGIN_POINTS = Math.max(...MARGIN_BONUS_DISPLAY_TIERS.map((tier) => tier.points));
+const POINTS_RANGE = `${MATCH_WINNER_POINTS} à ${MATCH_WINNER_POINTS + MAX_MARGIN_POINTS}`;
+const COMBO_TIERS_ASC = [...XMAS_COMBO_TIERS].sort((a, b) => a.goodWinners - b.goodWinners);
+const COMBO_WINNERS = COMBO_TIERS_ASC.map((tier) => tier.goodWinners).join(", ").replace(/, (\d+)$/, " ou $1");
+const COMBO_MULTIPLIERS = COMBO_TIERS_ASC.map((tier) => formatMultiplier(tier.multiplier))
+  .join(", ")
+  .replace(/, ([^,]+)$/, " ou $1");
+
+const BULLETS: string[] = [
+  "Du 17 au 25/12 : un match NBA chaque soir, puis les 5 matchs de Noël (pas de match le 24).",
+  "Tous les matchs sont déjà ouverts : pronostique quand tu veux, jusqu'au coup d'envoi.",
+  `Vainqueur + écart (${POINTS_RANGE} pts) et un pari perso par match.`,
+  `Combo de Noël : ${COMBO_WINNERS} bons vainqueurs le 25 → points du jour ${COMBO_MULTIPLIERS}.`,
+];
+
+function readLocal(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function readSession(key: string): string | null {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function hiddenFor(audience: XmasCupPopupAudience): boolean {
+  return isXmasCupPopupHidden({
+    disabled: readLocal(XMAS_CUP_POPUP_DISABLED_KEY) === "1",
+    done: readLocal(doneStorageKey(audience)) === "1",
+    snoozedUntil: readLocal(snoozeStorageKey(audience)),
+    closedThisSession: readSession(closedStorageKey(audience)) === "1",
+    nowMs: Date.now(),
+  });
+}
+
+function write(storage: "local" | "session", key: string, value: string) {
+  try {
+    (storage === "local" ? window.localStorage : window.sessionStorage).setItem(key, value);
+  } catch {
+    // Stockage indisponible : au pire la popup revient, sans gravité.
+  }
+}
+
+export function XmasCupPopupWatcher() {
+  const [pending, setPending] = useState<XmasCupPopupState | null>(null);
+  const validatedDialogOpen = useIsValidatedDialogOpen();
+  const onboardingOpen = useIsOnboardingGuideOpen();
+  const tourOpen = useIsGuidedTourOpen();
+  const setProviderOpen = useSetXmasCupPopupOpen();
+
+  const check = useCallback(async () => {
+    if (readLocal(XMAS_CUP_POPUP_DISABLED_KEY) === "1") {
+      setProviderOpen(false);
+      return;
+    }
+    let result: XmasCupPopupState | null = null;
+    try {
+      result = await getMyXmasCupPopup();
+    } catch {
+      result = null;
+    }
+    if (!result || hiddenFor(result.audience)) {
+      setProviderOpen(false);
+      return;
+    }
+    setPending(result);
+  }, [setProviderOpen]);
+
+  useEffect(() => {
+    const initial = window.setTimeout(() => void check(), INITIAL_DELAY_MS);
+    return () => window.clearTimeout(initial);
+  }, [check]);
+
+  const close = useCallback(
+    (mode: "session" | "tomorrow" | "done") => {
+      if (pending) {
+        const { audience } = pending;
+        if (mode === "done") write("local", doneStorageKey(audience), "1");
+        else {
+          write("session", closedStorageKey(audience), "1");
+          if (mode === "tomorrow") write("local", snoozeStorageKey(audience), String(nextParisMidnightMs(Date.now())));
+        }
+      }
+      setPending(null);
+      setProviderOpen(false);
+    },
+    [pending, setProviderOpen]
+  );
+
+  if (!pending || validatedDialogOpen || onboardingOpen || tourOpen) return null;
+  const isUser = pending.audience === "user";
+
+  return (
+    <ModalDialog title="Christmas Cup" onClose={() => close("session")}>
+      <div className={styles.card}>
+        <div className={styles.hero}>
+          <XmasVisual />
+          <div className={styles.heroText}>
+            <p className={styles.kicker}>Match du jour</p>
+            <p className={styles.headline}>Christmas Cup 🎄</p>
+          </div>
+        </div>
+
+        <ul className={styles.list}>
+          {BULLETS.map((text) => (
+            <li key={text}>{text}</li>
+          ))}
+        </ul>
+
+        <p className={styles.note}>Classement remis à zéro, inscriptions ouvertes jusqu&apos;au 25.</p>
+
+        <div className={styles.actions}>
+          <Link href={isUser ? "/play" : "/signup"} className={styles.primary} onClick={() => close("done")}>
+            {isUser ? "C'est parti" : "Créer mon compte"}
+          </Link>
+          <button type="button" className={styles.secondary} onClick={() => close("tomorrow")}>
+            Plus tard
+          </button>
+          <Link href="/regles#match-du-jour" className={styles.rules} onClick={() => close("session")}>
+            Toutes les règles
+          </Link>
+        </div>
+      </div>
+    </ModalDialog>
+  );
+}
+
+// Visuel maison (pas de logo officiel) : sapin, étoile et flocons.
+function XmasVisual() {
+  return (
+    <svg className={styles.visual} viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+      <g className={styles.flakes} fill="none" strokeWidth="2.5" strokeLinecap="round">
+        <path d="M14 18v8M10 22h8M82 30v8M78 34h8M76 10v6M73 13h6" />
+      </g>
+      <g className={styles.tree}>
+        <path d="M48 14 66 40H57l14 22H59l15 22H22l15-22H25l14-22h-9z" />
+        <rect x="44" y="84" width="8" height="8" rx="1.5" className={styles.trunk} />
+      </g>
+      <path className={styles.star} d="m48 6 2.6 5.4 5.9.8-4.3 4.1 1 5.9L48 19.4l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />
+      <g className={styles.baubles}>
+        <circle cx="44" cy="46" r="3" />
+        <circle cx="54" cy="60" r="3" />
+        <circle cx="40" cy="72" r="3" />
+        <circle cx="58" cy="76" r="3" />
+      </g>
+    </svg>
+  );
+}
