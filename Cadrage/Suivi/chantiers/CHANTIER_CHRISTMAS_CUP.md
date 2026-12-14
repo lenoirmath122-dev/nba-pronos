@@ -85,6 +85,33 @@
 4. Affichage : ligne « Combo de Noël » (x1,5 → +N pts) dans Résultats et dans
    le récap du 26 ; règle expliquée sur la page règles de la compétition.
 
+## Affiches validées (14/12)
+
+Jours NY, ids Highlightly, heures de Paris du coup d'envoi.
+
+| Jour NY | Id Highlightly | Affiche | Heure Paris |
+|---|---|---|---|
+| 2026-12-17 | 1779827 | Mavericks @ 76ers | 01:00 |
+| 2026-12-18 | 1790929 | Lakers @ Timberwolves | 02:00 |
+| 2026-12-19 | 1806110 | Bulls @ Mavericks | 02:00 |
+| 2026-12-20 | 1811901 | Warriors @ Bucks | 02:00 |
+| 2026-12-21 | 1822868 | Knicks @ Cavaliers | 01:00 |
+| 2026-12-22 | 1834695 | Pistons @ Thunder | 02:00 |
+| 2026-12-23 | 1840605 | Nuggets @ Lakers | 04:00 |
+| 2026-12-24 | — | aucun match | — |
+| 2026-12-25 | `all=1` | 1863163 Spurs @ Knicks, 1863164 Heat @ Celtics, 1863165 76ers @ Lakers, 1863166 Thunder @ Timberwolves, 1863167 Nuggets @ Warriors | — |
+
+Commandes (compétition Christmas Cup ACTIVE ; à lancer avant 10h Paris le 17/12,
+sinon les jours sont « déjà publiés »). Simulation d'abord, puis réel :
+
+```
+node --conditions=react-server --env-file=.env.local scripts/daily-match-draw.mjs --from=2026-12-17 --to=2026-12-23 --picks=2026-12-17:1779827,2026-12-18:1790929,2026-12-19:1806110,2026-12-20:1811901,2026-12-21:1822868,2026-12-22:1834695,2026-12-23:1840605 --dry-run
+node --conditions=react-server --env-file=.env.local scripts/daily-match-draw.mjs --from=2026-12-25 --to=2026-12-25 --all --dry-run
+```
+
+Puis les mêmes commandes sans `--dry-run`. Un id absent du calendrier du jour
+= erreur, rien n'est écrit. Le 24/12 n'est pas tiré.
+
 ## Opération de lancement (utilisateur + Claude, mercredi soir / jeudi matin)
 
 1. Vérifier qu'aucune autre compétition n'est ACTIVE (index unique
