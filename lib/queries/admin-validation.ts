@@ -35,6 +35,8 @@ export type PendingValidationBet = {
   structuredComparison: "OVER" | "UNDER" | null;
   calculatedProba: number | null;
   suggestedDifficulty: BetDifficulty | null;
+  /** Motif de non-calcul (bets.calculability_diagnosis.reason), ex. AI_UNAVAILABLE. */
+  notCalculableReason: string | null;
 };
 
 export type PendingValidationBetsPage = { bets: PendingValidationBet[]; hasMore: boolean };
@@ -70,6 +72,7 @@ type BetRow = {
   structured_comparison: "OVER" | "UNDER" | null;
   calculated_proba: number | null;
   suggested_difficulty: BetDifficulty | null;
+  calculability_diagnosis: { reason?: string } | null;
 };
 
 type SeriesRow = { id: string; round: string; team1_id: string | null; team2_id: string | null };
@@ -89,7 +92,7 @@ export async function getPendingValidationBets(page = 1): Promise<PendingValidat
   const { data: betsData } = await supabase
     .from("bets")
     .select(
-      "id, user_id, scope, series_id, match_id, description, proposed_category, proposed_difficulty, submitted_at, is_calculable, structured_player_name, structured_stat, structured_threshold, structured_comparison, calculated_proba, suggested_difficulty",
+      "id, user_id, scope, series_id, match_id, description, proposed_category, proposed_difficulty, submitted_at, is_calculable, structured_player_name, structured_stat, structured_threshold, structured_comparison, calculated_proba, suggested_difficulty, calculability_diagnosis",
     )
     .eq("competition_id", competition.id)
     .eq("status", "SUBMITTED")
@@ -147,6 +150,7 @@ export async function getPendingValidationBets(page = 1): Promise<PendingValidat
         structuredComparison: b.structured_comparison,
         calculatedProba: b.calculated_proba,
         suggestedDifficulty: b.suggested_difficulty,
+        notCalculableReason: b.calculability_diagnosis?.reason ?? null,
       };
     }),
     hasMore,

@@ -17,7 +17,7 @@ import styles from "./page.module.css";
 // paramètres de page indépendants (pv/pav) -- paginer l'une ne doit pas
 // affecter la position de l'autre.
 
-type SearchParams = { validationError?: string; betId?: string; pv?: string; pav?: string };
+type SearchParams = { validationError?: string; validationNotice?: string; betId?: string; pv?: string; pav?: string };
 
 export default async function AdminValidationPage({
   searchParams,
@@ -50,6 +50,7 @@ export default async function AdminValidationPage({
   return (
     <div className={styles.page}>
       <h1 className={styles.title}>Validation des paris</h1>
+      {sp.validationNotice && !sp.betId && <p className={styles.notice}>{sp.validationNotice}</p>}
 
       {bets.length === 0 ? (
         <p className={styles.empty}>Rien à valider pour le moment.</p>
@@ -61,6 +62,7 @@ export default async function AdminValidationPage({
                 key={bet.betId}
                 bet={bet}
                 error={sp.betId === bet.betId ? sp.validationError : undefined}
+                notice={sp.betId === bet.betId ? sp.validationNotice : undefined}
               />
             ))}
           </ul>

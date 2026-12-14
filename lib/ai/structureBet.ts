@@ -1,4 +1,5 @@
 import "server-only";
+import { nonEmptyTextBlock } from "./systemBlocks";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
@@ -389,7 +390,8 @@ export async function structureBet(
       max_tokens: 2048,
       system: [
         { type: "text", text: buildStaticSystemText(), cache_control: { type: "ephemeral" } },
-        { type: "text", text: buildDynamicSystemText(teamNames, rosters) },
+        // Omis si vide : l\'API refuse un bloc texte vide (voir systemBlocks.ts).
+        ...nonEmptyTextBlock(buildDynamicSystemText(teamNames, rosters)),
       ],
       messages: [{ role: "user", content: `Pari à structurer : "${description}"` }],
       output_config: { format: zodOutputFormat(BetStructurationSchema) },
@@ -407,7 +409,8 @@ export async function structureBet(
     );
     await recordAnthropicUsage("structureBet", model, response.usage);
     return response.parsed_output ? normalizeBetStructuration(response.parsed_output) : null;
-  } catch {
+  } catch (err) {
+    console.error("structureBet : appel IA en échec", err);
     // Panne réseau/API/parsing : traité comme "non calculable cette fois",
     // jamais remonté à l'appelant comme une erreur bloquante.
     return null;

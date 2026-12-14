@@ -1,4 +1,5 @@
 import "server-only";
+import { nonEmptyTextBlock } from "./systemBlocks";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
@@ -152,7 +153,8 @@ export async function structureRosterCountBet(
       max_tokens: 2048,
       system: [
         { type: "text", text: buildStaticSystemText(), cache_control: { type: "ephemeral" } },
-        { type: "text", text: buildDynamicSystemText(teamNames) },
+        // Omis si vide : l\'API refuse un bloc texte vide (voir systemBlocks.ts).
+        ...nonEmptyTextBlock(buildDynamicSystemText(teamNames)),
       ],
       messages: [{ role: "user", content: `Pari à structurer : "${description}"` }],
       output_config: { format: zodOutputFormat(RosterCountBetStructurationSchema) },
@@ -163,7 +165,8 @@ export async function structureRosterCountBet(
     if (!parsed || !rcb) return parsed;
     const stat_threshold = applyInclusiveThreshold(rcb.stat_threshold, rcb.stat_comparison, rcb.stat_inclusive, [rcb.stat]);
     return { ...parsed, roster_count_bet: { ...rcb, stat_threshold } };
-  } catch {
+  } catch (err) {
+    console.error("structureRosterCountBet : appel IA en échec", err);
     return null;
   }
 }

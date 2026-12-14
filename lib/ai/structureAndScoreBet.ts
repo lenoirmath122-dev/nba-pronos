@@ -77,19 +77,42 @@ import { buildCalculabilityDiagnosis, type AiTrace, type NotCalculableReason } f
 async function resolveMatchTeamNames(
   supabase: Awaited<ReturnType<typeof getServerClient>>,
   seriesId: string,
+  matchId: string | null = null,
+): Promise<[string, string] | null> {
+  const ids = await resolveBetTeamIds(supabase, seriesId, matchId);
+  if (!ids) return null;
+
+  const { data: teams } = await supabase.from("teams").select("id, name").in("id", ids);
+  const nameById = new Map((teams ?? []).map((t) => [t.id as string, t.name as string]));
+  const name1 = nameById.get(ids[0]);
+  const name2 = nameById.get(ids[1]);
+  return name1 && name2 ? [name1, name2] : null;
+}
+
+/** Les 2 équipes d'un pari : celles de la série, sinon celles du match.
+ *  Repli ajouté le 14/12/2026 : une compétition DAILY_MATCH peut ranger
+ *  plusieurs matchs dans une même série sans équipes (Christmas Cup, 5 matchs
+ *  du 25/12 dans une série team1/team2 nuls). Sans ce repli, l'IA tournait
+ *  sans contexte d'équipe et l'appel échouait (bloc système vide). */
+async function resolveBetTeamIds(
+  supabase: Awaited<ReturnType<typeof getServerClient>>,
+  seriesId: string,
+  matchId: string | null,
 ): Promise<[string, string] | null> {
   const { data: series } = await supabase
     .from("series")
     .select("team1_id, team2_id")
     .eq("id", seriesId)
     .maybeSingle<{ team1_id: string | null; team2_id: string | null }>();
-  if (!series?.team1_id || !series?.team2_id) return null;
+  if (series?.team1_id && series?.team2_id) return [series.team1_id, series.team2_id];
+  if (!matchId) return null;
 
-  const { data: teams } = await supabase.from("teams").select("id, name").in("id", [series.team1_id, series.team2_id]);
-  const nameById = new Map((teams ?? []).map((t) => [t.id as string, t.name as string]));
-  const name1 = nameById.get(series.team1_id);
-  const name2 = nameById.get(series.team2_id);
-  return name1 && name2 ? [name1, name2] : null;
+  const { data: match } = await supabase
+    .from("matches")
+    .select("home_team_id, away_team_id")
+    .eq("id", matchId)
+    .maybeSingle<{ home_team_id: string | null; away_team_id: string | null }>();
+  return match?.home_team_id && match?.away_team_id ? [match.home_team_id, match.away_team_id] : null;
 }
 
 /** Effectifs réels des 2 équipes (BUG-003 de l'audit du 03/09/2026,
@@ -104,14 +127,11 @@ async function resolveMatchTeamNames(
 async function resolveKnownRostersForSeries(
   supabase: Awaited<ReturnType<typeof getServerClient>>,
   seriesId: string,
+  matchId: string | null = null,
 ): Promise<KnownRosters | null> {
-  const { data: series } = await supabase
-    .from("series")
-    .select("team1_id, team2_id")
-    .eq("id", seriesId)
-    .maybeSingle<{ team1_id: string | null; team2_id: string | null }>();
-  if (!series?.team1_id || !series?.team2_id) return null;
-  return resolveKnownRosters(series.team1_id, series.team2_id);
+  const ids = await resolveBetTeamIds(supabase, seriesId, matchId);
+  if (!ids) return null;
+  return resolveKnownRosters(ids[0], ids[1]);
 }
 
 /** Détecte un texte "de forme" pari période AVANT tout appel Claude
@@ -1328,7 +1348,7 @@ export async function structureAndScoreBet(
       return NOTHING_TO_CONFIRM;
     }
 
-    const teamNames = await resolveMatchTeamNames(supabase, seriesId);
+    const teamNames = await resolveMatchTeamNames(supabase, seriesId, scope === "MATCH" ? matchId : null);
     // BUG-003 de l'audit du 03/09/2026 (GAPS_OUVERTS.md) : effectifs réels
     // injectés en complément de la connaissance générale de Claude pour
     // les 2 seuls chemins qui vérifient l'appartenance d'un joueur à une
@@ -1336,7 +1356,7 @@ export async function structureAndScoreBet(
     // autres formes (roster-count/split, superlatif, dernier panier,
     // fautes techniques, contre-sur-joueur, combo) ne font aujourd'hui
     // aucune vérification de ce type, rien à y brancher pour l'instant.
-    const rosters = await resolveKnownRostersForSeries(supabase, seriesId);
+    const rosters = await resolveKnownRostersForSeries(supabase, seriesId, scope === "MATCH" ? matchId : null);
     estimateContext = { teamNames, rosters, scope };
 
     // Routage PERIOD par mot-clé (24/08/2026, GAPS_OUVERTS.md) -- PAS un 7e
