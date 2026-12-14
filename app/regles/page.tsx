@@ -59,12 +59,16 @@ export default async function ReglesPage() {
         <div className={`${styles.header} glass-card`}>
           <p className={styles.title}>Règles du jeu</p>
           <p className={styles.intro}>
-            Playoffs NBA entre amis : 3 façons de marquer des points, réunies dans un seul classement.
+            {isDailyMatch
+              ? "Matchs NBA entre amis : pronostics et paris perso, réunis dans un seul classement."
+              : "Playoffs NBA entre amis : 3 façons de marquer des points, réunies dans un seul classement."}
           </p>
           <ReplayTourButton className={styles.replay} />
         </div>
 
-        {isNbaCupPrizeVisible() && (
+        {/* Lots NBA Cup : masqués dès qu'une compétition Match du jour est
+            active (Christmas Cup), pour ne pas laisser croire qu'elle a des lots. */}
+        {!isDailyMatch && isNbaCupPrizeVisible() && (
           <section id="nba-cup-lots" className={`${styles.section} glass-card`} aria-label="NBA Cup : deux cartes cadeaux à gagner">
             <h2 className={styles.sectionTitle}>NBA Cup : deux cartes cadeaux à gagner</h2>
             <p className={styles.body}>
@@ -85,18 +89,36 @@ export default async function ReglesPage() {
         {isDailyMatch && (
           <section id="match-du-jour" className={`${styles.section} glass-card`} aria-label="Match du jour">
             <h2 className={styles.sectionTitle}>Match du jour</h2>
-            <p className={styles.body}>
-              Chaque jour de saison régulière, un vrai match NBA est tiré au hasard : c&apos;est le seul
-              sur lequel tu joues ce jour-là. Les points s&apos;additionnent dans un classement cumulé
-              jusqu&apos;à la fin de la compétition.
-            </p>
-            <p className={styles.body}>
-              Tu vois toujours les matchs des 7 prochains jours : chaque matin à 10h, heure de Paris, le
-              match de la semaine suivante apparaît. Rien ne t&apos;oblige à venir tous les jours : tu
-              peux pronostiquer plusieurs matchs d&apos;un coup, quand ça t&apos;arrange, tant que leur
-              coup d&apos;envoi n&apos;est pas passé. Si tu as activé les notifications push, tu es
-              prévenu dans le même message que ton récap du matin.
-            </p>
+            {hasXmasCombo ? (
+              <>
+                <p className={styles.body}>
+                  Christmas Cup, du 17 au 25/12 : un match NBA choisi par l&apos;équipe chaque soir du 17
+                  au 23/12, pas de match le 24, puis les cinq matchs du jour de Noël. Les points
+                  s&apos;additionnent dans un classement qui repart de zéro, et tu peux t&apos;inscrire
+                  jusqu&apos;au 25.
+                </p>
+                <p className={styles.body}>
+                  Tous les matchs sont déjà visibles : rien ne t&apos;oblige à venir tous les jours, tu
+                  peux les pronostiquer d&apos;un coup, quand ça t&apos;arrange, tant que leur coup
+                  d&apos;envoi n&apos;est pas passé.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className={styles.body}>
+                  Chaque jour de saison régulière, un vrai match NBA est tiré au hasard : c&apos;est le seul
+                  sur lequel tu joues ce jour-là. Les points s&apos;additionnent dans un classement cumulé
+                  jusqu&apos;à la fin de la compétition.
+                </p>
+                <p className={styles.body}>
+                  Tu vois toujours les matchs des 7 prochains jours : chaque matin à 10h, heure de Paris, le
+                  match de la semaine suivante apparaît. Rien ne t&apos;oblige à venir tous les jours : tu
+                  peux pronostiquer plusieurs matchs d&apos;un coup, quand ça t&apos;arrange, tant que leur
+                  coup d&apos;envoi n&apos;est pas passé. Si tu as activé les notifications push, tu es
+                  prévenu dans le même message que ton récap du matin.
+                </p>
+              </>
+            )}
             <p className={styles.body}>
               Les matchs NBA sont rattachés à leur jour à New York, mais joués à l&apos;heure de Paris.
               Exemple : le match du 20/10 démarre à 19h30 à New York, soit 01h30 à Paris — dans la nuit du 20
@@ -105,11 +127,8 @@ export default async function ReglesPage() {
             <p className={styles.body}>
               Le pronostic (vainqueur et écart) fonctionne comme d&apos;habitude et se verrouille au coup
               d&apos;envoi. Il n&apos;y a ni bracket ni pari sur une série. Tu peux proposer un seul pari
-              perso par match, dont le barème est réduit : cette règle remplace celle des Paris
-              personnalisés plus bas.
+              perso par match, au barème réduit (voir Paris personnalisés).
             </p>
-            <p className={styles.baremeLabel}>Barème des paris, Match du jour</p>
-            <BetDifficulteGrid competitionType="DAILY_MATCH" />
           </section>
         )}
 
@@ -138,6 +157,7 @@ export default async function ReglesPage() {
           </section>
         )}
 
+        {!isDailyMatch && (
         <section className={`${styles.section} glass-card`} aria-label="Bracket">
           <h2 className={styles.sectionTitle}>Bracket</h2>
           <p className={styles.body}>
@@ -152,6 +172,7 @@ export default async function ReglesPage() {
           </p>
           <BracketBaremeContent />
         </section>
+        )}
 
         <section className={`${styles.section} glass-card`} aria-label="Pronostics de matchs">
           <h2 className={styles.sectionTitle}>Pronostics de matchs</h2>
@@ -176,24 +197,26 @@ export default async function ReglesPage() {
         <section className={`${styles.section} glass-card`} aria-label="Paris personnalisés">
           <h2 className={styles.sectionTitle}>Paris personnalisés</h2>
           <p className={styles.body}>
-            Propose tes propres paris sur une série en cours : un pari « série » (ex. « la série ira à 7
-            matchs ») et jusqu&apos;à 3 paris « match » sur des matchs différents de cette série (ex. «
-            Tatum marque plus de 30 points »).
+            {isDailyMatch
+              ? "Propose ton propre pari sur un match : un seul par match (ex. « Tatum marque plus de 30 points »)."
+              : "Propose tes propres paris sur une série en cours : un pari « série » (ex. « la série ira à 7 matchs ») et jusqu'à 3 paris « match » sur des matchs différents de cette série (ex. « Tatum marque plus de 30 points »)."}
           </p>
           <p className={styles.body}>
             Chaque pari a un niveau de difficulté de 1 à 5, calculé à partir de sa probabilité (ou fixé par un admin) : tu n&apos;as rien à choisir. Un pari que
             l&apos;IA sait calculer automatiquement est validé directement, sans attendre un admin ;
             un pari qu&apos;elle ne sait pas calculer (blessure, formulation trop vague...) attend
             la validation d&apos;un admin. Dans tous les cas, un admin garde la main pour corriger un
-            pari après coup. Le pari « série » se verrouille au 1ᵉʳ match de la série, chaque pari
-            « match » au coup d&apos;envoi du match visé.
+            pari après coup.{" "}
+            {isDailyMatch
+              ? "Le pari se verrouille au coup d'envoi du match visé."
+              : "Le pari « série » se verrouille au 1ᵉʳ match de la série, chaque pari « match » au coup d'envoi du match visé."}
           </p>
           <p className={styles.body}>
             Si un joueur visé par ton pari ne joue pas le match (blessure, repos, choix du coach), le pari
             est perdu. Vérifie le rapport de blessures avant de parier.
           </p>
           <p className={styles.baremeLabel}>Barème par difficulté</p>
-          <BetDifficulteGrid />
+          <BetDifficulteGrid competitionType={isDailyMatch ? "DAILY_MATCH" : undefined} />
         </section>
 
         <section className={`${styles.section} glass-card`} aria-label="Bien rédiger un pari">
@@ -279,7 +302,12 @@ export default async function ReglesPage() {
         <section className={`${styles.section} glass-card`} aria-label="Classement">
           <h2 className={styles.sectionTitle}>Classement</h2>
           <p className={styles.body}>
-            Un seul classement additionne les points de matchs, de bracket et de paris personnalisés. En cas
+            {isDailyMatch
+              ? hasXmasCombo
+                ? "Un seul classement additionne les points de matchs, de paris personnalisés et le Combo de Noël."
+                : "Un seul classement additionne les points de matchs et de paris personnalisés."
+              : "Un seul classement additionne les points de matchs, de bracket et de paris personnalisés."}{" "}
+            En cas
             d&apos;égalité, l&apos;ordre de départage est :
           </p>
           <RankingTiebreakList />
@@ -299,10 +327,7 @@ export default async function ReglesPage() {
         <section className={`${styles.section} glass-card`} aria-label="Superlatifs de fin de compétition">
           <h2 className={styles.sectionTitle}>Superlatifs de fin de compétition</h2>
           <p className={styles.body}>
-            À la clôture d&apos;une compétition, 5 titres sont décernés d&apos;après les stats de la
-            saison — un pur bonus fun, sans impact sur le classement ni sur les points. En cas d&apos;ex
-            æquo, tous les joueurs à égalité reçoivent le titre ; un titre n&apos;est jamais décerné à
-            0/valeur nulle.
+            {`À la clôture d'une compétition, ${isDailyMatch ? 3 : 5} titres sont décernés d'après les stats de la saison — un pur bonus fun, sans impact sur le classement ni sur les points. En cas d'ex æquo, tous les joueurs à égalité reçoivent le titre ; un titre n'est jamais décerné à 0/valeur nulle.`}
           </p>
           <ul className={styles.list}>
             <li className={styles.listItem}>
@@ -312,19 +337,23 @@ export default async function ReglesPage() {
             </li>
             <li className={styles.listItem}>
               <span>
-                <strong>Sniper</strong> — le plus d&apos;écarts exacts devinés.
+                <strong>Sniper</strong>{" — le plus d'écarts exacts devinés."}
               </span>
             </li>
-            <li className={styles.listItem}>
-              <span>
-                <strong>Meilleur bracket</strong> — le plus de points marqués sur le bracket.
-              </span>
-            </li>
-            <li className={styles.listItem}>
-              <span>
-                <strong>Meilleur 1ᵉʳ tour</strong> — le plus de points marqués sur les pronos du 1ᵉʳ tour.
-              </span>
-            </li>
+            {!isDailyMatch && (
+              <>
+                <li className={styles.listItem}>
+                  <span>
+                    <strong>Meilleur bracket</strong> — le plus de points marqués sur le bracket.
+                  </span>
+                </li>
+                <li className={styles.listItem}>
+                  <span>
+                    <strong>Meilleur 1ᵉʳ tour</strong> — le plus de points marqués sur les pronos du 1ᵉʳ tour.
+                  </span>
+                </li>
+              </>
+            )}
             <li className={styles.listItem}>
               <span>
                 <strong>Plus grosse remontée</strong> — le plus grand gain de rang entre le début et la fin
