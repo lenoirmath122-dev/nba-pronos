@@ -134,16 +134,18 @@ export function XmasCupPopupWatcher() {
   return (
     <ModalDialog title="Christmas Cup" hideTitle onClose={() => close("session")}>
       <div className={styles.card}>
-        <LottieLayer src="/xmas/snow.json" className={styles.snow} staticFrame={null} startFrame={47} />
         <Garland />
         <div className={styles.hero}>
+          <Snow />
           <XmasVisual />
           <div className={styles.heroText}>
             <p className={styles.headline}>
-              Christmas{" "}
-              <span className={styles.cupWord}>
-                <LottieLayer src="/xmas/santa-hat.json" className={styles.hat} staticFrame={0} />
-                Cup
+              <span className={styles.titleWords}>
+                Christmas{" "}
+                <span className={styles.cupWord}>
+                  <LottieLayer src="/xmas/santa-hat.json" className={styles.hat} staticFrame={0} />
+                  Cup
+                </span>
               </span>{" "}
               🎄
             </p>
@@ -217,5 +219,35 @@ function Garland() {
         />
       ))}
     </svg>
+  );
+}
+
+// Neige CSS légère (flocons de 5 à 10 px) qui tombe DERRIÈRE le visuel et le
+// titre, dans la carte du haut. Positions et rythmes fixes (pas de hasard :
+// même rendu serveur / client). Coupée par prefers-reduced-motion.
+const FLAKES = Array.from({ length: 16 }, (_, i) => ({
+  left: `${(i * 37 + 8) % 96}%`,
+  size: 5 + ((i * 3) % 6),
+  duration: 5 + ((i * 7) % 5),
+  delay: -((i * 5) % 9),
+}));
+
+function Snow() {
+  return (
+    <div className={styles.snow} aria-hidden="true">
+      {FLAKES.map((flake, i) => (
+        <span
+          key={i}
+          className={styles.flake}
+          style={{
+            left: flake.left,
+            width: flake.size,
+            height: flake.size,
+            animationDuration: `${flake.duration}s`,
+            animationDelay: `${flake.delay}s`,
+          }}
+        />
+      ))}
+    </div>
   );
 }

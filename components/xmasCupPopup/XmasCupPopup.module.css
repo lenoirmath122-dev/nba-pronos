@@ -161,6 +161,10 @@
   }
 }
 
+.titleWords {
+  white-space: nowrap;
+}
+
 .cupWord {
   position: relative;
   display: inline-block;
@@ -169,30 +173,50 @@
 /* Bonnet posé de travers sur le « C » de « Cup » (décor : sans clic). */
 .hat {
   position: absolute;
-  top: -1.2rem;
-  left: -1rem;
-  width: 2.4rem;
-  height: 2.4rem;
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* Neige limitée à la bande du haut (guirlande + titre), flocons à 60 %, jamais sur les puces. */
-.snow {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 166%;
-  height: 14rem;
-  transform: scale(0.6);
-  transform-origin: 0 0;
-  overflow: hidden;
-  opacity: 0.85;
+  top: -0.8em;
+  left: -1.25em;
+  width: 2.7em;
+  height: 2.7em;
+  transform: rotate(-8deg);
   pointer-events: none;
   z-index: 2;
 }
 
-.hero,
+/* Neige CSS : calque du bloc titre, derrière le sapin et le texte (z-index 0 / 1). */
+.hero {
+  position: relative;
+}
+
+.snow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.flake {
+  position: absolute;
+  top: -12px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.85;
+  animation: snowfall linear infinite;
+}
+
+@keyframes snowfall {
+  to {
+    transform: translate3d(8px, 7rem, 0);
+  }
+}
+
+.visual,
+.heroText {
+  position: relative;
+  z-index: 1;
+}
+
 .list,
 .note,
 .actions {
@@ -204,9 +228,30 @@
   .bulb {
     animation: none;
   }
+
+  .snow {
+    display: none;
+  }
 }
 
 /* Thème clair : flocons blancs cerclés d'un bleu léger pour rester visibles. */
-:global([data-theme="light"]) .snow {
-  filter: drop-shadow(0 0 1px #5b86b3) drop-shadow(0 0 1px #5b86b3);
+/* (suite) */
+:global([data-theme="light"]) .flake {
+  box-shadow: 0 0 0 1px #5b86b3;
+}
+
+/* Écrans étroits (320 px) : visuel et titre un peu plus petits pour que « Christmas Cup » tienne sur une ligne. */
+@media (max-width: 359px) {
+  .visual {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+
+  .hero {
+    gap: var(--space-2);
+  }
+
+  .headline {
+    font-size: var(--font-size-lg);
+  }
 }
