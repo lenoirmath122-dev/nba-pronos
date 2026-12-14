@@ -16,6 +16,7 @@ import { OnboardingGuide } from "@/components/onboarding/OnboardingGuide";
 import { WeeklyPopupProvider } from "@/components/weeklyPopup/WeeklyPopupProvider";
 import { WeeklyPopupWatcher } from "@/components/weeklyPopup/WeeklyPopupWatcher";
 import { NbaCupPopupWatcher } from "@/components/nbaCupPopup/NbaCupPopupWatcher";
+import { XmasCupPopupWatcher } from "@/components/xmasCupPopup/XmasCupPopupWatcher";
 import { ActivityRecapWatcher } from "@/components/recap/ActivityRecapWatcher";
 import { ThemeSync } from "@/components/theme/ThemeSync";
 import { PlayTour } from "@/components/tour/PlayTour";
@@ -49,6 +50,8 @@ export default async function AppLayout({
                 <GuestTabBar />
                 {/* Seule popup de l'invité : « Remplis ton bracket NBA Cup ». */}
                 <NbaCupPopupWatcher />
+                {/* Christmas Cup (chantier du 14/12/2026), visiteurs compris. */}
+                <XmasCupPopupWatcher />
                 {/* Visite guidée de /play (components/tour), aussi pour l'invité. */}
                 <PlayTour isGuest />
               </ValidatedDialogProvider>
@@ -108,6 +111,8 @@ export default async function AppLayout({
             <WeeklyPopupProvider>
               {/* « Remplis ton bracket NBA Cup » (chantier du 28/11/2026). */}
               <NbaCupPopupWatcher />
+              {/* « Christmas Cup » (chantier du 14/12/2026). */}
+              <XmasCupPopupWatcher />
               <WeeklyPopupWatcher />
               {/* Récap des résultats tombés depuis la dernière visite. */}
               <ActivityRecapWatcher />
