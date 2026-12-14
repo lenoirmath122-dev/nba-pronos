@@ -28,6 +28,20 @@ function match(overrides: Partial<OfficialMatch> & { id: string }): OfficialMatc
 }
 
 describe("deriveSeriesOutcome (§4)", () => {
+  it("Match du jour à plusieurs matchs (25/12) : pas de vainqueur de série, statut agrégé", () => {
+    const fin = (id: string) => match({ id, status: "FINISHED" });
+    expect(deriveSeriesOutcome([fin("a"), fin("b")], "DAILY_MATCH")).toEqual({ status: "FINISHED", winnerTeamId: null, scoreFormat: null });
+    expect(deriveSeriesOutcome([fin("a"), match({ id: "b", status: "IN_PROGRESS" })], "DAILY_MATCH").status).toBe("IN_PROGRESS");
+    expect(deriveSeriesOutcome([fin("a"), match({ id: "b", status: "SCHEDULED" })], "DAILY_MATCH").status).toBe("IN_PROGRESS");
+    expect(deriveSeriesOutcome([match({ id: "a", status: "SCHEDULED" }), match({ id: "b", status: "SCHEDULED" })], "DAILY_MATCH").status).toBe("SCHEDULED");
+    expect(deriveSeriesOutcome([fin("a"), match({ id: "b", status: "CANCELLED" })], "DAILY_MATCH").status).toBe("FINISHED");
+  });
+
+  it("Match du jour à un seul match : inchangé (vainqueur du match)", () => {
+    const outcome = deriveSeriesOutcome([match({ id: "a", homeTeamId: "A", awayTeamId: "B" })], "DAILY_MATCH");
+    expect(outcome).toEqual({ status: "FINISHED", winnerTeamId: "A", scoreFormat: null });
+  });
+
   it("cas 1 — 4 matchs FINISHED 4-0 → FINISHED, format 4-0", () => {
     const matches = [1, 2, 3, 4].map((n) =>
       match({ id: `m${n}`, homeTeamId: "A", awayTeamId: "B", homeScore: 100, awayScore: 90 })

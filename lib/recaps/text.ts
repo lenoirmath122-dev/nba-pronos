@@ -49,9 +49,18 @@ export type PushText = { title: string; body: string };
 
 /** Match du jour (DAILY_MATCH) publié ce matin, annoncé dans le push du récap
  *  pour ne jamais envoyer deux notifications à 10h (PR 4/4). */
-export type DailyMatchAnnounce = { label: string; kickoffIso: string };
+export type DailyMatchAnnounce = {
+  label: string;
+  kickoffIso: string;
+  /** Plusieurs matchs à pronostiquer le même jour (25/12 de la Christmas Cup) :
+   *  tous les libellés, dans l'ordre du coup d'envoi. */
+  labels?: string[];
+};
 
 function dailyMatchSentence(announce: DailyMatchAnnounce): string {
+  if (announce.labels && announce.labels.length > 1) {
+    return `${announce.labels.length} matchs du jour : ${announce.labels.join(", ")}, premier coup d'envoi à ${kickoffHour(announce.kickoffIso)}.`;
+  }
   return `Match du jour : ${announce.label}, coup d'envoi à ${kickoffHour(announce.kickoffIso)}.`;
 }
 

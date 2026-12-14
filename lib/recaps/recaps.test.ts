@@ -245,6 +245,18 @@ describe("textes", () => {
     ).toBe("Match du jour : BOS - NYK, coup d'envoi à 2h. Cette nuit : +30 pts, tu passes 1er (▲2).");
   });
 
+  it("plusieurs matchs du jour (25/12) : tous listés, premier coup d'envoi", () => {
+    const dailyMatch = {
+      label: "NYK - SAS",
+      kickoffIso: "2026-12-25T17:00:00.000Z",
+      labels: ["NYK - SAS", "CLE - NYK", "DAL - GSW"],
+    };
+    expect(dailyPushText(null, { matchesToPredict: 3, firstKickoffIso: dailyMatch.kickoffIso, dailyMatch })).toEqual({
+      title: "Match du jour",
+      body: "3 matchs du jour : NYK - SAS, CLE - NYK, DAL - GSW, premier coup d'envoi à 18h.",
+    });
+  });
+
   it("dailyMatch à null : push inchangé", () => {
     const recap = buildCompetitionRecap(input());
     const todo = { matchesToPredict: 3, firstKickoffIso: "2026-10-06T23:00:00.000Z" };

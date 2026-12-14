@@ -568,6 +568,8 @@ export async function getFeed(
   const until = night?.endIso ?? null;
   const maxItems = options.maxItems ?? (night ? NIGHT_MAX_ITEMS : FEED_MAX_ITEMS);
   const nightMatches = night ? await nightMatchIds(supabase, competitionId, night) : null;
+  const { data: competitionTypeRow } = await supabase.from("competitions").select("type").eq("id", competitionId).maybeSingle();
+  const isDailyCompetition = competitionTypeRow?.type === "DAILY_MATCH";
 
   const predictionsQuery = supabase
     .from("match_predictions")
@@ -655,8 +657,10 @@ export async function getFeed(
 
   const matchItems: FeedItem[] = (scoredPredictions ?? []).map((prediction) => {
     const match = matchById.get(prediction.match_id as string);
+    // Match du jour : « Game N » n'a pas de sens (plusieurs matchs le 25/12).
+    const gameLabel = match && !isDailyCompetition ? `Game ${match.game_number} · ` : "";
     const label = match
-      ? `Game ${match.game_number} · ${teamAbbrev(match.home_team_id)} ${match.home_score ?? "-"} - ${match.away_score ?? "-"} ${teamAbbrev(match.away_team_id)}`
+      ? `${gameLabel}${teamAbbrev(match.home_team_id)} ${match.home_score ?? "-"} - ${match.away_score ?? "-"} ${teamAbbrev(match.away_team_id)}`
       : "Match scoré";
     const detail = prediction.margin_diff === 0 ? "Écart exact" : prediction.is_winner_correct ? "Bon vainqueur" : "Mauvais vainqueur";
     return {

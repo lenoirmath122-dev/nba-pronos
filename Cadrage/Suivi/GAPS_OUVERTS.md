@@ -11,6 +11,17 @@
 > `audit/PLAN_ACTION.md` — vérifier les deux pour une vue complète.
 
 
+## Dette technique
+
+### Dates du Match du jour en dur par compétition (Christmas Cup, 14/12/2026)
+- **Constat** : le premier/dernier jour, la date de premier lancement de la publication, la fenêtre (9 jours) et le
+  jour sans match (24/12) sont des constantes de code (`lib/dailyMatch/draw.ts`, `lib/dates/paris.ts`), pas des
+  colonnes de `competitions`. Chaque nouvelle compétition `DAILY_MATCH` oblige à modifier le code et à redéployer.
+- **Cron de tirage** : désactivé pour la Christmas Cup (`DAILY_MATCH_CRON_START` après `LAST_DAY`), les affiches sont
+  imposées à la main (`match=<id>` / `picks=`, `all=1`). À réactiver (ou remplacer) pour une édition au tirage aléatoire.
+- **Piste** : colonnes `starts_on`, `ends_on`, `publish_window_days`, `off_days` sur `competitions`, lues par
+  `runDailyDraw`, `dailyPublishDay` et le cron.
+
 ## Bugs ouverts
 
 ### Récap « points de la nuit » : deux nuits additionnées (signalé le 22/11/2026)

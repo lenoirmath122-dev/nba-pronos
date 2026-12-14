@@ -9,17 +9,22 @@
 // seul donne le même résultat que dans un lot, tant que le calendrier de
 // l'API n'a pas changé.
 
-export const DAILY_MATCH_FIRST_DAY = "2026-10-20";
-export const DAILY_MATCH_LAST_DAY = "2026-11-27";
+// Christmas Cup (décision du 14/12/2026) : du jeudi 17 au vendredi 25/12/2026,
+// un match par soir choisi à la main du 17 au 23, puis TOUS les matchs du 25.
+// Les dates sont en dur par compétition (dette notée dans GAPS_OUVERTS.md) :
+// à remplacer ici (et dans lib/dates/paris.ts) pour une prochaine édition.
+export const DAILY_MATCH_FIRST_DAY = "2026-12-17";
+export const DAILY_MATCH_LAST_DAY = "2026-12-25";
 export const MAX_DRAW_DAYS = 10;
-// Fenêtre glissante de 7 jours (décision 07/10/2026) : le match du jour D est
-// publié à 10h Paris le D-6, donc il doit être tiré au plus tard ce matin-là.
-// Le cron tire 9 jours à partir d'aujourd'hui (J..J+8) : 2 jours de marge pour
-// rattraper un calendrier Highlightly pas encore chargé. Il commence le 16/10
-// pour que les jours 20 à 22/10, publiés ensemble le 16/10, soient tirés au
-// premier passage (publication avancée du 19 au 16/10/2026).
-// Il tire les jours >= FIRST_DAY de sa fenêtre, sans toucher aux autres.
-export const DAILY_MATCH_CRON_START = "2026-10-16";
+// Jours sans match NBA connu (le 24/12 : veille de Noël) : aucun tirage, jamais
+// d'alerte « match manquant ». Un tirage manuel reste possible.
+export const DAILY_MATCH_OFF_DAYS: readonly string[] = ["2026-12-24"];
+// Tirage automatique (cron) : DÉSACTIVÉ pour la Christmas Cup. Les affiches
+// sont choisies à la main (picks / match=<id>, all=1 le 25) ; un tirage au
+// sort du cron écraserait ce choix s'il passait avant. Une date après
+// LAST_DAY rend cronDrawDays() vide (la route répond « skipped », en 2xx).
+// Pour réactiver le tirage au sort : mettre ici le premier jour du cron.
+export const DAILY_MATCH_CRON_START = "2026-12-26";
 export const DRAW_AHEAD_DAYS = 9;
 export const CRON_MIN_REMAINING = 50;
 
@@ -150,13 +155,14 @@ export function validateManualRange(
 
 /** Jours à tirer par le cron, d'après la DATE PARIS du moment (la date NY du
  *  moment, encore D-1 tôt le matin, ne convient pas). Rien avant
- *  DAILY_MATCH_CRON_START ni après LAST_DAY. Les jours déjà publiés mais encore
+ *  DAILY_MATCH_CRON_START ni après LAST_DAY, et jamais les jours sans match
+ *  NBA (DAILY_MATCH_OFF_DAYS). Les jours déjà publiés mais encore
  *  sans match (calendrier vide au tirage précédent) restent tirables ; un jour
  *  déjà tiré est sauté par runDailyDraw, sans appel API. */
 export function cronDrawDays(todayParis: string): string[] {
   if (todayParis < DAILY_MATCH_CRON_START || todayParis > DAILY_MATCH_LAST_DAY) return [];
   return daysBetween(todayParis, addDays(todayParis, DRAW_AHEAD_DAYS - 1)).filter(
-    (day) => day >= DAILY_MATCH_FIRST_DAY && day <= DAILY_MATCH_LAST_DAY
+    (day) => day >= DAILY_MATCH_FIRST_DAY && day <= DAILY_MATCH_LAST_DAY && !DAILY_MATCH_OFF_DAYS.includes(day)
   );
 }
 
@@ -183,6 +189,11 @@ export type DrawOptions = {
   runSeed: string;
   minRemaining: number;
   source: "script" | "cron" | "manual";
+  /** Affiche imposée : jour NY -> id Highlightly du match à retenir. Un id
+   *  absent des candidats du jour est une ERREUR (jamais de repli au hasard). */
+  picks?: Record<string, string>;
+  /** Jours pour lesquels on retient TOUS les matchs du calendrier (Noël). */
+  allDays?: string[];
 };
 
 export type DrawResult = {
@@ -191,7 +202,52 @@ export type DrawResult = {
   skipped: string[];
   empty: string[];
   stoppedOnQuota: boolean;
+  /** Nombre de matchs retenus par jour tiré. */
+  matchCounts: Record<string, number>;
 };
+
+/** Lit `2026-12-17:123,2026-12-18:456` (jour NY : id Highlightly). */
+export function parsePicks(raw: string): { picks: Record<string, string>; errors: string[] } {
+  const picks: Record<string, string> = {};
+  const errors: string[] = [];
+  for (const part of raw.split(",").map((x) => x.trim()).filter(Boolean)) {
+    const m = /^(\d{4}-\d{2}-\d{2}):(\d+)$/.exec(part);
+    if (!m) {
+      errors.push(`Affiche invalide « ${part} » (attendu AAAA-MM-JJ:id).`);
+      continue;
+    }
+    if (picks[m[1]]) errors.push(`Jour ${m[1]} imposé deux fois.`);
+    picks[m[1]] = m[2];
+  }
+  return { picks, errors };
+}
+
+/** Contrôle des affiches imposées / jours « tous les matchs » par rapport aux
+ *  jours du lot (liste vide = valide). */
+export function validateSelection(days: string[], picks: Record<string, string>, allDays: string[]): string[] {
+  const errors: string[] = [];
+  for (const day of [...Object.keys(picks), ...allDays]) {
+    if (!days.includes(day)) errors.push(`Le jour ${day} (affiche imposée / tous les matchs) n'est pas dans le lot tiré.`);
+  }
+  for (const day of allDays) {
+    if (picks[day]) errors.push(`Le jour ${day} ne peut pas cumuler une affiche imposée et « tous les matchs ».`);
+  }
+  return errors;
+}
+
+type DayPlan = {
+  day: string;
+  slot: number;
+  seriesId: string | undefined;
+  selected: Candidate[];
+  candidates: Candidate[];
+  pickedIndex: number;
+  forced: boolean;
+  requestsRemaining: number | null;
+};
+
+/** Affiche imposée absente du calendrier du jour (erreur de saisie, 400 côté route). */
+export class PickNotFoundError extends Error {}
 
 function must<T>({ data, error }: { data: T; error: { message: string } | null }, what: string): T {
   if (error) throw new Error(`${what} : ${error.message}`);
@@ -228,7 +284,15 @@ export async function runDailyDraw(deps: DrawDeps, opts: DrawOptions): Promise<D
   ) as { id: string; slot_index: number }[];
   const seriesBySlot = new Map(existingSeries.map((s) => [s.slot_index, s.id]));
 
-  const result: DrawResult = { runSeed: opts.runSeed, drawn: [], skipped: [], empty: [], stoppedOnQuota: false };
+  const result: DrawResult = { runSeed: opts.runSeed, drawn: [], skipped: [], empty: [], stoppedOnQuota: false, matchCounts: {} };
+  const picks = opts.picks ?? {};
+  const allDays = opts.allDays ?? [];
+  const selectionErrors = validateSelection(opts.days, picks, allDays);
+  if (selectionErrors.length > 0) throw new Error(selectionErrors.join(" "));
+
+  // Phase 1 : choix de tous les jours, SANS écriture. Une affiche imposée
+  // introuvable lève une erreur ici, avant que rien ne soit écrit.
+  const plans: DayPlan[] = [];
   for (const day of opts.days) {
     const slot = deps.toSlot(day);
     const seriesId = seriesBySlot.get(slot);
@@ -253,21 +317,44 @@ export async function runDailyDraw(deps: DrawDeps, opts: DrawOptions): Promise<D
       })),
       { day, teamIdByRef, mappedMatchRefs, isScheduled: deps.isScheduled }
     );
-    const picked = pickCandidate(candidates, daySeed(opts.runSeed, day));
-    if (!picked) {
-      log(`${day} : aucun match candidat (calendrier vide ou pas encore publié), sauté.`);
-      result.empty.push(day);
+
+    if (allDays.includes(day)) {
+      // Tous les matchs du jour, dans l'ordre du coup d'envoi (game_number 1..N).
+      const selected = [...candidates].sort((a, b) => Date.parse(a.date) - Date.parse(b.date) || a.id - b.id);
+      if (selected.length === 0) {
+        log(`${day} : aucun match candidat (calendrier vide ou pas encore publié), sauté.`);
+        result.empty.push(day);
+      } else {
+        log(`${day} : tous les matchs (${selected.length}) -> ${selected.map((c) => `#${c.id} ${c.homeRef} vs ${c.awayRef} ${c.date}`).join(" ; ")}`);
+        plans.push({ day, slot, seriesId, selected, candidates, pickedIndex: -1, forced: true, requestsRemaining });
+        selected.forEach((c) => mappedMatchRefs.add(String(c.id)));
+      }
+    } else if (picks[day]) {
+      const index = candidates.findIndex((c) => String(c.id) === picks[day]);
+      if (index < 0) {
+        throw new PickNotFoundError(
+          `${day} : le match Highlightly #${picks[day]} n'est pas dans le calendrier du jour ` +
+            `(candidats : ${candidates.map((c) => c.id).join(", ") || "aucun"}). Rien n'a été écrit.`
+        );
+      }
+      const c = candidates[index];
+      log(`${day} : affiche imposée ${index + 1}/${candidates.length} -> match Highlightly #${c.id} (${c.homeRef} vs ${c.awayRef}), ${c.date}, publié le ${deps.publishAt(day)}`);
+      plans.push({ day, slot, seriesId, selected: [c], candidates, pickedIndex: index, forced: true, requestsRemaining });
+      mappedMatchRefs.add(String(c.id));
     } else {
-      const c = picked.candidate;
-      log(
-        `${day} : ${picked.index + 1}/${candidates.length} -> match Highlightly #${c.id} (${c.homeRef} vs ${c.awayRef}), ` +
-          `${c.date}, publié le ${deps.publishAt(day)}`
-      );
-      if (!opts.dryRun) {
-        await writeDraw(deps, opts, { competitionId: competition.id, day, slot, seriesId, picked, candidates, requestsRemaining });
+      const picked = pickCandidate(candidates, daySeed(opts.runSeed, day));
+      if (!picked) {
+        log(`${day} : aucun match candidat (calendrier vide ou pas encore publié), sauté.`);
+        result.empty.push(day);
+      } else {
+        const c = picked.candidate;
+        log(
+          `${day} : ${picked.index + 1}/${candidates.length} -> match Highlightly #${c.id} (${c.homeRef} vs ${c.awayRef}), ` +
+            `${c.date}, publié le ${deps.publishAt(day)}`
+        );
+        plans.push({ day, slot, seriesId, selected: [c], candidates, pickedIndex: picked.index, forced: false, requestsRemaining });
         mappedMatchRefs.add(String(c.id));
       }
-      result.drawn.push(day);
     }
 
     if (requestsRemaining != null && requestsRemaining < opts.minRemaining) {
@@ -276,28 +363,29 @@ export async function runDailyDraw(deps: DrawDeps, opts: DrawOptions): Promise<D
       break;
     }
   }
+
+  // Phase 2 : écriture.
+  for (const plan of plans) {
+    if (!opts.dryRun) await writeDraw(deps, opts, { competitionId: competition.id, plan });
+    result.drawn.push(plan.day);
+    result.matchCounts[plan.day] = plan.selected.length;
+  }
   return result;
 }
 
 async function writeDraw(
   deps: DrawDeps,
   opts: DrawOptions,
-  args: {
-    competitionId: string;
-    day: string;
-    slot: number;
-    seriesId: string | undefined;
-    picked: { index: number; candidate: Candidate };
-    candidates: Candidate[];
-    requestsRemaining: number | null;
-  }
+  args: { competitionId: string; plan: DayPlan }
 ): Promise<void> {
   const { supabase } = deps;
-  const { competitionId, day, slot, picked, candidates, requestsRemaining } = args;
-  const c = picked.candidate;
+  const { competitionId, plan } = args;
+  const { day, slot, selected } = plan;
+  const multi = selected.length > 1;
 
-  let sid = args.seriesId;
+  let sid = plan.seriesId;
   if (!sid) {
+    const first = selected[0];
     const created = must(
       await supabase
         .from("series")
@@ -306,8 +394,9 @@ async function writeDraw(
           round: "DAILY",
           conference: null,
           slot_index: slot,
-          team1_id: c.homeTeamId,
-          team2_id: c.awayTeamId,
+          // Plusieurs matchs dans la série : pas d'affiche unique, équipes vides.
+          team1_id: multi ? null : first.homeTeamId,
+          team2_id: multi ? null : first.awayTeamId,
         })
         .select("id")
         .single(),
@@ -316,43 +405,54 @@ async function writeDraw(
     sid = created.id;
   }
 
-  const match = must(
-    await supabase
-      .from("matches")
-      .insert({
-        competition_id: competitionId,
-        series_id: sid,
-        game_number: 1,
-        scheduled_at: c.date,
-        status: "SCHEDULED",
-        home_team_id: c.homeTeamId,
-        away_team_id: c.awayTeamId,
-      })
-      .select("id")
-      .single(),
-    `Création match ${day}`
-  ) as { id: string };
+  const matchIds: string[] = [];
+  for (const [i, c] of selected.entries()) {
+    const match = must(
+      await supabase
+        .from("matches")
+        .insert({
+          competition_id: competitionId,
+          series_id: sid,
+          game_number: i + 1,
+          scheduled_at: c.date,
+          status: "SCHEDULED",
+          home_team_id: c.homeTeamId,
+          away_team_id: c.awayTeamId,
+        })
+        .select("id")
+        .single(),
+      `Création match ${day} #${c.id}`
+    ) as { id: string };
 
-  // Série réutilisée : équipes mises à jour APRÈS l'insertion du match, pour
-  // qu'une course entre deux exécutions (unique series_id + game_number) n'écrase
-  // pas les équipes de la série du match gagnant.
-  if (args.seriesId) {
-    must(await supabase.from("series").update({ team1_id: c.homeTeamId, team2_id: c.awayTeamId }).eq("id", sid), `Série ${day}`);
-  }
+    // Série réutilisée à un seul match : équipes mises à jour APRÈS
+    // l'insertion du match, pour qu'une course entre deux exécutions (unique
+    // series_id + game_number) n'écrase pas les équipes de la série du match
+    // gagnant. Série à plusieurs matchs : team1/team2 ne sont jamais touchées.
+    if (plan.seriesId && !multi) {
+      must(await supabase.from("series").update({ team1_id: c.homeTeamId, team2_id: c.awayTeamId }).eq("id", sid), `Série ${day}`);
+    }
 
-  // Un match sans mapping ne serait jamais synchronisé (ni horaire ni score) :
-  // en cas d'échec on le supprime plutôt que de le laisser orphelin.
-  const { error: mappingError } = await supabase.from("entity_mappings").insert({
-    entity_type: "MATCH",
-    internal_id: match.id,
-    source_type: "HIGHLIGHTLY",
-    source_ref: String(c.id),
-    status: "CONFIRMED",
-    confirmed_at: new Date().toISOString(),
-  });
-  if (mappingError) {
-    await supabase.from("matches").delete().eq("id", match.id);
-    throw new Error(`entity_mappings ${day} : ${mappingError.message} (match supprimé, relancer le jour).`);
+    // Un match sans mapping ne serait jamais synchronisé (ni horaire ni score) :
+    // en cas d'échec on le supprime plutôt que de le laisser orphelin.
+    const { error: mappingError } = await supabase.from("entity_mappings").insert({
+      entity_type: "MATCH",
+      internal_id: match.id,
+      source_type: "HIGHLIGHTLY",
+      source_ref: String(c.id),
+      status: "CONFIRMED",
+      confirmed_at: new Date().toISOString(),
+    });
+    if (mappingError) {
+      await supabase.from("matches").delete().eq("id", match.id);
+      // Jour à plusieurs matchs : on retire aussi ceux déjà écrits, sinon le
+      // jour serait « déjà tiré » avec un calendrier incomplet.
+      if (matchIds.length > 0) {
+        await supabase.from("entity_mappings").delete().eq("entity_type", "MATCH").in("internal_id", matchIds);
+        await supabase.from("matches").delete().in("id", matchIds);
+      }
+      throw new Error(`entity_mappings ${day} : ${mappingError.message} (match supprimé, relancer le jour).`);
+    }
+    matchIds.push(match.id);
   }
 
   // NB : volontairement PAS de recomputeBracketDeadline (nba-cup-create-match.mjs) :
@@ -366,11 +466,14 @@ async function writeDraw(
       after_value: {
         runSeed: opts.runSeed,
         day,
-        candidates: candidates.map((x) => x.id),
-        pickedIndex: picked.index,
-        highlightlyId: c.id,
-        matchId: match.id,
-        requestsRemaining,
+        candidates: plan.candidates.map((x) => x.id),
+        pickedIndex: plan.pickedIndex,
+        forced: plan.forced,
+        highlightlyId: selected[0].id,
+        highlightlyIds: selected.map((x) => x.id),
+        matchId: matchIds[0],
+        matchIds,
+        requestsRemaining: plan.requestsRemaining,
         source: opts.source,
       },
     }),

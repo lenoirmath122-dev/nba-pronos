@@ -6,6 +6,9 @@
 // Usage    : node --conditions=react-server --env-file=.env.local \
 //              scripts/daily-match-draw.mjs --from=2026-10-20 --to=2026-10-29 [--dry-run] [--seed=<hex>]
 //              [--min-remaining=20]
+//   Affiche imposée (Christmas Cup) : --match=<id Highlightly> (from = to) ou
+//   --picks=2026-12-17:123,2026-12-18:456 ; un id absent du calendrier du jour
+//   = erreur, rien n'est écrit. --all : tous les matchs du jour (from = to).
 //
 // `--conditions=react-server` : lib/nba/client.ts (seul module autorisé à
 // appeler Highlightly, règle C-1) importe "server-only", qui n'a une version
@@ -21,8 +24,8 @@
 // - --dry-run : aucune écriture, mais consomme le même quota API.
 // - Un lot = 10 jours max (quota API). S'arrête si le quota restant passe sous
 //   --min-remaining.
-// - Publication aux joueurs : 10h Paris le D-6 du jour NY du match (fenêtre
-//   glissante de 7 jours, jamais avant le 19/10), filtrée côté
+// - Publication aux joueurs : 10h Paris le D-8 du jour NY du match (Christmas
+//   Cup : fenêtre de 9 jours, tout publié le 17/12), filtrée côté
 //   serveur (lib/dates/paris.ts::isDailyDayPublished) — rien à faire ici.
 // ============================================================================
 
@@ -30,7 +33,7 @@ import { randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getMatchesByDate, normalizeMatchStatus } from "../lib/nba/client.ts";
 import { dailyPublishAt, isDailyDayPublished, nyDayToSlot } from "../lib/dates/paris.ts";
-import { daysBetween, runDailyDraw, validateRange } from "../lib/dailyMatch/draw.ts";
+import { daysBetween, parsePicks, runDailyDraw, validateRange, validateSelection } from "../lib/dailyMatch/draw.ts";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -55,9 +58,28 @@ const minRemaining = args["min-remaining"] ? Number(args["min-remaining"]) : 20;
 const runSeed = typeof args.seed === "string" ? args.seed : randomBytes(16).toString("hex");
 
 if (typeof args.from !== "string" || typeof args.to !== "string") {
-  throw new Error("Usage : --from=YYYY-MM-DD --to=YYYY-MM-DD [--dry-run] [--seed=<hex>] [--min-remaining=20]");
+  throw new Error("Usage : --from=YYYY-MM-DD --to=YYYY-MM-DD [--dry-run] [--seed=<hex>] [--min-remaining=20] [--match=<id>|--picks=jour:id,...|--all]");
 }
 if (!Number.isFinite(minRemaining)) throw new Error("--min-remaining doit être un nombre.");
+
+const days = daysBetween(args.from, args.to);
+let picks = {};
+if (args.match !== undefined) {
+  if (typeof args.match !== "string" || !/^\d+$/.test(args.match) || args.from !== args.to) {
+    throw new Error("--match=<id numérique> exige --from = --to (un seul jour).");
+  }
+  picks[args.from] = args.match;
+}
+if (args.picks !== undefined) {
+  if (typeof args.picks !== "string") throw new Error("--picks=AAAA-MM-JJ:id,...");
+  const parsed = parsePicks(args.picks);
+  if (parsed.errors.length > 0) throw new Error(parsed.errors.join("\n"));
+  picks = { ...picks, ...parsed.picks };
+}
+const allDays = args.all === true ? [args.from] : [];
+if (args.all === true && args.from !== args.to) throw new Error("--all exige --from = --to (un seul jour).");
+const selectionErrors = validateSelection(days, picks, allDays);
+if (selectionErrors.length > 0) throw new Error(selectionErrors.join("\n"));
 
 const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
@@ -82,7 +104,7 @@ async function main() {
       publishAt: dailyPublishAt,
       log: (message) => console.log(message),
     },
-    { days: daysBetween(args.from, args.to), dryRun, runSeed, minRemaining, source: "script" }
+    { days, dryRun, runSeed, minRemaining, source: "script", picks, allDays }
   );
 
   console.log(

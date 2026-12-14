@@ -101,14 +101,24 @@ export async function runRecaps(
   ]);
 
   const abbreviationById = new Map(teams.map((team) => [team.id, team.abbreviation]));
-  const announceFor = (
-    match: { homeTeamId: string; awayTeamId: string; scheduledAt: string; isDaily: boolean } | undefined
-  ): DailyMatchAnnounce | null => {
+  type UpcomingMatch = { homeTeamId: string; awayTeamId: string; scheduledAt: string; isDaily: boolean };
+  const announceFor = (remaining: UpcomingMatch[]): DailyMatchAnnounce | null => {
+    const match = remaining[0];
     const home = match ? abbreviationById.get(match.homeTeamId) : undefined;
     const away = match ? abbreviationById.get(match.awayTeamId) : undefined;
     // Équipes inconnues : mieux vaut le push générique qu'un « ? - ? ».
     if (!match?.isDaily || !home || !away) return null;
-    return { label: `${home} - ${away}`, kickoffIso: match.scheduledAt };
+    // Plusieurs matchs du jour (25/12) : on les liste tous (ordre du coup
+    // d'envoi). Un match aux équipes inconnues est simplement omis.
+    const labels = remaining
+      .filter((m) => m.isDaily)
+      .map((m) => {
+        const h = abbreviationById.get(m.homeTeamId);
+        const a = abbreviationById.get(m.awayTeamId);
+        return h && a ? `${h} - ${a}` : null;
+      })
+      .filter((label): label is string => label !== null);
+    return { label: `${home} - ${away}`, kickoffIso: match.scheduledAt, ...(labels.length > 1 ? { labels } : {}) };
   };
 
   const subscriptionsByUser = new Map<string, PushSubscriptionRow[]>();
@@ -128,7 +138,7 @@ export async function runRecaps(
     const me = personalRecap(recap, userId);
     const predicted = upcoming.predictedByUser.get(userId) ?? new Set<string>();
     const remaining = upcoming.matches.filter((match) => !predicted.has(match.id));
-    const dailyMatch = announceFor(remaining[0]);
+    const dailyMatch = announceFor(remaining);
     let text: PushText | null;
     if (kind === "WEEKLY") {
       text = weeklyPushText(recap, me, userId, dailyMatch);
