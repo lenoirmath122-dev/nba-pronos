@@ -1,6 +1,6 @@
 import type { PendingValidationBet } from "@/lib/queries/admin-validation";
 import { BET_CATEGORY_OPTIONS, BET_DIFFICULTY_LABELS } from "@/lib/labels/bets";
-import { validateBetFormAction, rejectBetFormAction } from "@/lib/actions/admin-validation";
+import { validateBetFormAction, rejectBetFormAction, restructureBetFormAction } from "@/lib/actions/admin-validation";
 import { PlayerLink } from "@/components/ui/PlayerLink";
 import styles from "./ValidationBetCard.module.css";
 
@@ -30,9 +30,10 @@ import styles from "./ValidationBetCard.module.css";
 type ValidationBetCardProps = {
   bet: PendingValidationBet;
   error?: string;
+  notice?: string;
 };
 
-export function ValidationBetCard({ bet, error }: ValidationBetCardProps) {
+export function ValidationBetCard({ bet, error, notice }: ValidationBetCardProps) {
   return (
     <li className={styles.card}>
       <p className={styles.player}>
@@ -48,7 +49,20 @@ export function ValidationBetCard({ bet, error }: ValidationBetCardProps) {
         </p>
       )}
 
+      {bet.notCalculableReason && <p className={styles.reason}>Motif IA : {bet.notCalculableReason}</p>}
+
       {error && <p className={styles.error}>{error}</p>}
+      {notice && <p className={styles.notice}>{notice}</p>}
+
+      {/* Relance de la structuration IA (14/12/2026) : utile après une panne
+          (AI_UNAVAILABLE, AI_COST_CAP) ou un correctif. Valide le pari
+          automatiquement si l'IA calcule une proba. */}
+      <form action={restructureBetFormAction} className={styles.restructureForm}>
+        <input type="hidden" name="betId" value={bet.betId} />
+        <button type="submit" className={styles.restructureButton}>
+          Relancer l&apos;IA
+        </button>
+      </form>
 
       <form action={validateBetFormAction} className={styles.validateForm}>
         <input type="hidden" name="betId" value={bet.betId} />

@@ -7,6 +7,7 @@ import { logAdminAction } from "@/lib/actions/audit";
 import { recomputeBet } from "@/lib/scoring/recompute";
 import type { BetCategory, BetDifficulty } from "@/lib/labels/bets";
 import { toClientError } from "@/lib/actions/errors";
+import { structureAndScoreBet } from "@/lib/ai/structureAndScoreBet";
 
 // Écriture de la file de validation (SPEC_ECRAN_ADMIN_VALIDATION_V0_1 §4).
 // Catégorie B SANS recompute (T6a §5.3) : session admin (getServerClient),
@@ -211,4 +212,82 @@ export async function rejectBetFormAction(formData: FormData): Promise<void> {
     redirect(`/admin/validation?validationError=${encodeURIComponent(result.error)}&betId=${betId}`);
   }
   redirect("/admin/validation");
+}
+
+export type RestructureResult =
+  | { success: true; validated: boolean; reason: string | null }
+  | { success: false; error: string };
+
+/**
+ * « Relancer l'IA » (14/12/2026) : rejoue la structuration d'un pari resté
+ * SUBMITTED, par exemple après une panne (motif AI_UNAVAILABLE). Même chemin
+ * que la soumission du joueur (structureAndScoreBet), avec la session admin :
+ * update_bet_structuration accepte un admin depuis la migration
+ * 20261216100000. Les confirmations joueur (joueur hors match, pari vague)
+ * sont forcées, sinon rien ne serait écrit. Si l'IA calcule une proba, le
+ * pari passe VALIDATED (auto-validation, comme à la soumission) ; sinon il
+ * reste dans la file avec un diagnostic à jour.
+ */
+export async function restructureBet(betId: string): Promise<RestructureResult> {
+  const supabase = await getServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: "Tu dois être connecté." };
+  const { data: isAdmin } = await supabase.rpc("is_admin");
+  if (!isAdmin) return { success: false, error: "Réservé aux admins." };
+
+  const { data: bet } = await supabase
+    .from("bets")
+    .select("description, series_id, scope, match_id, status")
+    .eq("id", betId)
+    .maybeSingle<{
+      description: string | null;
+      series_id: string;
+      scope: "MATCH" | "SERIES";
+      match_id: string | null;
+      status: string;
+    }>();
+  if (!bet) return { success: false, error: "Pari introuvable." };
+  if (bet.status !== "SUBMITTED") return { success: false, error: "Ce pari a déjà été traité." };
+  if (!bet.description) return { success: false, error: "Ce pari n'a pas d'énoncé." };
+
+  await structureAndScoreBet(betId, bet.description, bet.series_id, bet.scope, bet.match_id, {
+    confirmPlayerNotInMatch: true,
+    confirmVagueBet: true,
+  });
+
+  const { data: after } = await supabase
+    .from("bets")
+    .select("status, calculability_diagnosis")
+    .eq("id", betId)
+    .maybeSingle<{ status: string; calculability_diagnosis: { reason?: string } | null }>();
+  const validated = after?.status === "VALIDATED";
+  const reason = validated ? null : (after?.calculability_diagnosis?.reason ?? null);
+
+  await logAdminAction(supabase, {
+    actorUserId: user.id,
+    action: "RESTRUCTURE_BET",
+    targetType: "bet",
+    targetId: betId,
+    after: { status: after?.status ?? null, reason },
+  });
+
+  revalidatePath("/admin/validation");
+  revalidatePath("/admin");
+  return { success: true, validated, reason };
+}
+
+export async function restructureBetFormAction(formData: FormData): Promise<void> {
+  const betId = String(formData.get("betId") ?? "");
+  const result = await restructureBet(betId);
+
+  if (!result.success) {
+    redirect(`/admin/validation?validationError=${encodeURIComponent(result.error)}&betId=${betId}`);
+  }
+  if (result.validated) {
+    redirect(`/admin/validation?validationNotice=${encodeURIComponent("Pari calculé et validé automatiquement.")}`);
+  }
+  const notice = `Toujours non calculable${result.reason ? ` (${result.reason})` : ""}.`;
+  redirect(`/admin/validation?validationNotice=${encodeURIComponent(notice)}&betId=${betId}`);
 }
