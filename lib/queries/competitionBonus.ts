@@ -47,10 +47,11 @@ export async function getMyXmasCombo(
   return toXmasComboView(data);
 }
 
-/** Le combo est rattaché au récap dont la fenêtre contient son calcul (fin du
- *  dernier match du 25/12) ; une relance admin tardive ne le déplace pas. */
-export function comboInPeriod(combo: XmasComboView | null, period: { startIso: string; endIso: string }): XmasComboView | null {
-  if (!combo) return null;
-  const at = Date.parse(combo.createdAt);
-  return at >= Date.parse(period.startIso) && at < Date.parse(period.endIso) ? combo : null;
+/** Jour (Paris) du récap qui présente le combo : le lendemain du 25/12. */
+export const XMAS_COMBO_RECAP_DATE = "2026-12-26";
+
+/** Le combo est rattaché au récap du 26/12, quelle que soit l'heure du calcul
+ *  ou d'une relance admin. */
+export function comboForRecap(combo: XmasComboView | null, recapDate: string): XmasComboView | null {
+  return combo && recapDate === XMAS_COMBO_RECAP_DATE ? combo : null;
 }

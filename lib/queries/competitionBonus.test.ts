@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comboInPeriod, toXmasComboView } from "./competitionBonus";
+import { comboForRecap, toXmasComboView } from "./competitionBonus";
 
 const view = toXmasComboView({
   points: 30,
@@ -20,12 +20,10 @@ describe("toXmasComboView", () => {
   });
 });
 
-describe("comboInPeriod", () => {
-  it("rattaché au récap dont la fenêtre contient le calcul (formats ISO différents)", () => {
-    expect(comboInPeriod(view, { startIso: "2026-12-25T09:00:00.000Z", endIso: "2026-12-26T09:00:00.000Z" })).toBe(view);
-  });
-  it("hors fenêtre ou absent : null", () => {
-    expect(comboInPeriod(view, { startIso: "2026-12-26T09:00:00.000Z", endIso: "2026-12-27T09:00:00.000Z" })).toBeNull();
-    expect(comboInPeriod(null, { startIso: "2026-12-25T09:00:00.000Z", endIso: "2026-12-26T09:00:00.000Z" })).toBeNull();
+describe("comboForRecap", () => {
+  it("rattaché au récap du 26/12 seulement", () => {
+    expect(comboForRecap(view, "2026-12-26")).toBe(view);
+    expect(comboForRecap(view, "2026-12-27")).toBeNull();
+    expect(comboForRecap(null, "2026-12-26")).toBeNull();
   });
 });

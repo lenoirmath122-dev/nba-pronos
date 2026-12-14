@@ -5,7 +5,7 @@ import { loadCompetitionRecap } from "./load";
 import { dailyPeriod, pastDailyPeriod, visibleWeeklyPeriod, type RecapKind, type RecapPeriod } from "./period";
 import { TRASHTALK_HOME_URL } from "./trashtalk";
 import { getTrashTalkArticles } from "./trashtalkFeed";
-import { comboInPeriod, getMyXmasCombo, type XmasComboView } from "@/lib/queries/competitionBonus";
+import { comboForRecap, getMyXmasCombo, type XmasComboView } from "@/lib/queries/competitionBonus";
 
 // Récap affiché en tête de « Ça vient de tomber » (p3-10, fusion choisie par
 // l'utilisateur le 05/10/2026 plutôt qu'un écran dédié). « Ta nuit » tous les
@@ -67,7 +67,7 @@ async function viewFor(
     // Les scores et le débrief ne concernent que la nuit, pas toute la semaine.
     nightMatches: period.kind === "DAILY" ? recap.nightMatches : [],
     debriefUrl: TRASHTALK_HOME_URL,
-    xmasCombo: comboInPeriod(myCombo, period),
+    xmasCombo: comboForRecap(myCombo, period.recapDate),
   };
 }
 

@@ -12,8 +12,8 @@ export function xmasComboText(combo: Pick<XmasComboView, "multiplier" | "points"
 export function XmasComboLine({ combo, className }: { combo: XmasComboView; className?: string }) {
   const s = combo.goodWinners > 1 ? "s" : "";
   return (
-    <p className={className ?? styles.line} role="status">
-      <strong>🎄 Combo de Noël</strong> · {xmasComboText(combo)}{" "}
+    <p className={className ?? styles.line}>
+      <strong><span aria-hidden="true">🎄</span> Combo de Noël</strong> · {xmasComboText(combo)}{" "}
       <span className={styles.detail}>
         ({combo.goodWinners} bon{s} vainqueur{s} le 25/12 : {combo.basePoints} pts × {formatMultiplier(combo.multiplier)})
       </span>
