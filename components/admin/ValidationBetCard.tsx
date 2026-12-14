@@ -2,6 +2,8 @@ import type { PendingValidationBet } from "@/lib/queries/admin-validation";
 import { BET_CATEGORY_OPTIONS, BET_DIFFICULTY_LABELS } from "@/lib/labels/bets";
 import { validateBetFormAction, rejectBetFormAction, restructureBetFormAction } from "@/lib/actions/admin-validation";
 import { PlayerLink } from "@/components/ui/PlayerLink";
+import { RestructureBetButton } from "@/components/admin/RestructureBetButton";
+import { notCalculableReasonLabel } from "@/lib/labels/notCalculableReason";
 import styles from "./ValidationBetCard.module.css";
 
 // Note (Phase 5 Data NBA, 21/08/2026) : un pari `is_calculable` par l'IA
@@ -31,9 +33,10 @@ type ValidationBetCardProps = {
   bet: PendingValidationBet;
   error?: string;
   notice?: string;
+  noticeKind?: "success" | "failure";
 };
 
-export function ValidationBetCard({ bet, error, notice }: ValidationBetCardProps) {
+export function ValidationBetCard({ bet, error, notice, noticeKind }: ValidationBetCardProps) {
   return (
     <li className={styles.card}>
       <p className={styles.player}>
@@ -49,19 +52,24 @@ export function ValidationBetCard({ bet, error, notice }: ValidationBetCardProps
         </p>
       )}
 
-      {bet.notCalculableReason && <p className={styles.reason}>Motif IA : {bet.notCalculableReason}</p>}
+      {bet.notCalculableReason && (
+        <p className={styles.reason}>Motif IA : {notCalculableReasonLabel(bet.notCalculableReason)}</p>
+      )}
 
       {error && <p className={styles.error}>{error}</p>}
-      {notice && <p className={styles.notice}>{notice}</p>}
+      {notice && (
+        <p className={noticeKind === "success" ? styles.noticeSuccess : styles.noticeFailure} role="status">
+          {noticeKind === "success" ? "✓ " : "✗ "}
+          {notice}
+        </p>
+      )}
 
       {/* Relance de la structuration IA (14/12/2026) : utile après une panne
           (AI_UNAVAILABLE, AI_COST_CAP) ou un correctif. Valide le pari
           automatiquement si l'IA calcule une proba. */}
       <form action={restructureBetFormAction} className={styles.restructureForm}>
         <input type="hidden" name="betId" value={bet.betId} />
-        <button type="submit" className={styles.restructureButton}>
-          Relancer l&apos;IA
-        </button>
+        <RestructureBetButton />
       </form>
 
       <form action={validateBetFormAction} className={styles.validateForm}>

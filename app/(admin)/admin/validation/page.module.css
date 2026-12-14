@@ -57,11 +57,21 @@
   color: var(--color-text-muted);
 }
 
-.notice {
+.noticeSuccess,
+.noticeFailure {
   margin: 0;
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
+  border-left: 3px solid;
   background: var(--color-surface-inset);
-  color: var(--color-text-secondary);
+  color: var(--color-text-primary);
   font-size: var(--font-size-sm);
+}
+
+.noticeSuccess {
+  border-left-color: var(--color-win);
+}
+
+.noticeFailure {
+  border-left-color: var(--color-loss);
 }

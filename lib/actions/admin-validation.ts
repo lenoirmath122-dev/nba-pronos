@@ -8,6 +8,7 @@ import { recomputeBet } from "@/lib/scoring/recompute";
 import type { BetCategory, BetDifficulty } from "@/lib/labels/bets";
 import { toClientError } from "@/lib/actions/errors";
 import { structureAndScoreBet } from "@/lib/ai/structureAndScoreBet";
+import { notCalculableReasonLabel } from "@/lib/labels/notCalculableReason";
 
 // Écriture de la file de validation (SPEC_ECRAN_ADMIN_VALIDATION_V0_1 §4).
 // Catégorie B SANS recompute (T6a §5.3) : session admin (getServerClient),
@@ -215,7 +216,14 @@ export async function rejectBetFormAction(formData: FormData): Promise<void> {
 }
 
 export type RestructureResult =
-  | { success: true; validated: boolean; reason: string | null }
+  | {
+      success: true;
+      validated: boolean;
+      reason: string | null;
+      description: string;
+      difficulty: number | null;
+      proba: number | null;
+    }
   | { success: false; error: string };
 
 /**
@@ -259,9 +267,14 @@ export async function restructureBet(betId: string): Promise<RestructureResult> 
 
   const { data: after } = await supabase
     .from("bets")
-    .select("status, calculability_diagnosis")
+    .select("status, calculability_diagnosis, validated_difficulty, calculated_proba")
     .eq("id", betId)
-    .maybeSingle<{ status: string; calculability_diagnosis: { reason?: string } | null }>();
+    .maybeSingle<{
+      status: string;
+      calculability_diagnosis: { reason?: string } | null;
+      validated_difficulty: number | null;
+      calculated_proba: number | null;
+    }>();
   const validated = after?.status === "VALIDATED";
   const reason = validated ? null : (after?.calculability_diagnosis?.reason ?? null);
 
@@ -275,7 +288,14 @@ export async function restructureBet(betId: string): Promise<RestructureResult> 
 
   revalidatePath("/admin/validation");
   revalidatePath("/admin");
-  return { success: true, validated, reason };
+  return {
+    success: true,
+    validated,
+    reason,
+    description: bet.description,
+    difficulty: after?.validated_difficulty ?? null,
+    proba: after?.calculated_proba ?? null,
+  };
 }
 
 export async function restructureBetFormAction(formData: FormData): Promise<void> {
@@ -285,9 +305,18 @@ export async function restructureBetFormAction(formData: FormData): Promise<void
   if (!result.success) {
     redirect(`/admin/validation?validationError=${encodeURIComponent(result.error)}&betId=${betId}`);
   }
+  // Succès : le pari quitte la file, le message s'affiche en haut de page.
   if (result.validated) {
-    redirect(`/admin/validation?validationNotice=${encodeURIComponent("Pari calculé et validé automatiquement.")}`);
+    const short = result.description.length > 60 ? `${result.description.slice(0, 57)}…` : result.description;
+    const details = [
+      result.difficulty !== null ? `difficulté ${result.difficulty}` : null,
+      result.proba !== null ? `proba ${Math.round(result.proba * 100)} %` : null,
+    ].filter(Boolean);
+    const notice = `« ${short} » calculé par l'IA et validé${details.length ? ` (${details.join(", ")})` : ""}.`;
+    redirect(`/admin/validation?validationNotice=${encodeURIComponent(notice)}&noticeKind=success`);
   }
-  const notice = `Toujours non calculable${result.reason ? ` (${result.reason})` : ""}.`;
-  redirect(`/admin/validation?validationNotice=${encodeURIComponent(notice)}&betId=${betId}`);
+  // Échec : le pari reste dans la file, le message s'affiche sur sa carte.
+  const reason = notCalculableReasonLabel(result.reason);
+  const notice = `L'IA n'a pas pu calculer ce pari${reason ? ` : ${reason}` : ""}. À valider à la main.`;
+  redirect(`/admin/validation?validationNotice=${encodeURIComponent(notice)}&noticeKind=failure&betId=${betId}`);
 }
