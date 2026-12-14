@@ -63,17 +63,19 @@ export function parisTimeLabel(iso: string): string {
 // le jour D-(DAILY_WINDOW_DAYS-1), sans jamais passer avant
 // DAILY_FIRST_PUBLISH_DAY. Automne 2026 : fenêtre glissante de 7 jours (7
 // matchs visibles en permanence, décision du 07/10/2026). Christmas Cup
-// (17 -> 25/12/2026, décision du 14/12/2026) : fenêtre de 9 jours, donc les 9
-// journées du 17 au 25 sortent TOUTES ensemble le 17/12 à 10h Paris.
+// (17 -> 25/12/2026, décision du 14/12/2026) : les 9 journées du 17 au 25
+// sortent TOUTES ensemble ; publication avancée au 14/12 à 10h Paris (décision
+// du 14/12/2026 : afficher les matchs tout de suite), d'où une fenêtre de 12
+// jours (14 -> 25).
 // Le jour de référence est `series.slot_index` (YYYYMMDD, jour NY figé au
 // tirage), pas `scheduled_at` qui peut bouger. Ici pour rester sans import
 // relatif : importable tel quel par scripts/*.mjs.
 
 export const DAILY_PUBLISH_HOUR_PARIS = 10;
 /** Nombre de jours de match visibles en même temps (jour J compris). */
-export const DAILY_WINDOW_DAYS = 9;
+export const DAILY_WINDOW_DAYS = 12;
 /** Premier jour de publication : les jours qui tomberaient avant sortent ce jour-là. */
-export const DAILY_FIRST_PUBLISH_DAY = "2026-12-17";
+export const DAILY_FIRST_PUBLISH_DAY = "2026-12-14";
 
 function shiftDay(day: string, n: number): string {
   const d = new Date(`${day}T12:00:00.000Z`);

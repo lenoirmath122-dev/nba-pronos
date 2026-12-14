@@ -64,30 +64,30 @@ describe("publication du Match du jour (Christmas Cup : un bloc, 10h Paris)", ()
     expect(slotToNyDay(20261225)).toBe("2026-12-25");
   });
 
-  it("fenêtre de 9 jours : le match du jour D sort à 10h Paris le D-8", () => {
-    expect(DAILY_WINDOW_DAYS).toBe(9);
-    expect(dailyPublishDay("2026-12-30")).toBe("2026-12-22");
+  it("fenêtre de 12 jours : le match du jour D sort à 10h Paris le D-11", () => {
+    expect(DAILY_WINDOW_DAYS).toBe(12);
+    expect(dailyPublishDay("2026-12-30")).toBe("2026-12-19");
   });
 
-  it("lancement : les 9 journées du 17 au 25/12 sortent toutes le 17/12", () => {
+  it("lancement : les 9 journées du 17 au 25/12 sortent toutes le 14/12", () => {
     for (let d = 17; d <= 25; d++) {
-      expect(dailyPublishDay(`2026-12-${d}`)).toBe("2026-12-17");
+      expect(dailyPublishDay(`2026-12-${d}`)).toBe("2026-12-14");
     }
   });
 
   it("jours antérieurs au lancement (tests avec override) : publiés le jour même", () => {
     expect(dailyPublishDay("2026-12-10")).toBe("2026-12-10");
-    expect(dailyPublishDay("2026-12-16")).toBe("2026-12-16");
+    expect(dailyPublishDay("2026-12-13")).toBe("2026-12-13");
   });
 
   it("hiver (CET) : 10h Paris = 09:00Z", () => {
-    expect(dailyPublishAt("2026-12-17")).toBe("2026-12-17T09:00:00.000Z");
-    expect(dailyPublishAt("2026-12-25")).toBe("2026-12-17T09:00:00.000Z");
+    expect(dailyPublishAt("2026-12-17")).toBe("2026-12-14T09:00:00.000Z");
+    expect(dailyPublishAt("2026-12-25")).toBe("2026-12-14T09:00:00.000Z");
     expect(dailyPublishAt("2026-12-10")).toBe("2026-12-10T09:00:00.000Z");
   });
 
   it("borne exacte à 10:00:00 Paris : rien avant, tout le bloc après", () => {
-    const at = Date.parse("2026-12-17T09:00:00.000Z");
+    const at = Date.parse("2026-12-14T09:00:00.000Z");
     expect(isDailyDayPublished("2026-12-25", at - 1)).toBe(false);
     expect(isDailyDayPublished("2026-12-17", at - 1)).toBe(false);
     expect(isDailyDayPublished("2026-12-25", at)).toBe(true);
