@@ -1,4 +1,5 @@
 import "server-only";
+import { nonEmptyTextBlock } from "./systemBlocks";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
@@ -124,7 +125,8 @@ export async function structureComboNestedBet(
       max_tokens: 2048,
       system: [
         { type: "text", text: buildStaticSystemText(), cache_control: { type: "ephemeral" } },
-        { type: "text", text: buildDynamicSystemText(teamNames) },
+        // Omis si vide : l\'API refuse un bloc texte vide (voir systemBlocks.ts).
+        ...nonEmptyTextBlock(buildDynamicSystemText(teamNames)),
       ],
       messages: [{ role: "user", content: `Pari à structurer : "${description}"` }],
       output_config: { format: zodOutputFormat(ComboNestedBetStructurationSchema) },
@@ -138,7 +140,8 @@ export async function structureComboNestedBet(
         or: g.or.map((c) => ({ ...c, threshold: applyInclusiveThreshold(c.threshold, c.comparison, c.inclusive, c.stats) })),
       })),
     };
-  } catch {
+  } catch (err) {
+    console.error("structureComboBet : appel IA en échec", err);
     return null;
   }
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { nonEmptyTextBlock } from "./systemBlocks";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
@@ -216,7 +217,8 @@ export async function structurePeriodBet(
       max_tokens: 2048,
       system: [
         { type: "text", text: buildStaticSystemText(), cache_control: { type: "ephemeral" } },
-        { type: "text", text: buildDynamicSystemText(teamNames, rosters) },
+        // Omis si vide : l\'API refuse un bloc texte vide (voir systemBlocks.ts).
+        ...nonEmptyTextBlock(buildDynamicSystemText(teamNames, rosters)),
       ],
       messages: [{ role: "user", content: `Pari à structurer : "${description}"` }],
       output_config: { format: zodOutputFormat(PeriodBetStructurationSchema) },
@@ -227,7 +229,8 @@ export async function structurePeriodBet(
     const pb = parsed.period_bet;
     const stats = pb.player_stat ? [pb.player_stat] : pb.outcome_kind === "POINT_SHARE_PCT" ? ["fg"] : [];
     return { ...parsed, period_bet: { ...pb, threshold: applyInclusiveThreshold(pb.threshold, pb.comparison, pb.inclusive, stats) } };
-  } catch {
+  } catch (err) {
+    console.error("structurePeriodBet : appel IA en échec", err);
     return null;
   }
 }

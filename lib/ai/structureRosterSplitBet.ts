@@ -1,4 +1,5 @@
 import "server-only";
+import { nonEmptyTextBlock } from "./systemBlocks";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
@@ -108,7 +109,8 @@ export async function structureRosterSplitBet(
       max_tokens: 2048,
       system: [
         { type: "text", text: buildStaticSystemText(), cache_control: { type: "ephemeral" } },
-        { type: "text", text: buildDynamicSystemText(teamNames) },
+        // Omis si vide : l\'API refuse un bloc texte vide (voir systemBlocks.ts).
+        ...nonEmptyTextBlock(buildDynamicSystemText(teamNames)),
       ],
       messages: [{ role: "user", content: `Pari à structurer : "${description}"` }],
       output_config: { format: zodOutputFormat(RosterSplitBetStructurationSchema) },
@@ -119,7 +121,8 @@ export async function structureRosterSplitBet(
     if (!parsed || !rsb) return parsed;
     const stats = rsb.kind === "STARTERS_SHARE" ? ["fg"] : [rsb.stat];
     return { ...parsed, roster_split_bet: { ...rsb, threshold: applyInclusiveThreshold(rsb.threshold, rsb.comparison, rsb.inclusive, stats) as number } };
-  } catch {
+  } catch (err) {
+    console.error("structureRosterSplitBet : appel IA en échec", err);
     return null;
   }
 }

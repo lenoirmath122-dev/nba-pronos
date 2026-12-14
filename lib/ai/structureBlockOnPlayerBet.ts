@@ -1,4 +1,5 @@
 import "server-only";
+import { nonEmptyTextBlock } from "./systemBlocks";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
@@ -80,14 +81,16 @@ export async function structureBlockOnPlayerBet(
       max_tokens: 2048,
       system: [
         { type: "text", text: buildStaticSystemText(), cache_control: { type: "ephemeral" } },
-        { type: "text", text: buildDynamicSystemText(teamNames, rosters) },
+        // Omis si vide : l\'API refuse un bloc texte vide (voir systemBlocks.ts).
+        ...nonEmptyTextBlock(buildDynamicSystemText(teamNames, rosters)),
       ],
       messages: [{ role: "user", content: `Pari à structurer : "${description}"` }],
       output_config: { format: zodOutputFormat(BlockOnPlayerBetStructurationSchema) },
     });
     await recordAnthropicUsage("structureBlockOnPlayerBet", model, response.usage);
     return response.parsed_output;
-  } catch {
+  } catch (err) {
+    console.error("structureBlockOnPlayerBet : appel IA en échec", err);
     return null;
   }
 }
