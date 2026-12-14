@@ -140,13 +140,23 @@
   font-size: var(--font-size-xs);
 }
 
-.notice {
+.noticeSuccess,
+.noticeFailure {
   margin: 0;
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
+  border-left: 3px solid;
   background: var(--color-surface-inset);
-  color: var(--color-text-secondary);
+  color: var(--color-text-primary);
   font-size: var(--font-size-xs);
+}
+
+.noticeSuccess {
+  border-left-color: var(--color-win);
+}
+
+.noticeFailure {
+  border-left-color: var(--color-loss);
 }
 
 .restructureForm {
@@ -169,4 +179,31 @@
 .restructureButton:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+.restructureButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.restructureButton:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.restructureForm {
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.pendingHint {
+  margin: 0;
+  min-height: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.pendingHint:empty {
+  display: none;
 }
