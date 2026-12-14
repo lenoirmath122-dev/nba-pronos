@@ -83,3 +83,17 @@ suggérer de tel (pas de « gagne », « récompense »).
 
 PR ouverte, tests verts, vérifiée en local sur les cas de l'étape 5, mergée par
 l'utilisateur ; popup visible en prod pour un visiteur.
+
+## Visuels (ajoutés le 14/12/2026)
+
+- Guirlande lumineuse et sapin : SVG maison (pas de source externe).
+- Bonnet de Père Noël animé : LottieFiles, « Christmas hat » (yanan Wang), Lottie
+  Simple License. `public/xmas/santa-hat.json` (6 Ko).
+- Neige : LottieFiles, « Snowing » (Akiko), Lottie Simple License.
+  `public/xmas/snow.json` (90 Ko brut, ~8 Ko compressé ; flocons recolorés en blanc
+  pour le thème sombre).
+- Lecteur : `lottie-web` build `lottie_light` (SVG, sans eval, compatible CSP),
+  import dynamique à l'ouverture de la popup (`components/xmasCupPopup/LottieLayer.tsx`).
+  `prefers-reduced-motion` : bonnet figé, neige absente.
+- Non fait : vrai sapin GIF Pixabay (Udayjot) : Pixabay renvoie 403 aux
+  téléchargements automatiques ; à déposer à la main si souhaité (sapin SVG gardé).
