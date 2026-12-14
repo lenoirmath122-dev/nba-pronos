@@ -392,7 +392,8 @@ export async function getPlayUpcoming(): Promise<PlayUpcomingData | null> {
   if (!competition) return null;
 
   const nowMs = Date.now();
-  // Match du jour : fenêtre glissante de 7 jours, tous les matchs publiés sont
+  // Match du jour : fenêtre de DAILY_WINDOW_DAYS jours (9 pour la Christmas
+  // Cup : du 17 au 25/12), tous les matchs publiés sont
   // dépliés (et couverts par « Tout valider ») ; +1 jour pour couvrir un coup
   // d'envoi après minuit NY du dernier jour publié.
   const windowDays = competition.type === "DAILY_MATCH" ? DAILY_WINDOW_DAYS + 1 : FORWARD_WINDOW_DAYS;

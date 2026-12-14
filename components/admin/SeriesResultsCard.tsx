@@ -56,9 +56,15 @@ export function SeriesResultsCard({ node, errorMatchId, errorSeriesId, errorMess
       <div className={styles.header}>
         <p className={styles.matchup}>
           {node.round === "DAILY" && `${dailyDayLabel(node.slotIndex)} · `}
-          {node.team1 ? node.team1.abbreviation : "Équipe à venir"}
-          {" — "}
-          {node.team2 ? node.team2.abbreviation : "Équipe à venir"}
+          {node.round === "DAILY" && node.matches.length > 1 ? (
+            `${node.matches.length} matchs`
+          ) : (
+            <>
+              {node.team1 ? node.team1.abbreviation : "Équipe à venir"}
+              {" — "}
+              {node.team2 ? node.team2.abbreviation : "Équipe à venir"}
+            </>
+          )}
         </p>
         <span className={styles.statusBadge} data-status={node.officialStatus}>
           {SERIES_STATUS_LABEL[node.officialStatus]}

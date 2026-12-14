@@ -79,6 +79,18 @@ export function deriveSeriesOutcome(
   matches: OfficialMatch[],
   competitionType: CompetitionTypeValue
 ): SeriesOutcome {
+  // Match du jour à plusieurs matchs (25/12) : pas de vainqueur de série.
+  // Terminée quand tous les matchs sont réglés (ou annulés), en cours dès
+  // qu'un match a commencé.
+  if (competitionType === "DAILY_MATCH" && matches.length > 1) {
+    const settled = (m: OfficialMatch) => m.status === "FINISHED" || m.status === "CANCELLED";
+    if (matches.every(settled)) {
+      return { status: matches.some((m) => m.status === "FINISHED") ? "FINISHED" : "CANCELLED", winnerTeamId: null, scoreFormat: null };
+    }
+    if (matches.some((m) => m.status !== "SCHEDULED")) return { status: "IN_PROGRESS", winnerTeamId: null, scoreFormat: null };
+    return { status: "SCHEDULED", winnerTeamId: null, scoreFormat: null };
+  }
+
   if (isSingleMatchSeries(competitionType)) {
     const match = matches[0];
     if (!match) return { status: "SCHEDULED", winnerTeamId: null, scoreFormat: null };

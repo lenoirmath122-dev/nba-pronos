@@ -2,11 +2,16 @@ import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   DAILY_MATCH_CRON_START,
+  DAILY_MATCH_FIRST_DAY,
+  DAILY_MATCH_LAST_DAY,
+  DAILY_MATCH_OFF_DAYS,
   cronDrawDays,
   daysBetween,
   daySeed,
   filterCandidates,
   makeRng,
+  parsePicks,
+  validateSelection,
   pickCandidate,
   runDailyDraw,
   validateManualRange,
@@ -81,15 +86,20 @@ describe("pickCandidate", () => {
   });
 });
 
-describe("validateRange", () => {
+describe("validateRange (Christmas Cup 17 -> 25/12)", () => {
   const none = () => false;
-  it("lot valide", () => expect(validateRange("2026-10-20", "2026-10-29", none)).toEqual([]));
-  it("11 jours -> refusé", () => expect(validateRange("2026-10-20", "2026-10-30", none)).toHaveLength(1));
-  it("avant le premier jour -> refusé", () => expect(validateRange("2026-10-19", "2026-10-21", none).length).toBeGreaterThan(0));
-  it("après le dernier jour -> refusé", () => expect(validateRange("2026-11-26", "2026-11-28", none).length).toBeGreaterThan(0));
-  it("from > to -> refusé", () => expect(validateRange("2026-10-25", "2026-10-21", none).length).toBeGreaterThan(0));
+  it("bornes de la compétition", () => {
+    expect(DAILY_MATCH_FIRST_DAY).toBe("2026-12-17");
+    expect(DAILY_MATCH_LAST_DAY).toBe("2026-12-25");
+    expect(DAILY_MATCH_OFF_DAYS).toEqual(["2026-12-24"]);
+  });
+  it("lot valide : les 9 jours d'un coup", () => expect(validateRange("2026-12-17", "2026-12-25", none)).toEqual([]));
+  it("11 jours -> refusé", () => expect(validateRange("2026-12-17", "2026-12-27", none).length).toBeGreaterThan(0));
+  it("avant le premier jour -> refusé", () => expect(validateRange("2026-12-16", "2026-12-18", none).length).toBeGreaterThan(0));
+  it("après le dernier jour -> refusé", () => expect(validateRange("2026-12-24", "2026-12-26", none).length).toBeGreaterThan(0));
+  it("from > to -> refusé", () => expect(validateRange("2026-12-25", "2026-12-21", none).length).toBeGreaterThan(0));
   it("jour déjà publié -> refusé", () => {
-    expect(validateRange("2026-10-20", "2026-10-22", (d) => d === "2026-10-21")[0]).toContain("2026-10-21");
+    expect(validateRange("2026-12-17", "2026-12-19", (d) => d === "2026-12-18")[0]).toContain("2026-12-18");
   });
   it("daysBetween traverse la bascule de mois", () => {
     expect(daysBetween("2026-10-30", "2026-11-02")).toEqual(["2026-10-30", "2026-10-31", "2026-11-01", "2026-11-02"]);
@@ -97,39 +107,18 @@ describe("validateRange", () => {
 });
 
 describe("cronDrawDays", () => {
-  it("rien avant le début du cron (16/10)", () => {
-    expect(DAILY_MATCH_CRON_START).toBe("2026-10-16");
-    expect(cronDrawDays("2026-10-15")).toEqual([]);
-  });
-  it("le 16/10 ne tire que les jours >= premier jour", () => {
-    expect(cronDrawDays("2026-10-16")).toEqual(["2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23", "2026-10-24"]);
-  });
-  it("le 19/10 les jours 20 à 25 sont toujours dans la fenêtre", () => {
-    const days = cronDrawDays("2026-10-19");
-    for (const d of ["2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23", "2026-10-24", "2026-10-25"]) {
-      expect(days).toContain(d);
+  it("cron désactivé pour la Christmas Cup (affiches imposées) : jamais de jour à tirer", () => {
+    expect(DAILY_MATCH_CRON_START > DAILY_MATCH_LAST_DAY).toBe(true);
+    for (const today of ["2026-12-10", "2026-12-16", "2026-12-17", "2026-12-20", "2026-12-25", "2026-12-26"]) {
+      expect(cronDrawDays(today)).toEqual([]);
     }
-  });
-  it("fenêtre de 9 jours en régime normal : J+6 (publié ce matin) et 2 jours de marge", () => {
-    const days = cronDrawDays("2026-10-27");
-    expect(days).toHaveLength(9);
-    expect(days[0]).toBe("2026-10-27");
-    expect(days).toContain("2026-11-02");
-    expect(days[8]).toBe("2026-11-04");
-  });
-  it("garde les jours déjà publiés : un jour publié encore sans match reste tirable", () => {
-    expect(cronDrawDays("2026-10-27")).toContain("2026-10-27");
-  });
-  it("borné au dernier jour, rien après", () => {
-    expect(cronDrawDays("2026-11-26")).toEqual(["2026-11-26", "2026-11-27"]);
-    expect(cronDrawDays("2026-11-28")).toEqual([]);
   });
 });
 
 describe("validateManualRange", () => {
   const none = () => false;
   it("sans override : mêmes règles que validateRange", () => {
-    expect(validateManualRange("2026-10-07", "2026-10-07", { override: false, isPublished: none }).length).toBeGreaterThan(0);
+    expect(validateManualRange("2026-12-07", "2026-12-07", { override: false, isPublished: none }).length).toBeGreaterThan(0);
   });
   it("avec override : avant le premier jour et jour publié acceptés", () => {
     expect(validateManualRange("2026-10-07", "2026-10-07", { override: true, isPublished: () => true })).toEqual([]);
@@ -218,7 +207,11 @@ const apiMatch = (id: number): DrawApiMatch => ({
   awayTeam: { id: 2 },
 });
 
-function setup(over: Partial<FakeState> = {}, fetched: { calls: string[]; remaining: number | null } = { calls: [], remaining: 500 }) {
+function setup(
+  over: Partial<FakeState> = {},
+  fetched: { calls: string[]; remaining: number | null } = { calls: [], remaining: 500 },
+  api: DrawApiMatch[] = [apiMatch(10)]
+) {
   const state: FakeState = {
     competition: { id: "c1", name: "Daily", type: "DAILY_MATCH" },
     series: [],
@@ -232,7 +225,7 @@ function setup(over: Partial<FakeState> = {}, fetched: { calls: string[]; remain
     supabase: fakeSupabase(state),
     fetchDay: async (day) => {
       fetched.calls.push(day);
-      return { data: [apiMatch(10)], requestsRemaining: fetched.remaining };
+      return { data: api, requestsRemaining: fetched.remaining };
     },
     isScheduled,
     toSlot: (d) => Number(d.replaceAll("-", "")),
@@ -286,5 +279,96 @@ describe("runDailyDraw", () => {
     await expect(runDailyDraw(deps, opts())).rejects.toThrow("match supprimé");
     expect(state.writes).toContain("delete:matches");
     expect(state.writes).not.toContain("insert:audit_logs");
+  });
+});
+
+describe("runDailyDraw : affiche imposée, tous les matchs, jours vides", () => {
+  const apiThree = [apiMatch(30), apiMatch(10), apiMatch(20)];
+  it("affiche imposée : le match demandé est retenu (pas de tirage au sort)", async () => {
+    const { state, deps } = setup({}, undefined, apiThree);
+    const r = await runDailyDraw(deps, opts({ picks: { "2026-10-20": "30" } }));
+    expect(r.drawn).toEqual(["2026-10-20"]);
+    const after = state.audit[0].after_value as { highlightlyId: number; forced: boolean; pickedIndex: number };
+    expect(after.highlightlyId).toBe(30);
+    expect(after.forced).toBe(true);
+    expect(after.pickedIndex).toBe(2); // candidats triés par id : 10, 20, 30
+  });
+  it("id absent du calendrier : erreur, RIEN d'écrit (même pour les jours précédents), pas de repli", async () => {
+    const { state, deps } = setup({}, undefined, apiThree);
+    await expect(
+      runDailyDraw(deps, opts({ days: ["2026-10-20", "2026-10-21"], picks: { "2026-10-21": "999" } }))
+    ).rejects.toThrow("#999");
+    expect(state.writes).toEqual([]);
+  });
+  it("affiche imposée en dry-run : valide mais n'écrit rien", async () => {
+    const { state, deps } = setup({}, undefined, apiThree);
+    const r = await runDailyDraw(deps, opts({ dryRun: true, picks: { "2026-10-20": "20" } }));
+    expect(r.drawn).toEqual(["2026-10-20"]);
+    expect(state.writes).toEqual([]);
+    await expect(runDailyDraw(setup({}, undefined, apiThree).deps, opts({ dryRun: true, picks: { "2026-10-20": "1" } }))).rejects.toThrow();
+  });
+  it("tous les matchs du jour : une série sans équipes, game_number 1..N, un mapping par match", async () => {
+    const { state, deps } = setup({}, undefined, apiThree);
+    const inserted: Record<string, unknown>[] = [];
+    const base = deps.supabase;
+    const origFrom = base.from.bind(base);
+    (base as unknown as { from: unknown }).from = (table: string) => {
+      const b = origFrom(table) as unknown as { insert: (p: unknown) => unknown };
+      const ins = b.insert.bind(b);
+      b.insert = (p: unknown) => {
+        if (table === "matches" || table === "series") inserted.push({ table, ...(p as object) });
+        return ins(p);
+      };
+      return b;
+    };
+    const r = await runDailyDraw(deps, opts({ allDays: ["2026-10-20"] }));
+    expect(r.drawn).toEqual(["2026-10-20"]);
+    expect(r.matchCounts["2026-10-20"]).toBe(3);
+    expect(state.writes.filter((w) => w === "insert:matches")).toHaveLength(3);
+    expect(state.writes.filter((w) => w === "insert:entity_mappings")).toHaveLength(3);
+    expect(state.writes.filter((w) => w === "insert:series")).toHaveLength(1);
+    const serie = inserted.find((x) => x.table === "series");
+    expect(serie?.team1_id).toBeNull();
+    expect(serie?.team2_id).toBeNull();
+    expect(inserted.filter((x) => x.table === "matches").map((x) => x.game_number)).toEqual([1, 2, 3]);
+    expect((state.audit[0].after_value as { highlightlyIds: number[] }).highlightlyIds).toEqual([10, 20, 30]);
+  });
+  it("tous les matchs sur série existante vide : les équipes de la série ne sont pas touchées", async () => {
+    const { state, deps } = setup({ series: [{ id: "s1", slot_index: 20261020 }] }, undefined, apiThree);
+    await runDailyDraw(deps, opts({ allDays: ["2026-10-20"] }));
+    expect(state.writes).not.toContain("update:series");
+  });
+  it("jour sans match (24/12) : ni erreur ni écriture", async () => {
+    const { state, deps } = setup({}, undefined, []);
+    const r = await runDailyDraw(deps, opts({ days: ["2026-12-24"] }));
+    expect(r.empty).toEqual(["2026-12-24"]);
+    expect(r.drawn).toEqual([]);
+    expect(state.writes).toEqual([]);
+  });
+  it("jour déjà tiré à la main : jamais écrasé, même avec une affiche ou all demandé", async () => {
+    const { state, deps, fetched } = setup({ series: [{ id: "s1", slot_index: 20261020 }], matchCountBySeries: { s1: 1 } }, undefined, apiThree);
+    const r = await runDailyDraw(deps, opts({ allDays: ["2026-10-20"] }));
+    expect(r.skipped).toEqual(["2026-10-20"]);
+    expect(fetched.calls).toEqual([]);
+    expect(state.writes).toEqual([]);
+  });
+  it("jour hors lot pour une affiche imposée : erreur", async () => {
+    const { deps } = setup({}, undefined, apiThree);
+    await expect(runDailyDraw(deps, opts({ picks: { "2026-10-25": "10" } }))).rejects.toThrow("n'est pas dans le lot");
+  });
+});
+
+describe("parsePicks / validateSelection", () => {
+  it("lit jour:id séparés par des virgules", () => {
+    expect(parsePicks("2026-12-17:123, 2026-12-18:456")).toEqual({ picks: { "2026-12-17": "123", "2026-12-18": "456" }, errors: [] });
+  });
+  it("format invalide ou doublon -> erreurs", () => {
+    expect(parsePicks("2026-12-17").errors).toHaveLength(1);
+    expect(parsePicks("2026-12-17:1,2026-12-17:2").errors).toHaveLength(1);
+  });
+  it("affiche + all sur le même jour, ou jour hors lot -> erreurs", () => {
+    expect(validateSelection(["2026-12-25"], { "2026-12-25": "1" }, ["2026-12-25"])).toHaveLength(1);
+    expect(validateSelection(["2026-12-25"], { "2026-12-18": "1" }, [])).toHaveLength(1);
+    expect(validateSelection(["2026-12-25"], {}, ["2026-12-25"])).toEqual([]);
   });
 });

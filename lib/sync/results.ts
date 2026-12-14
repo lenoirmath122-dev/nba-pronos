@@ -225,8 +225,9 @@ export async function syncResults(referenceDate: Date = new Date()): Promise<Syn
   if (nbaMapError) console.error("sync/results : lecture des mappings NBA_LIVE échouée", nbaMapError.message);
   const nbaOwnedIds = new Set<string>((nbaMapData ?? []).map((r) => r.internal_id as string));
 
-  // En DAILY_MATCH, un seul match par jour est mappé : les autres ne sont pas
-  // une anomalie (30 min x 5 à 15 matchs de bruit dans sync_logs sinon).
+  // En DAILY_MATCH, seuls les matchs tirés sont mappés (un par jour, ou tous
+  // ceux du 25/12) : les autres ne sont pas une anomalie (30 min x 5 à 15
+  // matchs de bruit dans sync_logs sinon).
   const { data: activeCompetition } = await supabase
     .from("competitions")
     .select("type")

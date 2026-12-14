@@ -59,22 +59,21 @@ export function parisTimeLabel(iso: string): string {
   return new Intl.DateTimeFormat("fr-FR", { timeZone: DAY_TIMEZONE, hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 }
 
-// --- Match du jour (DAILY_MATCH) : fenêtre glissante de 7 jours. Le match du
-// jour NY D est publié à 10h Paris le jour D-6 (donc chaque jour à 10h le match
-// de J+6 apparaît, et 7 matchs sont visibles en permanence), sans jamais passer
-// avant DAILY_FIRST_PUBLISH_DAY : au lancement, les premiers jours sortent
-// ensemble ce jour-là (décision du 07/10/2026 : ne pas forcer à venir parier
-// tous les jours ; avancé du 19 au 16/10/2026 pour afficher les matchs dès
-// le premier tirage).
+// --- Match du jour (DAILY_MATCH) : le match du jour NY D est publié à 10h Paris
+// le jour D-(DAILY_WINDOW_DAYS-1), sans jamais passer avant
+// DAILY_FIRST_PUBLISH_DAY. Automne 2026 : fenêtre glissante de 7 jours (7
+// matchs visibles en permanence, décision du 07/10/2026). Christmas Cup
+// (17 -> 25/12/2026, décision du 14/12/2026) : fenêtre de 9 jours, donc les 9
+// journées du 17 au 25 sortent TOUTES ensemble le 17/12 à 10h Paris.
 // Le jour de référence est `series.slot_index` (YYYYMMDD, jour NY figé au
 // tirage), pas `scheduled_at` qui peut bouger. Ici pour rester sans import
 // relatif : importable tel quel par scripts/*.mjs.
 
 export const DAILY_PUBLISH_HOUR_PARIS = 10;
 /** Nombre de jours de match visibles en même temps (jour J compris). */
-export const DAILY_WINDOW_DAYS = 7;
+export const DAILY_WINDOW_DAYS = 9;
 /** Premier jour de publication : les jours qui tomberaient avant sortent ce jour-là. */
-export const DAILY_FIRST_PUBLISH_DAY = "2026-10-16";
+export const DAILY_FIRST_PUBLISH_DAY = "2026-12-17";
 
 function shiftDay(day: string, n: number): string {
   const d = new Date(`${day}T12:00:00.000Z`);
@@ -94,7 +93,7 @@ export function slotToNyDay(slot: number): string {
 }
 
 /** Jour (date Paris, YYYY-MM-DD) où le match du jour NY donné devient visible :
- *  6 jours avant, mais pas avant DAILY_FIRST_PUBLISH_DAY. Les jours qui
+ *  (DAILY_WINDOW_DAYS - 1) jours avant, mais pas avant DAILY_FIRST_PUBLISH_DAY. Les jours qui
  *  précèdent la compétition (tests avec `override`) restent publiés le jour même. */
 export function dailyPublishDay(nyDay: string): string {
   if (nyDay <= DAILY_FIRST_PUBLISH_DAY) return nyDay;
