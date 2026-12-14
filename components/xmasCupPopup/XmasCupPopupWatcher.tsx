@@ -137,10 +137,16 @@ export function XmasCupPopupWatcher() {
         <LottieLayer src="/xmas/snow.json" className={styles.snow} staticFrame={null} startFrame={47} />
         <Garland />
         <div className={styles.hero}>
-          <LottieLayer src="/xmas/santa-hat.json" className={styles.hat} staticFrame={0} />
           <XmasVisual />
           <div className={styles.heroText}>
-            <p className={styles.headline}>Christmas Cup 🎄</p>
+            <p className={styles.headline}>
+              Christmas{" "}
+              <span className={styles.cupWord}>
+                <LottieLayer src="/xmas/santa-hat.json" className={styles.hat} staticFrame={0} />
+                Cup
+              </span>{" "}
+              🎄
+            </p>
           </div>
         </div>
 
