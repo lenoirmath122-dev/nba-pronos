@@ -5,6 +5,7 @@ import { loadCompetitionRecap } from "./load";
 import { dailyPeriod, pastDailyPeriod, visibleWeeklyPeriod, type RecapKind, type RecapPeriod } from "./period";
 import { TRASHTALK_HOME_URL } from "./trashtalk";
 import { getTrashTalkArticles } from "./trashtalkFeed";
+import { comboForRecap, getMyXmasCombo, type XmasComboView } from "@/lib/queries/competitionBonus";
 
 // Récap affiché en tête de « Ça vient de tomber » (p3-10, fusion choisie par
 // l'utilisateur le 05/10/2026 plutôt qu'un écran dédié). « Ta nuit » tous les
@@ -28,6 +29,8 @@ export type RecapView = {
   sniper: RecapPlayer[];
   nightMatches: NightMatch[];
   debriefUrl: string;
+  /** Combo de Noël calculé pendant cette fenêtre (récap du 26/12), sinon null. */
+  xmasCombo: XmasComboView | null;
 };
 
 export type HomeRecap = { weekly: RecapView | null; daily: RecapView | null };
@@ -39,7 +42,10 @@ async function viewFor(
   period: RecapPeriod,
   options: { endSnapshotDate?: string } = {}
 ): Promise<RecapView | null> {
-  const recap = await loadCompetitionRecap(supabase, competitionId, period, getTrashTalkArticles, options);
+  const [recap, myCombo] = await Promise.all([
+    loadCompetitionRecap(supabase, competitionId, period, getTrashTalkArticles, options),
+    period.kind === "DAILY" ? getMyXmasCombo(supabase, competitionId, userId) : Promise.resolve(null),
+  ]);
   if (!recap.hasActivity) return null;
   return {
     kind: period.kind,
@@ -61,6 +67,7 @@ async function viewFor(
     // Les scores et le débrief ne concernent que la nuit, pas toute la semaine.
     nightMatches: period.kind === "DAILY" ? recap.nightMatches : [],
     debriefUrl: TRASHTALK_HOME_URL,
+    xmasCombo: comboForRecap(myCombo, period.recapDate),
   };
 }
 

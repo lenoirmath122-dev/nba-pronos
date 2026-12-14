@@ -141,3 +141,10 @@ Puis les mêmes commandes sans `--dry-run`. Un id absent du calendrier du jour
 Christmas Cup ACTIVE, 8 journées visibles dès le 17/12 10h, 5 matchs le 25,
 scores synchronisés chaque nuit, combo calculé et visible au classement le
 26/12, chantier retiré de `GAPS_OUVERTS.md`.
+
+## Lot 2 — réalisé (PR ouverte le 14/12/2026)
+
+- Migration `20261215100000_christmas_combo.sql` : table `competition_bonuses`, `user_scores.bonus_points` (inclus dans `total_points`), `delete_account_data`. **À pousser AVANT de merger** : le code lit `bonus_points` (classement).
+- Calcul : `lib/scoring/xmasCombo.ts` (pur) + `xmasComboSync.ts` (écriture idempotente, déclenchée par `recomputeMatch` sur la série slot 20261225) ; bouton admin « Calculer le combo de Noël » (page Compétitions, DAILY_MATCH).
+- Prêt si tous les matchs du 25 sont FINISHED/CANCELLED (≥ 1 FINISHED) ; un match reporté/en cours bloque. Annulé = jamais bon vainqueur.
+- Non inclus : les badges « à vie » (vues badges_lifetime) ignorent le bonus.

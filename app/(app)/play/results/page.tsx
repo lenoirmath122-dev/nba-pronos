@@ -10,6 +10,7 @@ import { DateStrip } from "@/components/play/DateStrip";
 import { FilterBar } from "@/components/play/FilterBar";
 import { LeagueScopeChips } from "@/components/play/LeagueScopeChips";
 import { LockedRow } from "@/components/play/LockedRow";
+import { XmasComboLine } from "@/components/play/XmasComboLine";
 import { maxBetPoints } from "@/components/play/betSlot";
 import { LiveSubscriber } from "@/components/play/LiveSubscriber";
 import { buildResultsPath } from "@/components/play/urls";
@@ -90,6 +91,8 @@ export default async function PlayResultsPage({ searchParams }: { searchParams: 
       {data.competitionType !== "DAILY_MATCH" && (
         <FilterBar availableSeries={data.availableSeries} seriesId={filter.seriesId} date={filter.date} leagueId={data.scopeLeagueId} />
       )}
+
+      {data.xmasCombo && <XmasComboLine combo={data.xmasCombo} />}
 
       {data.rows.length === 0 ? (
         <EmptyState

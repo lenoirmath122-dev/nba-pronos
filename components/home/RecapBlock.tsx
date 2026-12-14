@@ -1,3 +1,4 @@
+import { XmasComboLine } from "@/components/play/XmasComboLine";
 import { Crosshair, ExternalLink, Flame, Shuffle, Target, TrendingUp } from "lucide-react";
 import type { RecapBet, RecapPlayer } from "@/lib/recaps/build";
 import type { RecapView } from "@/lib/recaps/home";
@@ -102,6 +103,8 @@ export function RecapBlock({ view }: RecapBlockProps) {
           {weekly ? "Rien de tranché pour toi cette semaine. À toi de jouer !" : "Rien de tranché pour toi cette nuit."}
         </p>
       )}
+
+      {view.xmasCombo && <XmasComboLine combo={view.xmasCombo} />}
 
       {weekly && view.weeklyTop.length > 0 && (
         <div className={styles.section}>

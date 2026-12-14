@@ -234,13 +234,14 @@ export type UserScoreRow = {
   matches_points: number;
   bracket_points: number;
   bets_points: number;
+  bonus_points: number;
   correct_match_winners: number;
   exact_margins: number;
   admin_corrections_count: number;
 };
 
 const SCORE_COLUMNS =
-  "user_id, total_points, matches_points, bracket_points, bets_points, correct_match_winners, exact_margins, admin_corrections_count";
+  "user_id, total_points, matches_points, bracket_points, bets_points, bonus_points, correct_match_winners, exact_margins, admin_corrections_count";
 
 async function fetchUserScores(competitionId: string): Promise<UserScoreRow[]> {
   const { data, error } = await getAnonClient().from("user_scores").select(SCORE_COLUMNS).eq("competition_id", competitionId);
