@@ -18,11 +18,13 @@ import styles from "./ModalDialog.module.css";
 
 type ModalDialogProps = {
   title: string;
+  /** Titre lu par les lecteurs d'écran mais masqué à l'écran (le contenu porte déjà le titre). */
+  hideTitle?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 };
 
-export function ModalDialog({ title, onClose, children }: ModalDialogProps) {
+export function ModalDialog({ title, hideTitle, onClose, children }: ModalDialogProps) {
   // La page derrière ne défile plus tant que la popup est ouverte (sinon le
   // geste de scroll « traverse » la popup, surtout sur mobile).
   useEffect(() => {
@@ -42,8 +44,8 @@ export function ModalDialog({ title, onClose, children }: ModalDialogProps) {
         aria-labelledby="modal-dialog-title"
         onClose={onClose}
       >
-        <div className={styles.header}>
-          <p id="modal-dialog-title" className={styles.title}>
+        <div className={`${styles.header} ${hideTitle ? styles.headerCompact : ""}`}>
+          <p id="modal-dialog-title" className={hideTitle ? styles.titleHidden : styles.title}>
             {title}
           </p>
           <button type="button" className={styles.close} onClick={onClose}>

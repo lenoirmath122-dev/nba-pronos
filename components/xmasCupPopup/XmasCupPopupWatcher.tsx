@@ -21,6 +21,7 @@ import {
   isXmasCupPopupHidden,
   snoozeStorageKey,
 } from "@/lib/xmasCupPopup/dismissal";
+import { LottieLayer } from "./LottieLayer";
 import styles from "./XmasCupPopup.module.css";
 
 // Popup « Christmas Cup » (chantier du 14/12/2026,
@@ -131,15 +132,23 @@ export function XmasCupPopupWatcher() {
   const isUser = pending.audience === "user";
 
   return (
-    <ModalDialog title="Christmas Cup" onClose={() => close("session")}>
+    <ModalDialog title="Christmas Cup" hideTitle onClose={() => close("session")}>
       <div className={styles.card}>
         <Garland />
         <div className={styles.hero}>
-          <SantaHat />
+          <Snow />
           <XmasVisual />
           <div className={styles.heroText}>
-            <p className={styles.kicker}>Match du jour</p>
-            <p className={styles.headline}>Christmas Cup 🎄</p>
+            <p className={styles.headline}>
+              <span className={styles.titleWords}>
+                Christmas{" "}
+                <span className={styles.cupWord}>
+                  <LottieLayer src="/xmas/santa-hat.json" className={styles.hat} staticFrame={0} />
+                  Cup
+                </span>
+              </span>{" "}
+              🎄
+            </p>
           </div>
         </div>
 
@@ -213,13 +222,32 @@ function Garland() {
   );
 }
 
-// Bonnet de Père Noël décoratif, posé de travers sur le coin du visuel.
-function SantaHat() {
+// Neige CSS légère (flocons de 5 à 10 px) qui tombe DERRIÈRE le visuel et le
+// titre, dans la carte du haut. Positions et rythmes fixes (pas de hasard :
+// même rendu serveur / client). Coupée par prefers-reduced-motion.
+const FLAKES = Array.from({ length: 16 }, (_, i) => ({
+  left: `${(i * 37 + 8) % 96}%`,
+  size: 5 + ((i * 3) % 6),
+  duration: 5 + ((i * 7) % 5),
+  delay: -((i * 5) % 9),
+}));
+
+function Snow() {
   return (
-    <svg className={styles.hat} viewBox="0 0 48 40" aria-hidden="true" focusable="false">
-      <path d="M6 32C8 14 20 4 36 6c-6 4-6 10-4 14l8 12z" fill="#d93a3a" />
-      <rect x="2" y="29" width="42" height="9" rx="4.5" fill="#fff" />
-      <circle cx="38" cy="7" r="5" fill="#fff" />
-    </svg>
+    <div className={styles.snow} aria-hidden="true">
+      {FLAKES.map((flake, i) => (
+        <span
+          key={i}
+          className={styles.flake}
+          style={{
+            left: flake.left,
+            width: flake.size,
+            height: flake.size,
+            animationDuration: `${flake.duration}s`,
+            animationDelay: `${flake.delay}s`,
+          }}
+        />
+      ))}
+    </div>
   );
 }
