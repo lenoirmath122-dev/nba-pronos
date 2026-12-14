@@ -21,6 +21,7 @@ import {
   isXmasCupPopupHidden,
   snoozeStorageKey,
 } from "@/lib/xmasCupPopup/dismissal";
+import { LottieLayer } from "./LottieLayer";
 import styles from "./XmasCupPopup.module.css";
 
 // Popup « Christmas Cup » (chantier du 14/12/2026,
@@ -131,14 +132,14 @@ export function XmasCupPopupWatcher() {
   const isUser = pending.audience === "user";
 
   return (
-    <ModalDialog title="Christmas Cup" onClose={() => close("session")}>
+    <ModalDialog title="Christmas Cup" hideTitle onClose={() => close("session")}>
       <div className={styles.card}>
+        <LottieLayer src="/xmas/snow.json" className={styles.snow} staticFrame={null} startFrame={47} />
         <Garland />
         <div className={styles.hero}>
-          <SantaHat />
+          <LottieLayer src="/xmas/santa-hat.json" className={styles.hat} staticFrame={0} />
           <XmasVisual />
           <div className={styles.heroText}>
-            <p className={styles.kicker}>Match du jour</p>
             <p className={styles.headline}>Christmas Cup 🎄</p>
           </div>
         </div>
@@ -209,17 +210,6 @@ function Garland() {
           fill={BULB_COLORS[i % BULB_COLORS.length]}
         />
       ))}
-    </svg>
-  );
-}
-
-// Bonnet de Père Noël décoratif, posé de travers sur le coin du visuel.
-function SantaHat() {
-  return (
-    <svg className={styles.hat} viewBox="0 0 48 40" aria-hidden="true" focusable="false">
-      <path d="M6 32C8 14 20 4 36 6c-6 4-6 10-4 14l8 12z" fill="#d93a3a" />
-      <rect x="2" y="29" width="42" height="9" rx="4.5" fill="#fff" />
-      <circle cx="38" cy="7" r="5" fill="#fff" />
     </svg>
   );
 }
