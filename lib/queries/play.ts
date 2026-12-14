@@ -10,6 +10,7 @@ import { betDifficultyPoints } from "@/lib/scoring/engine";
 import { canReopenBet, isBetStillModifiable } from "@/lib/queries/canReopenBet";
 import type { TeamRef } from "@/lib/queries/matches";
 import { getTeamFormBySeason } from "@/lib/queries/teamInsights";
+import { getMyXmasCombo, type XmasComboView } from "@/lib/queries/competitionBonus";
 import type { TeamFormSummary } from "@/lib/teamInsights/types";
 import { toAdminCorrection, type AdminCorrection } from "@/lib/queries/adminCorrection";
 import { resolveLeagueScope } from "@/lib/queries/leagues";
@@ -257,6 +258,8 @@ export type PlayResultsData = {
   availableSeries: { id: string; label: string }[];
   scopeLeagueId: string | null;
   scopeLeagueName: string | null;
+  /** Combo de Noël du joueur (Christmas Cup), null sinon. */
+  xmasCombo: XmasComboView | null;
 };
 
 const FORWARD_WINDOW_DAYS = 3; // ex-WINDOW_DAYS (écran Matchs)
@@ -1130,6 +1133,7 @@ export async function getPlayResults(params: {
     availableSeries,
     scopeLeagueId: scope?.id ?? null,
     scopeLeagueName: scope?.name ?? null,
+    xmasCombo: competition.type === "DAILY_MATCH" ? await getMyXmasCombo(supabase, competition.id, user?.id ?? null) : null,
   };
 }
 

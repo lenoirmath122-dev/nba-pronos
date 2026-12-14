@@ -1,6 +1,7 @@
 import { getServiceClient } from "@/lib/supabase/service";
 import { COMMON_TAGS, invalidateCommonData } from "@/lib/cache/commonData";
 import { writeSeriesOutcome } from "@/lib/sync/writeSeriesOutcome";
+import { syncXmasComboAfterMatch } from "@/lib/scoring/xmasComboSync";
 import {
   deriveSeriesOutcome,
   scoreMatchPrediction,
@@ -353,6 +354,8 @@ function invalidateAfterScoring(): void {
 export async function recomputeMatch(matchId: string): Promise<void> {
   try {
     await recomputeMatchImpl(matchId);
+    // Combo de Noël (Christmas Cup) : sans effet hors de la série du 25/12.
+    await syncXmasComboAfterMatch(matchId);
   } finally {
     invalidateAfterScoring();
   }

@@ -8,6 +8,7 @@ import styles from "./page.module.css";
 import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { ReplayTourButton } from "@/components/tour/ReplayTourButton";
+import { XMAS_COMBO_SLOT_INDEX, XMAS_COMBO_TIERS, formatMultiplier } from "@/lib/scoring/xmasCombo";
 import { isNbaCupPrizeVisible } from "@/lib/competitions/nbaCupPrize";
 
 // Règles — route physique UNIQUE, hors des route groups (public)/(app),
@@ -35,9 +36,22 @@ export default async function ReglesPage() {
     // competitions_select est ouverte aux visiteurs (RLS using true) : la
     // section « Match du jour » ne s'affiche que quand cette compétition est
     // active (cadrage §8.1), les autres sections décrivent le jeu en général.
-    supabase.from("competitions").select("type").eq("status", "ACTIVE").maybeSingle<{ type: string }>(),
+    supabase.from("competitions").select("id, type").eq("status", "ACTIVE").maybeSingle<{ id: string; type: string }>(),
   ]);
   const isDailyMatch = activeCompetition?.type === "DAILY_MATCH";
+  // Combo de Noël : expliqué seulement si la compétition active a la journée du
+  // 25/12 (Christmas Cup) ; series est en lecture ouverte comme competitions.
+  let hasXmasCombo = false;
+  if (isDailyMatch && activeCompetition) {
+    const { data: xmasSeries } = await supabase
+      .from("series")
+      .select("id")
+      .eq("competition_id", activeCompetition.id)
+      .eq("round", "DAILY")
+      .eq("slot_index", XMAS_COMBO_SLOT_INDEX)
+      .maybeSingle<{ id: string }>();
+    hasXmasCombo = Boolean(xmasSeries);
+  }
 
   return (
     <ScreenShell authenticated={user !== null}>
@@ -96,6 +110,31 @@ export default async function ReglesPage() {
             </p>
             <p className={styles.baremeLabel}>Barème des paris, Match du jour</p>
             <BetDifficulteGrid competitionType="DAILY_MATCH" />
+          </section>
+        )}
+
+        {hasXmasCombo && (
+          <section id="combo-de-noel" className={`${styles.section} glass-card`} aria-label="Combo de Noël">
+            <h2 className={styles.sectionTitle}>Combo de Noël</h2>
+            <p className={styles.body}>
+              Le 25/12, cinq matchs NBA sont à pronostiquer. Plus tu trouves de bons vainqueurs parmi les
+              matchs du 25 que tu as pronostiqués, plus tes points de cette journée sont multipliés. Pas
+              besoin de jouer les cinq.
+            </p>
+            <ul className={styles.list}>
+              {XMAS_COMBO_TIERS.map((tier) => (
+                <li key={tier.goodWinners} className={styles.listItem}>
+                  {tier.goodWinners} bon{tier.goodWinners > 1 ? "s" : ""} vainqueur{tier.goodWinners > 1 ? "s" : ""} : {formatMultiplier(tier.multiplier)}
+                </li>
+              ))}
+            </ul>
+            <p className={styles.body}>
+              Le bonus vaut (multiplicateur − 1) × les points de tes pronos du 25/12 (vainqueur et écart),
+              arrondi à l&apos;entier. Exemple : 4 bons vainqueurs et 60 points sur la journée, c&apos;est
+              x1,5 donc +30 points. Les paris perso ne sont pas multipliés. Le combo est calculé quand
+              les cinq matchs sont terminés et apparaît sous le nom « Combo de Noël » dans tes résultats
+              et au classement.
+            </p>
           </section>
         )}
 

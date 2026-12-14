@@ -52,6 +52,8 @@ export type LeaderboardRow = {
   matchesPoints: number;
   bracketPoints: number;
   betsPoints: number;
+  /** Bonus de compétition (Combo de Noël), déjà inclus dans totalPoints. */
+  bonusPoints: number;
   formPoints: number; // 7 jours glissants
   exactMarginsCount: number; // « dont Écarts » — expansion uniquement
   betsAttempted: number; // paris WON+LOST (résolus) — expansion uniquement, cf. scoreBet
@@ -125,6 +127,7 @@ type ScoreRow = {
   matches_points: number;
   bracket_points: number;
   bets_points: number;
+  bonus_points: number;
   correct_match_winners: number;
   exact_margins: number;
   admin_corrections_count: number;
@@ -296,6 +299,7 @@ export async function getLeaderboard(
       matchesPoints: row.matches_points,
       bracketPoints: row.bracket_points,
       betsPoints: row.bets_points,
+      bonusPoints: row.bonus_points ?? 0,
       formPoints: formByUser.get(row.user_id) ?? 0,
       exactMarginsCount: row.exact_margins,
       betsAttempted: betStat?.attempted ?? 0,

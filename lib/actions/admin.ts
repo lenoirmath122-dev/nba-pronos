@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { getServerClient } from "@/lib/supabase/server";
 import { recomputeCompetition } from "@/lib/scoring/recompute";
+import { syncXmasComboForCompetition } from "@/lib/scoring/xmasComboSync";
+import { COMMON_TAGS, invalidateCommonData } from "@/lib/cache/commonData";
 import { logAdminAction } from "@/lib/actions/audit";
 import { toClientError } from "@/lib/actions/errors";
 
@@ -49,4 +51,50 @@ export async function recalculateCompetition(): Promise<ActionResult> {
 
   revalidatePath("/admin");
   return { success: true };
+}
+
+// Bouton « Calculer le combo de Noël » (Christmas Cup, lot 2) : secours si le
+// calcul automatique (déclenché au scoring du dernier match du 25/12) a
+// échoué, et relance après une correction de score. Idempotent.
+export type XmasComboActionResult = { success: true; message: string } | { success: false; error: string };
+
+export async function computeXmasComboAction(): Promise<XmasComboActionResult> {
+  const supabase = await getServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: "Tu dois être connecté." };
+
+  const { data: isAdmin } = await supabase.rpc("is_admin");
+  if (!isAdmin) return { success: false, error: "Réservé aux admins." };
+
+  const { data: competition } = await supabase
+    .from("competitions")
+    .select("id")
+    .eq("status", "ACTIVE")
+    .maybeSingle<{ id: string }>();
+  if (!competition) return { success: false, error: "Aucune compétition active." };
+
+  let message: string;
+  try {
+    const result = await syncXmasComboForCompetition(competition.id);
+    if (result.state === "no_series") return { success: false, error: "Pas de journée du 25/12 dans cette compétition." };
+    if (result.state === "not_ready") {
+      return { success: false, error: `${result.pending} match(s) du 25/12 pas encore terminé(s) : combo non calculé.` };
+    }
+    message = `Combo calculé : ${result.players} joueur(s), ${result.totalPoints} point(s) au total${result.removed > 0 ? `, ${result.removed} retiré(s)` : ""}.`;
+    invalidateCommonData(COMMON_TAGS.leaderboard);
+  } catch (error) {
+    return { success: false, error: toClientError("computeXmasCombo", error instanceof Error ? error : { message: String(error) }) };
+  }
+
+  await logAdminAction(supabase, {
+    actorUserId: user.id,
+    action: "COMPUTE_XMAS_COMBO",
+    targetType: "competition",
+    targetId: competition.id,
+  });
+
+  revalidatePath("/admin");
+  return { success: true, message };
 }

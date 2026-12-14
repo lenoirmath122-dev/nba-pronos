@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getActiveCompetitionSummary } from "@/lib/queries/admin-competitions";
 import { RecalculateButton } from "@/components/admin/RecalculateButton";
+import { XmasComboButton } from "@/components/admin/XmasComboButton";
 import { CloseCompetitionButton } from "@/components/admin/CloseCompetitionButton";
 import { FreezeWeekButton } from "@/components/admin/FreezeWeekButton";
 import { SendWeeklyRecapButton } from "@/components/admin/SendWeeklyRecapButton";
@@ -119,6 +120,7 @@ export default async function AdminCompetitionsPage() {
             Saisir les résultats
           </Link>
           <RecalculateButton disabled={false} />
+          {competition.type === "DAILY_MATCH" && <XmasComboButton />}
           <CloseCompetitionButton competitionId={competition.id} />
         </div>
       )}

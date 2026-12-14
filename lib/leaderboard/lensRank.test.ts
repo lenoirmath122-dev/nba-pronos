@@ -13,6 +13,7 @@ function row(userId: string, rank: number, totalPoints: number, matchesPoints: n
     matchesPoints,
     bracketPoints,
     betsPoints: 0,
+    bonusPoints: 0,
     formPoints: 0,
     exactMarginsCount: 0,
     betsAttempted: 0,

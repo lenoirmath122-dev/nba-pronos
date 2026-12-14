@@ -250,6 +250,7 @@ export const LeaderboardRow = memo(function LeaderboardRow({ row, identity, badg
 
           {/* « dont Écarts » vit dans l'expansion, pas en 6e puce (§6). */}
           <p className={styles.detailLine}>dont {pluralExactMargins(row.exactMarginsCount)}</p>
+          {row.bonusPoints > 0 && <p className={styles.detailLine}>dont +{row.bonusPoints} pts de Combo de Noël</p>}
 
           {/* Ratio paris + difficulté moyenne (15/08/2026) : même raison que
               ci-dessus, aucun équivalent affiché dans la ligne repliée. */}

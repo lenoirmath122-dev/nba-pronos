@@ -1,3 +1,4 @@
+import { XmasComboLine } from "@/components/play/XmasComboLine";
 import { ExternalLink } from "lucide-react";
 import type { NightBundle } from "@/lib/queries/home";
 import type { RecapBet } from "@/lib/recaps/build";
@@ -95,6 +96,8 @@ export function NightCard({ night, competitionId, anchorId }: NightCardProps) {
           {view?.inProgress ? "Rien de tranché pour toi pour l'instant." : "Rien de tranché pour toi cette nuit."}
         </p>
       )}
+
+      {view?.xmasCombo && <XmasComboLine combo={view.xmasCombo} />}
 
       {view && (view.topScorers.length > 0 || view.bestBet) && (
         <ul className={styles.highlights}>
