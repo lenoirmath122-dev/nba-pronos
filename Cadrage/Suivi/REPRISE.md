@@ -1,37 +1,12 @@
-# Reprise — NBA Pronos (12/12/2026, passation 46)
-- **Finale NBA Cup absente de l'import (12/12)** : corrigé par #337 (mergée). La finale (`006AA00001`) n'est dans
-  leaguegamefinder pour aucun type demandé ; elle est désormais prise dans les scoreboards relus par `refresh_job`
-  (`season_type = "NBA Cup"`). Finale BOS-SAS du 11/12 importée et 6 paris calculables résolus, tous vérifiés.
-- **À DÉCIDER — résolution des paris non calculables (12/12, décision de l'utilisateur en attente)** : 3 paris de la
-  finale restent `VALIDATED` (`is_calculable=false`, champs structurés vides : Wemby ≥ 45 % des points de l'équipe,
-  Tatum ≥ 1/4 des points, Spurs +4 dans chaque quart) ; tous perdus d'après le box score (36 %, 15 %, écarts
-  −7/−6/+1/+2), à passer à la main dans `/admin/resolution` si ce n'est pas déjà fait. Cause : la résolution ne lit
-  que les champs structurés, jamais le texte. Pistes : (a) IA à la résolution (texte + box score complet → gagné /
-  perdu / incertain avec le calcul), en proposition validée en un clic par l'admin (recommandé : textes ambigus,
-  enjeu cartes cadeaux) ou en application automatique si certaine ; un appel IA par pari ; (b) sans IA à la
-  résolution : nouveaux types « part des points d'un joueur dans le total de son équipe » (réutiliser le calcul
-  `STARTERS_SHARE`) et « écart minimum dans chaque quart », résolus en code, sans modèle de proba (difficulté fixée
-  par l'admin). Rejoint « outil admin pour les paris non calculables (non cadré) » de `GAPS_OUVERTS.md`.
-  **Préférence de l'utilisateur : un modèle GRATUIT** pour (a) (Gemini Flash en offre gratuite, Groq, OpenRouter `:free`…,
-  quotas à revérifier le moment venu ; volume minime, quelques paris par nuit). Piste de fiabilité : le modèle ne fait
-  pas le calcul, il traduit le texte en formule structurée (stats, joueurs/équipes, période, comparaison, seuil)
-  et le code calcule sur le box score ; « incertain » si la formule ne se construit pas. Attention : l'offre
-  gratuite de Google peut réutiliser les données envoyées (texte des paris), à vérifier selon le fournisseur.
-- **Perf ressentie de la navigation (07/12)** : branche `perf/navigation-instantanee` (PR à recetter sur la preview mobile). loading.tsx ajoutés (racine, `/play/*`, `/profile/*`, `/players/*`), onglet surligné dès le clic, pseudo qui pulse sur les liens joueurs sans préchargement. Piste suivante : 3 `getUser()` réseau par navigation (proxy + layout + page).
-- **Messages privés admin ↔ joueur + push admin à chaque inscription (06/12)** : branche `feat/messages-prives`. Migration `20261207090000_chat_direct_messages` poussée en prod le 06/12 (historique Supabase à jour). RLS vérifiée en base (transaction annulée) ; reste recette navigateur.
-- **BUG signalé le 22/11** : le récap des points de la nuit du 21 au 22 additionne deux nuits (match tôt le matin
-  du 21 + match avancé le soir du 21 ; coksino 22 pts au lieu de 12 ou 10). Détail et pistes : `GAPS_OUVERTS.md` › Bugs ouverts.
-- **Invité dans la vraie appli : PR #309 mergée et recettée (18/11)**. SEO : `/play` ouvert aux robots (titre d'accueil, canonique,
-  sitemap ; sous-pages `/play/` toujours exclues), PR `fix/seo-play` à merger. Reste : mesurer le quota CPU Vercel (rendu dynamique de
-  `/play` par les invités) d'ici quelques jours ; décider de supprimer l'ancienne accueil jouable `app/(public)/page.tsx` + `lib/publicHome/*`.
-- **Migrations en prod** : `20261118090000` (anon limité aux colonnes publiques de `users`, à GARDER) ; `20261118120000` (événements funnel
-  invité, gardée). Renommer le compte à pseudo e-mail (id `5b39327a…`).
-- **Build local** : échoue sur `Cadrage/docs/reel-v2-pack` (gitignoré, remotion absent) ; le déplacer le temps du build. tsc/lint remontent
-  aussi des erreurs dans `Cadrage/docs/reel*` (préexistantes, hors périmètre).
-- **Probas** : #295 déployé, à confirmer sur un vrai pari. **Fin novembre** : mesurer les paliers 66/53/35/20 % (paris après le 12/11).
-- **Autres chantiers en attente** : avatars dans le Chat (`ChatRosterEntry.avatarUrl`) ; préparation bêta Cup (04/12).
-- **À tester à la main** : upload avatar/logo, `/rejoindre` en visiteur. **Sécurité** : politique `tmp_upload_instagram_recaps` à vérifier/supprimer.
-- **Bouton admin import box scores** (#284) : jeton `GITHUB_DISPATCH_TOKEN` à poser dans Vercel Prod. **Aide débutants** : #274 à merger.
-- **VM nba-refresh** : noyau Debian `6.1.0-55` fautif, revenue au `6.1.0-54` (détail dans GAPS_OUVERTS).
-- **Pièges** : fichiers en CRLF (script Python UTF-8) ; pas d'import pendant le timer VM 12h/16h Paris ; migrations via
-  `supabase db push --remote --yes` (par l'utilisateur) ; le service stats ne se redéploie pas seul. **Échéances** : GCP Free Trial 20/11 ; bêta Cup 04/12.
+# Reprise — NBA Pronos (14/12/2026, passation 47)
+- **Christmas Cup (17 → 25/12)** : en prod. Compétition `DAILY_MATCH` ACTIVE (NBA Cup 2026 archivée), 7 affiches choisies (17 → 23) + 5 matchs du 25, visibles dès le 14/12 (#341). Combo de Noël (x1,25 / x1,5 / x2 sur les pronos du 25) mergé (#340), migrations `20261214100000` et `20261215100000` en prod. Détail : `chantiers/CHANTIER_CHRISTMAS_CUP.md`.
+- **À vérifier** : `/play` avec l'essai admin (8 journées, 5 matchs le 25) ; le 26/12 au matin, combo au classement (sinon bouton admin « Calculer le combo de Noël »). Cron de tirage coupé jusqu'au 26/12 (voulu).
+- **Prochain travail 1 — point « fonctionnement de la compétition »** pour un réel de présentation promu sur Instagram (budget réel) : dates, reprise, barème, paris perso, combo, inscriptions ouvertes jusqu'au 25. Partir du chantier et de `/regles` ; tout doit être exact (pub payante).
+- **Prochain travail 2 — popup à la connexion** présentant rapidement la Christmas Cup. Regarder l'existant (`CHANTIER_POPUP_NBA_CUP.md`, popup admin `/admin/popup`) avant de coder.
+- **Push d'annonce** de la Christmas Cup : pas encore envoyé (accord de l'utilisateur requis).
+- **À DÉCIDER (12/12) — paris non calculables** : 3 paris de la finale NBA Cup restent `VALIDATED` (`is_calculable=false` : Wemby ≥ 45 % des points de l'équipe, Tatum ≥ 1/4 des points, Spurs +4 dans chaque quart), tous perdus d'après le box score : à passer à la main dans `/admin/resolution` si pas déjà fait. Pistes : (a) IA à la résolution, proposition validée en un clic (préférence : modèle GRATUIT ; le modèle traduit le texte en formule, le code calcule ; vérifier la réutilisation des données par l'offre gratuite) ; (b) nouveaux types calculés en code. Voir `GAPS_OUVERTS.md` (outil admin paris non calculables).
+- **Après la Christmas Cup** : système de Bonus à activer par les joueurs (chantier à cadrer) ; dette « dates du Match du jour en dur » (GAPS_OUVERTS).
+- **Pistes ouvertes** : réglages de notifications par type (migration) ; BUG récap du 21→22/11 qui additionne deux nuits (GAPS › Bugs ouverts) ; 3 `getUser()` réseau par navigation ; recette navigateur des messages privés (#334).
+- **Invité** : SEO `/play` (PR `fix/seo-play`) à merger ; mesurer le quota CPU Vercel ; décider de supprimer `app/(public)/page.tsx` + `lib/publicHome/*`. Renommer le compte à pseudo e-mail (id `5b39327a…`).
+- **En attente** : avatars dans le Chat ; test manuel upload avatar/logo et `/rejoindre` en visiteur ; politique `tmp_upload_instagram_recaps` ; jeton `GITHUB_DISPATCH_TOKEN` (Vercel Prod, #284) ; #274 aide débutants à merger ; probas #295 à confirmer ; VM nba-refresh sur noyau `6.1.0-54` (GAPS_OUVERTS).
+- **Pièges** : test push manuel en `urgency: "high"` ; vitest depuis la racine ramasse `.claude/worktrees/**` (ajouter `--exclude ".claude/**"`) ; build local échoue sur `Cadrage/docs/reel-v2-pack` ; migrations : `npx supabase db push --remote` puis `migration list` (merger ≠ déployer) ; le service stats ne se redéploie pas seul ; pas d'import pendant le timer VM 12h/16h Paris.
