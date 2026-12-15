@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { test as setup, expect } from "@playwright/test";
+import { test as setup, expect } from "./fixtures";
 import { SEED_FILE, type E2ESeed } from "./seed";
 
 const STORAGE_STATE_PATH = `${__dirname}/.auth/player-a.json`;
