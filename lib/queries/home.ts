@@ -511,11 +511,11 @@ async function getBetsTodo(
 
   return {
     kind: "bets",
-    title: `${openBets.length} pari${openBets.length > 1 ? "s" : ""} à finaliser`,
+    title: `${openBets.length} prono${openBets.length > 1 ? "s" : ""} à finaliser`,
     matchup: null,
     subtitle: hasDraft
-      ? "Brouillons ou paris à reproposer avant leur deadline."
-      : `Pari${openBets.length > 1 ? "s" : ""} refusé${openBets.length > 1 ? "s" : ""}, encore reproposable${openBets.length > 1 ? "s" : ""} avant leur deadline.`,
+      ? "Brouillons ou pronos à reproposer avant leur deadline."
+      : `Prono${openBets.length > 1 ? "s" : ""} refusé${openBets.length > 1 ? "s" : ""}, encore reproposable${openBets.length > 1 ? "s" : ""} avant leur deadline.`,
     deadline: nearestDeadline,
     count: openBets.length,
     href: hasDraft ? "/play" : "/play/bets/new",

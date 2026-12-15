@@ -172,9 +172,9 @@ export function personalDetail(me: PersonalRecap): string {
   }
   const bets = me.betsWon + me.betsLost;
   if (bets > 0) {
-    if (me.betsLost === 0) parts.push(`${me.betsWon} pari${me.betsWon > 1 ? "s" : ""} gagné${me.betsWon > 1 ? "s" : ""}`);
-    else if (me.betsWon === 0) parts.push(`${me.betsLost} pari${me.betsLost > 1 ? "s" : ""} perdu${me.betsLost > 1 ? "s" : ""}`);
-    else parts.push(`${me.betsWon} pari${me.betsWon > 1 ? "s" : ""} gagné${me.betsWon > 1 ? "s" : ""}, ${me.betsLost} perdu${me.betsLost > 1 ? "s" : ""}`);
+    if (me.betsLost === 0) parts.push(`${me.betsWon} prono${me.betsWon > 1 ? "s" : ""} gagné${me.betsWon > 1 ? "s" : ""}`);
+    else if (me.betsWon === 0) parts.push(`${me.betsLost} prono${me.betsLost > 1 ? "s" : ""} perdu${me.betsLost > 1 ? "s" : ""}`);
+    else parts.push(`${me.betsWon} prono${me.betsWon > 1 ? "s" : ""} gagné${me.betsWon > 1 ? "s" : ""}, ${me.betsLost} perdu${me.betsLost > 1 ? "s" : ""}`);
   }
   return parts.join(" · ");
 }

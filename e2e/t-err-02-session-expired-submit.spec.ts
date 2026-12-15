@@ -36,7 +36,7 @@ test("session expirée pendant la soumission d'un pari -> message d'erreur, sais
   // Zone « Mon pari » (MatchBetZone, 22/10/2026) : saisie directement sur la
   // carte, plus de popup -- tout reste scopé à `row`.
   const row = matchRow(page, match4.homeTeamName);
-  const textarea = row.getByLabel("Mon pari");
+  const textarea = row.getByLabel("Mon prono");
   await expect(textarea).toBeVisible({ timeout: 10_000 });
   await textarea.fill(description);
   const submit = row.getByRole("button", { name: "Soumettre", exact: true });

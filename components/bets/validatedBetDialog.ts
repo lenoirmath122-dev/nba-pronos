@@ -7,9 +7,9 @@ export function validatedBetDialog(description: string, probaPct: number | null,
   const parts: string[] = [];
   if (probaPct !== null) parts.push(`${probaPct < 1 ? "moins de 1" : probaPct} % de chance`);
   if (points !== null) parts.push(`${points} pts à gagner`);
-  const title = parts.length > 0 ? `Pari validé : ${parts.join(" pour ")}` : "Pari validé";
+  const title = parts.length > 0 ? `Prono validé : ${parts.join(" pour ")}` : "Prono validé";
   return { title, items: [description] };
 }
 
 /** Toast quand le pari n'a pas pu être calculé automatiquement : un admin le traite. */
-export const PENDING_ADMIN_TOAST = "Pari non calculable automatiquement : un admin va le valider et fixer sa difficulté";
+export const PENDING_ADMIN_TOAST = "Prono non calculable automatiquement : un admin va le valider et fixer sa difficulté";

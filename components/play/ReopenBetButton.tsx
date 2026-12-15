@@ -39,7 +39,7 @@ export function ReopenBetButton({ betId, onReopened, onError }: Props) {
         type="button"
         className={`${broadcast.button} ${zone.action}`}
         onClick={() => setShowConfirm(true)}
-        aria-label="Modifier mon pari"
+        aria-label="Modifier mon prono"
       >
         Modifier
       </button>
@@ -54,11 +54,11 @@ export function ReopenBetButton({ betId, onReopened, onError }: Props) {
             onClose={() => setShowConfirm(false)}
           >
             <p id="reopen-bet-title" className={dialog.dialogTitle}>
-              Modifier ce pari ?
+              Modifier ce prono ?
             </p>
             <p className={dialog.dialogBody}>
-              Tu ne pourras modifier ce pari qu&rsquo;une seule fois. Il repasse en brouillon : pense à le
-              resoumettre avant le coup d&rsquo;envoi, sinon tu n&rsquo;auras pas de pari sur ce match.
+              Tu ne pourras modifier ce prono qu&rsquo;une seule fois. Il repasse en brouillon : pense à le
+              resoumettre avant le coup d&rsquo;envoi, sinon tu n&rsquo;auras pas de prono sur ce match.
             </p>
             <div className={dialog.dialogActions}>
               <button

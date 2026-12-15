@@ -60,7 +60,7 @@ export function BetHistory({ items }: { items: BetHistoryItem[] }) {
         </select>
         <select
           className={styles.select}
-          aria-label="Trier les paris"
+          aria-label="Trier les pronos"
           value={sort}
           onChange={(event) => setSort(event.target.value as Sort)}
         >
@@ -73,7 +73,7 @@ export function BetHistory({ items }: { items: BetHistoryItem[] }) {
       </div>
 
       {rows.length === 0 ? (
-        <p className={styles.empty}>Aucun pari dans ce filtre.</p>
+        <p className={styles.empty}>Aucun prono dans ce filtre.</p>
       ) : (
         <ul className={styles.list}>
           {rows.map((item) => {

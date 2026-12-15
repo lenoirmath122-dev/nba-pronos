@@ -26,14 +26,14 @@ export default async function NewBetPage({ searchParams }: { searchParams: Promi
 
   if (data.competitionId === null || data.bootstrap === null) {
     return (
-      <BetFormModal title="Nouveau pari">
+      <BetFormModal title="Nouveau prono">
         <EmptyState title="Aucune compétition en cours" subtitle="La prochaine arrive bientôt." />
       </BetFormModal>
     );
   }
 
   return (
-    <BetFormModal title="Nouveau pari">
+    <BetFormModal title="Nouveau prono">
       <BetForm mode="CREATE" bootstrap={data.bootstrap} context={data.context} shortcutClosed={data.shortcutClosed} />
     </BetFormModal>
   );

@@ -73,10 +73,10 @@ export function OthersOnMatch(props: OthersOnMatchProps) {
   if (props.view === "bets") {
     const sorted = [...bets].sort(byPointsDesc((b) => b.pointsAwarded));
     return (
-      <ModalDialog title="Paris des autres" onClose={props.onClose}>
+      <ModalDialog title="Pronos des autres" onClose={props.onClose}>
         <div className={styles.content}>
           {sorted.length === 0 ? (
-            <p className={styles.empty}>Personne d&rsquo;autre n&rsquo;a parié sur ce match.</p>
+            <p className={styles.empty}>Personne d&rsquo;autre n&rsquo;a posé de prono sur ce match.</p>
           ) : (
             <ul className={styles.list}>
               {sorted.map((bet) => (

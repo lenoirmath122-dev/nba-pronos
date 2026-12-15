@@ -192,7 +192,7 @@ describe("contenu du récap", () => {
 describe("textes", () => {
   it("détail personnel", () => {
     const recap = buildCompetitionRecap(input());
-    expect(personalDetail(personalRecap(recap, "C")!)).toBe("2 bons vainqueurs dont 1 écart exact · 1 pari gagné");
+    expect(personalDetail(personalRecap(recap, "C")!)).toBe("2 bons vainqueurs dont 1 écart exact · 1 prono gagné");
   });
 
   it("push hebdo manuel : champion, co-champions, aucun champion", () => {

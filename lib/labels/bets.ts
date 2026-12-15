@@ -20,10 +20,10 @@ export type BetDifficulty = 1 | 2 | 3 | 4 | 5;
 
 // 9 catégories fixes (C3), libellés FR — §5.2, ordre de la spec.
 export const BET_CATEGORY_OPTIONS: { value: BetCategory; label: string }[] = [
-  { value: "PLAYER_PROP", label: "Pari joueur" },
+  { value: "PLAYER_PROP", label: "Prono joueur" },
   { value: "SCORE_TOTAL", label: "Score / total match" },
-  { value: "TEAM_PROP", label: "Pari équipe" },
-  { value: "PERIOD", label: "Pari période" },
+  { value: "TEAM_PROP", label: "Prono équipe" },
+  { value: "PERIOD", label: "Prono période" },
   { value: "HEAD_TO_HEAD", label: "Comparaison / duel" },
   { value: "PLAYING_TIME", label: "Rotation / temps de jeu" },
   { value: "MULTI_PLAYER_COMBO", label: "Combo multi-joueurs" },

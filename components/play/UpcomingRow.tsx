@@ -332,7 +332,7 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
           matchId={match.matchId}
           seriesId={match.seriesId}
           bet={match.bet}
-          closedMessage={quotaReached ? "Quota de paris atteint pour cette série." : null}
+          closedMessage={quotaReached ? "Quota de pronos atteint pour cette série." : null}
           placeholderTeam={shortTeamName}
           maxPoints={maxBetPoints}
           onViewOthers={() => setOthersOpen(true)}

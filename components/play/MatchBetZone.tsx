@@ -184,10 +184,10 @@ export function MatchBetZone({
       type="button"
       className={`${broadcast.button} ${styles.action}`}
       onClick={onViewOthers}
-      aria-label="Voir les paris des autres"
+      aria-label="Voir les pronos des autres"
     >
       <EyeIcon size={13} />
-      Paris des autres
+      Pronos des autres
     </button>
   );
 
@@ -196,7 +196,7 @@ export function MatchBetZone({
       <div className={styles.zone}>
         <div className={styles.head}>
           <label htmlFor={fieldId} className={styles.label}>
-            Mon pari
+            Mon prono
           </label>
           <span className={styles.meta}>jusqu&rsquo;à {maxPoints} pts</span>
         </div>
@@ -211,7 +211,7 @@ export function MatchBetZone({
           disabled={isPending}
         />
         <p className={styles.hint}>
-          Un joueur, une stat, un seuil. Les paris des autres restent cachés tant que le tien est modifiable.
+          Un joueur, une stat, un seuil. Les pronos des autres restent cachés tant que le tien est modifiable.
         </p>
         {error && (
           <p className={styles.error} role="alert">
@@ -245,7 +245,7 @@ export function MatchBetZone({
             {isPending ? (
               <>
                 <Spinner size="sm" />
-                Analyse du pari…
+                Analyse du prono…
               </>
             ) : (
               "Soumettre"
@@ -306,7 +306,7 @@ export function MatchBetZone({
     return (
       <div className={styles.zone}>
         <div className={styles.head}>
-          <span className={styles.label}>Mon pari</span>
+          <span className={styles.label}>Mon prono</span>
           <span className={styles.metaCaps}>
             <span className={statusClass}>{status.label}</span>
             {metaParts.length > 0 && <> · {metaParts.join(" · ")}</>}
@@ -323,7 +323,7 @@ export function MatchBetZone({
         )}
         {stillModifiable && (
           <p className={styles.hint}>
-            Les paris des autres se dévoilent au coup d&rsquo;envoi, ou dès que tu as utilisé ta modification.
+            Les pronos des autres se dévoilent au coup d&rsquo;envoi, ou dès que tu as utilisé ta modification.
           </p>
         )}
         {(!stillModifiable || (reopenBetId && closedMessage === null)) && (
@@ -343,12 +343,12 @@ export function MatchBetZone({
   return (
     <div className={styles.zone}>
       <div className={styles.head}>
-        <span className={`${styles.label} ${styles.labelClosed}`}>Mon pari</span>
-        <span className={styles.metaCaps}>paris fermés</span>
+        <span className={`${styles.label} ${styles.labelClosed}`}>Mon prono</span>
+        <span className={styles.metaCaps}>pronos fermés</span>
       </div>
       <div className={`${styles.ticket} ${styles.ticketPending}`}>
         <p className={styles.closedText}>
-          {locked || closedMessage === null ? "Tu n’as pas posé de pari sur ce match." : closedMessage}
+          {locked || closedMessage === null ? "Tu n’as pas posé de prono sur ce match." : closedMessage}
         </p>
       </div>
       <div className={styles.actions}>

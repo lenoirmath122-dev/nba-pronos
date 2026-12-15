@@ -37,7 +37,7 @@ type LeaderboardTableProps = {
 const DETAIL_COLUMNS: { key: Exclude<SortKey, "total">; label: string }[] = [
   { key: "matches", label: "Matchs" },
   { key: "bracket", label: "Bracket" },
-  { key: "bets", label: "Paris" },
+  { key: "bets", label: "Pronos" },
   { key: "form", label: "Forme" },
 ];
 

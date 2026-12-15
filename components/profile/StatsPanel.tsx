@@ -19,7 +19,7 @@ export const STATS_SECTIONS = [
   { key: "precision", label: "Précision" },
   { key: "comparaison", label: "Comparaison" },
   { key: "evolution", label: "Évolution" },
-  { key: "paris", label: "Paris" },
+  { key: "paris", label: "Pronos perso" },
   { key: "palmares", label: "Palmarès hebdo" },
 ] as const;
 
@@ -84,7 +84,7 @@ export async function StatsPanel({ userId, section, ligue }: { userId: string; s
               <span className={profileStyles.statCardValue}>{stats.pointsBreakdown.bracketPoints}</span>
             </div>
             <div className={profileStyles.statCard}>
-              <span className={profileStyles.statCardLabel}>Points paris</span>
+              <span className={profileStyles.statCardLabel}>Points pronos perso</span>
               <span className={profileStyles.statCardValue}>{stats.pointsBreakdown.betsPoints}</span>
             </div>
           </div>
@@ -120,9 +120,9 @@ export async function StatsPanel({ userId, section, ligue }: { userId: string; s
       )}
 
       {stats?.hasActiveCompetition && tab === "paris" && (
-        <section className={`${profileStyles.section} glass-card`} aria-label="Paris">
+        <section className={`${profileStyles.section} glass-card`} aria-label="Pronos perso">
           {stats.betRecord.resolvedCount === 0 ? (
-            <p className={profileStyles.fieldLabel}>Aucun pari résolu pour l&rsquo;instant.</p>
+            <p className={profileStyles.fieldLabel}>Aucun prono perso résolu pour l&rsquo;instant.</p>
           ) : (
             <>
               <div className={profileStyles.betRecordRow}>
@@ -154,10 +154,10 @@ export async function StatsPanel({ userId, section, ligue }: { userId: string; s
       )}
 
       {betHistory && (
-        <section className={`${profileStyles.section} glass-card`} aria-label="Historique des paris">
-          <h2 className={profileStyles.fieldLabel}>Historique de tous mes paris</h2>
+        <section className={`${profileStyles.section} glass-card`} aria-label="Historique des pronos perso">
+          <h2 className={profileStyles.fieldLabel}>Historique de tous mes pronos perso</h2>
           {betHistory.length === 0 ? (
-            <p className={profileStyles.fieldLabel}>Aucun pari résolu pour l&rsquo;instant.</p>
+            <p className={profileStyles.fieldLabel}>Aucun prono perso résolu pour l&rsquo;instant.</p>
           ) : (
             <BetHistory items={betHistory} />
           )}

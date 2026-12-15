@@ -124,7 +124,7 @@ export function NightCard({ night, competitionId, anchorId }: NightCardProps) {
             <li className={styles.highlight}>
               <div className={styles.highlightBody}>
                 <div className={styles.highlightText}>
-                  <p className={styles.highlightTitle}>Plus gros pari réussi</p>
+                  <p className={styles.highlightTitle}>Plus gros prono réussi</p>
                   <p className={styles.highlightMain}>« {view.bestBet.description} »</p>
                   <p className={styles.muted}>{betMeta(view.bestBet)}</p>
                 </div>
@@ -135,7 +135,7 @@ export function NightCard({ night, competitionId, anchorId }: NightCardProps) {
                 target="BEST_BET"
                 initial={reactionsFor("BEST_BET")}
                 replyHref={chatReplyHref(replyToBestBet(view.bestBet))}
-                subject="plus gros pari réussi"
+                subject="plus gros prono réussi"
               />
             </li>
           )}
@@ -160,8 +160,8 @@ export function NightCard({ night, competitionId, anchorId }: NightCardProps) {
 
       {items.length > 0 && (
         <Disclosure
-          openLabel={`Voir mes ${items.length} pari${items.length > 1 ? "s" : ""}`}
-          closeLabel="Masquer mes paris"
+          openLabel={`Voir mes ${items.length} prono${items.length > 1 ? "s" : ""}`}
+          closeLabel="Masquer mes pronos"
         >
           <Feed items={items} />
         </Disclosure>

@@ -14,7 +14,7 @@ export type FocusCopy = { title: string; text: string };
 
 export const FOCUS_COPY: Record<Focus, FocusCopy> = {
   "paris-perso": {
-    title: "Invente tes propres paris.",
+    title: "Invente tes propres pronos.",
     text: "Prono du soir d'abord, compte ensuite.",
   },
   bracket: {

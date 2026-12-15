@@ -16,30 +16,30 @@ export const FALLBACK_TEXTS: readonly FallbackText[] = [
   {
     titre: "Semaine calme au comptoir",
     repli:
-      "Peu de paris cette semaine, et le classement a fait la sieste. Les prochains matchs ne vont pas se pronostiquer tout seuls.",
+      "Peu de pronos cette semaine, et le classement a fait la sieste. Les prochains matchs ne vont pas se pronostiquer tout seuls.",
     cta: "Passe sur Jouer, les matchs t'attendent.",
   },
   {
     titre: "Le banc était plein",
     repli:
       "Les pronos ont fait banquette cette semaine. Pas de quoi faire une vanne, et c'est bien le problème.",
-    cta: "Un pari perso, une idée farfelue : lance-toi.",
+    cta: "Un prono perso, une idée farfelue : lance-toi.",
   },
   {
     titre: "Semaine sans histoire",
-    repli: "Rien à raconter : peu de paris, aucune légende. La rédaction cherche encore ses vannes.",
+    repli: "Rien à raconter : peu de pronos, aucune légende. La rédaction cherche encore ses vannes.",
     cta: "Remplis ta grille, on se retrouve lundi prochain.",
   },
   {
     titre: "Mi-temps",
     repli:
-      "Vestiaires silencieux cette semaine. Peu de pronos, peu de paris, donc peu de matière. À toi de remettre du sel.",
-    cta: "Un pronostic, un pari : fais du bruit.",
+      "Vestiaires silencieux cette semaine. Peu de pronos, peu de pronos perso, donc peu de matière. À toi de remettre du sel.",
+    cta: "Un pronostic, un prono perso : fais du bruit.",
   },
   {
     titre: "Temps mort",
     repli:
-      "Temps mort sur le terrain des paris : pas assez de matière pour une vraie revue de presse. Le prochain coup d'envoi est déjà là.",
+      "Temps mort sur le terrain des pronos : pas assez de matière pour une vraie revue de presse. Le prochain coup d'envoi est déjà là.",
     cta: "Ouvre l'appli et pronostique avant le coup d'envoi.",
   },
 ];

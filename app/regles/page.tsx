@@ -21,7 +21,7 @@ import { isNbaCupPrizeVisible } from "@/lib/competitions/nbaCupPrize";
 export const metadata = pageMetadata({
   title: "Règles du jeu",
   path: "/regles",
-  description: "Bracket, pronostics de matchs et paris perso entre amis : comment marquer des points sur Panier Ballon, sans argent réel.",
+  description: "Bracket, pronostics de matchs et pronos perso entre amis : comment marquer des points sur Panier Ballon, sans argent réel.",
 });
 
 export default async function ReglesPage() {
@@ -60,7 +60,7 @@ export default async function ReglesPage() {
           <p className={styles.title}>Règles du jeu</p>
           <p className={styles.intro}>
             {isDailyMatch
-              ? "Matchs NBA entre amis : pronostics et paris perso, réunis dans un seul classement."
+              ? "Matchs NBA entre amis : pronostics et pronos perso, réunis dans un seul classement."
               : "Playoffs NBA entre amis : 3 façons de marquer des points, réunies dans un seul classement."}
           </p>
           <ReplayTourButton className={styles.replay} />
@@ -126,8 +126,8 @@ export default async function ReglesPage() {
             </p>
             <p className={styles.body}>
               Le pronostic (vainqueur et écart) fonctionne comme d&apos;habitude et se verrouille au coup
-              d&apos;envoi. Il n&apos;y a ni bracket ni pari sur une série. Tu peux proposer un seul pari
-              perso par match, au barème réduit (voir Paris personnalisés).
+              d&apos;envoi. Il n&apos;y a ni bracket ni prono perso sur une série. Tu peux proposer un seul prono
+              perso par match, au barème réduit (voir Pronos personnalisés).
             </p>
           </section>
         )}
@@ -150,7 +150,7 @@ export default async function ReglesPage() {
             <p className={styles.body}>
               Le bonus vaut (multiplicateur − 1) × les points de tes pronos du 25/12 (vainqueur et écart),
               arrondi à l&apos;entier. Exemple : 4 bons vainqueurs et 60 points sur la journée, c&apos;est
-              x1,5 donc +30 points. Les paris perso ne sont pas multipliés. Le combo est calculé quand
+              x1,5 donc +30 points. Les pronos perso ne sont pas multipliés. Le combo est calculé quand
               les cinq matchs sont terminés et apparaît sous le nom « Combo de Noël » dans tes résultats
               et au classement.
             </p>
@@ -194,35 +194,35 @@ export default async function ReglesPage() {
           <MatchBaremeGrid />
         </section>
 
-        <section className={`${styles.section} glass-card`} aria-label="Paris personnalisés">
-          <h2 className={styles.sectionTitle}>Paris personnalisés</h2>
+        <section className={`${styles.section} glass-card`} aria-label="Pronos personnalisés">
+          <h2 className={styles.sectionTitle}>Pronos personnalisés</h2>
           <p className={styles.body}>
             {isDailyMatch
-              ? "Propose ton propre pari sur un match : un seul par match (ex. « Tatum marque plus de 30 points »)."
-              : "Propose tes propres paris sur une série en cours : un pari « série » (ex. « la série ira à 7 matchs ») et jusqu'à 3 paris « match » sur des matchs différents de cette série (ex. « Tatum marque plus de 30 points »)."}
+              ? "Propose ton propre prono sur un match : un seul par match (ex. « Tatum marque plus de 30 points »)."
+              : "Propose tes propres pronos sur une série en cours : un prono « série » (ex. « la série ira à 7 matchs ») et jusqu'à 3 pronos « match » sur des matchs différents de cette série (ex. « Tatum marque plus de 30 points »)."}
           </p>
           <p className={styles.body}>
-            Chaque pari a un niveau de difficulté de 1 à 5, calculé à partir de sa probabilité (ou fixé par un admin) : tu n&apos;as rien à choisir. Un pari que
+            Chaque prono a un niveau de difficulté de 1 à 5, calculé à partir de sa probabilité (ou fixé par un admin) : tu n&apos;as rien à choisir. Un prono que
             l&apos;IA sait calculer automatiquement est validé directement, sans attendre un admin ;
-            un pari qu&apos;elle ne sait pas calculer (blessure, formulation trop vague...) attend
+            un prono qu&apos;elle ne sait pas calculer (blessure, formulation trop vague...) attend
             la validation d&apos;un admin. Dans tous les cas, un admin garde la main pour corriger un
-            pari après coup.{" "}
+            prono après coup.{" "}
             {isDailyMatch
-              ? "Le pari se verrouille au coup d'envoi du match visé."
-              : "Le pari « série » se verrouille au 1ᵉʳ match de la série, chaque pari « match » au coup d'envoi du match visé."}
+              ? "Le prono se verrouille au coup d'envoi du match visé."
+              : "Le prono « série » se verrouille au 1ᵉʳ match de la série, chaque prono « match » au coup d'envoi du match visé."}
           </p>
           <p className={styles.body}>
-            Si un joueur visé par ton pari ne joue pas le match (blessure, repos, choix du coach), le pari
-            est perdu. Vérifie le rapport de blessures avant de parier.
+            Si un joueur visé par ton prono ne joue pas le match (blessure, repos, choix du coach), le prono
+            est perdu. Vérifie le rapport de blessures avant de valider ton prono.
           </p>
           <p className={styles.baremeLabel}>Barème par difficulté</p>
           <BetDifficulteGrid competitionType={isDailyMatch ? "DAILY_MATCH" : undefined} />
         </section>
 
-        <section className={`${styles.section} glass-card`} aria-label="Bien rédiger un pari">
-          <h2 className={styles.sectionTitle}>Bien rédiger un pari</h2>
+        <section className={`${styles.section} glass-card`} aria-label="Bien rédiger un prono">
+          <h2 className={styles.sectionTitle}>Bien rédiger un prono</h2>
           <p className={styles.body}>
-            Ton pari est analysé automatiquement par une IA qui le transforme en probabilité. Plus il vise un
+            Ton prono est analysé automatiquement par une IA qui le transforme en probabilité. Plus il vise un
             joueur, une équipe et un seuil chiffré précis, mieux il est reconnu — et plus vite il est validé,
             sans attendre un admin.
           </p>
@@ -281,10 +281,10 @@ export default async function ReglesPage() {
           </ul>
           <p className={styles.baremeLabel}>Ce qui n&apos;est pas calculable automatiquement</p>
           <p className={styles.body}>
-            Certains paris ne peuvent pas être résolus, faute de donnée de jeu officielle ou parce qu&apos;ils ne
+            Certains pronos ne peuvent pas être résolus, faute de donnée de jeu officielle ou parce qu&apos;ils ne
             renvoient à aucun événement réel : une blessure, le score exact du match, un panier à 4 points
             (n&apos;existe pas), une égalité stricte entre deux joueurs, ou une formulation qui ne vise ni stat ni
-            événement précis (décision arbitrale, private joke...). Un admin peut toujours refuser ou ajuster un pari
+            événement précis (décision arbitrale, private joke...). Un admin peut toujours refuser ou ajuster un prono
             qui n&apos;entre dans aucune de ces cases.
           </p>
         </section>
@@ -304,9 +304,9 @@ export default async function ReglesPage() {
           <p className={styles.body}>
             {isDailyMatch
               ? hasXmasCombo
-                ? "Un seul classement additionne les points de matchs, de paris personnalisés et le Combo de Noël."
-                : "Un seul classement additionne les points de matchs et de paris personnalisés."
-              : "Un seul classement additionne les points de matchs, de bracket et de paris personnalisés."}{" "}
+                ? "Un seul classement additionne les points de matchs, de pronos personnalisés et le Combo de Noël."
+                : "Un seul classement additionne les points de matchs et de pronos personnalisés."
+              : "Un seul classement additionne les points de matchs, de bracket et de pronos personnalisés."}{" "}
             En cas
             d&apos;égalité, l&apos;ordre de départage est :
           </p>

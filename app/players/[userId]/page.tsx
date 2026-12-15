@@ -24,7 +24,7 @@ import type { Metadata } from "next";
 // Profil d'un autre joueur (Lot 3b) : seulement ce qui est public.
 const PLAYER_TABS = [
   { key: "pronos", label: "Pronos" },
-  { key: "paris", label: "Paris" },
+  { key: "paris", label: "Pronos perso" },
   { key: "badges", label: "Badges" },
 ] as const;
 
@@ -195,9 +195,9 @@ export default async function PlayerProfilePage({
             <EmptyState title="Aucune compétition en cours" subtitle="Rien à montrer pour l'instant." />
           ) : (
             <section className={`${styles.section} glass-card`}>
-              <h2 className={styles.sectionTitle}>Paris</h2>
+              <h2 className={styles.sectionTitle}>Pronos perso</h2>
               {profile.bets.length === 0 ? (
-                <p className={styles.muted}>Aucun pari résolu pour l&apos;instant.</p>
+                <p className={styles.muted}>Aucun prono perso résolu pour l&apos;instant.</p>
               ) : (
                 <ul className={styles.betList}>
                   {profile.bets.map((bet) => (

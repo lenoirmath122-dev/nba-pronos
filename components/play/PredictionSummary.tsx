@@ -53,7 +53,7 @@ export function PredictionSummary({ prediction, betPoints, action }: PredictionS
     totalPoints !== null
       ? [
           ...(hasPredictionPoints ? [`${prediction.winnerPoints} pronostic`, `${prediction.marginPoints} écart`] : []),
-          ...(betPoints !== null ? [`${betPoints} pari`] : []),
+          ...(betPoints !== null ? [`${betPoints} prono perso`] : []),
         ].join(" · ")
       : winner
         ? "En attente du résultat"

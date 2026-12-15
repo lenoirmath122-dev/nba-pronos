@@ -30,7 +30,7 @@ export function DeleteBetButton({ betId }: DeleteBetButtonProps) {
     startTransition(async () => {
       const result = await deleteBet(betId);
       setShowConfirm(false);
-      if (result.success) showToast("Pari supprimé");
+      if (result.success) showToast("Prono supprimé");
       else setError(result.error);
     });
   }
@@ -57,10 +57,10 @@ export function DeleteBetButton({ betId }: DeleteBetButtonProps) {
             onClose={() => setShowConfirm(false)}
           >
             <p id="delete-bet-title" className={styles.dialogTitle}>
-              Supprimer ce pari ?
+              Supprimer ce prono ?
             </p>
             <p className={styles.dialogBody}>
-              Il sort de tes paris en cours et libère son emplacement. Irréversible.
+              Il sort de tes pronos en cours et libère son emplacement. Irréversible.
             </p>
             <div className={styles.dialogActions}>
               <button
