@@ -1,6 +1,10 @@
+/* Occupe toute la hauteur visible (moins le padding réservé à la TabBar par
+   app/(app)/layout.module.css .content) : sans ça, un fil court (fil privé)
+   laisse le composeur sticky collé sous le dernier message au lieu du bas. */
 .page {
   display: flex;
   flex-direction: column;
+  min-height: calc(100dvh - var(--tap-target-min) - var(--space-4));
 }
 
 .header {
