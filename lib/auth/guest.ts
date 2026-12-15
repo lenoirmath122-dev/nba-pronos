@@ -154,18 +154,3 @@ export async function completeProfile(input: { pseudo: string; ageConfirmed: boo
   if (error || !updated?.length) return { ok: false, error: "Impossible d'enregistrer ton pseudo. Réessaie." };
   return SENT_OK;
 }
-
-/** Page Bienvenue : préférences d'e-mail (le push reste géré à part). */
-export async function updateEmailPreferences(input: { results: boolean; reminders: boolean }): Promise<GuestResult> {
-  const supabase = await getServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: "Session expirée." };
-  const { error } = await supabase
-    .from("users")
-    .update({ email_results_enabled: input.results, email_reminders_enabled: input.reminders })
-    .eq("id", user.id);
-  if (error) return { ok: false, error: "Impossible d'enregistrer tes préférences." };
-  return SENT_OK;
-}

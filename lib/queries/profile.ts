@@ -32,9 +32,13 @@ export type ProfileData = {
   recapEnabled: boolean;
   /** « Ne pas me citer » dans la popup hebdo (lot 5). */
   popupMentionsOptOut: boolean;
-  /** E-mails (1B) : résultats du matin et rappel du soir. */
+  /** E-mails : résultats du matin, rappels, récap du chat, nouvelles compétitions (opt-in). */
   emailResultsEnabled: boolean;
   emailRemindersEnabled: boolean;
+  emailChatEnabled: boolean;
+  emailNewsEnabled: boolean;
+  /** Push actif (préférence PUSH + au moins un abonnement) : il remplace les e-mails de jeu. */
+  pushActive: boolean;
 };
 
 export type TeamOption = {
@@ -54,7 +58,7 @@ export async function getProfileData(): Promise<ProfileData | null> {
   const { data, error } = await supabase
     .from("users")
     .select(
-      "pseudo, avatar_url, role, favorite_team_id, bio, theme_preference, background_theme, notification_preference, recap_enabled, popup_mentions_opt_out, email_results_enabled, email_reminders_enabled"
+      "pseudo, avatar_url, role, favorite_team_id, bio, theme_preference, background_theme, notification_preference, recap_enabled, popup_mentions_opt_out, email_results_enabled, email_reminders_enabled, email_chat_enabled, email_news_enabled"
     )
     .eq("id", user.id)
     .single<{
@@ -70,11 +74,17 @@ export async function getProfileData(): Promise<ProfileData | null> {
       popup_mentions_opt_out: boolean;
       email_results_enabled: boolean;
       email_reminders_enabled: boolean;
+      email_chat_enabled: boolean;
+      email_news_enabled: boolean;
     }>();
 
   if (error || !data) return null;
 
   const favoriteTeam = data.favorite_team_id ? await fetchTeam(data.favorite_team_id) : null;
+  const { count: subscriptionCount } = await supabase
+    .from("push_subscriptions")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id);
 
   return {
     userId: user.id,
@@ -91,6 +101,9 @@ export async function getProfileData(): Promise<ProfileData | null> {
     popupMentionsOptOut: data.popup_mentions_opt_out,
     emailResultsEnabled: data.email_results_enabled,
     emailRemindersEnabled: data.email_reminders_enabled,
+    emailChatEnabled: data.email_chat_enabled,
+    emailNewsEnabled: data.email_news_enabled,
+    pushActive: data.notification_preference === "PUSH" && (subscriptionCount ?? 0) > 0,
   };
 }
 

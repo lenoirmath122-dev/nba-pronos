@@ -7,6 +7,8 @@ import { PSEUDO_MAX_LENGTH } from "@/lib/pseudo/rules";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import { OpenInBrowserNotice } from "@/components/auth/OpenInBrowserNotice";
 import styles from "@/components/auth/AuthScreen.module.css";
+import { SIGNUP_EMAIL_NOTICE } from "@/lib/email/preferences";
+
 import gate from "./AuthGateModal.module.css";
 
 // Modale « Crée ton compte » du mode invité. Réutilise le chemin unique
@@ -123,6 +125,7 @@ export function AuthGateModal({ onClose }: { onClose: () => void }) {
               <button type="submit" disabled={pending} className={styles.submit}>
                 {pending ? "Envoi…" : mode === "signup" ? "Créer mon compte" : "Recevoir le lien"}
               </button>
+              {mode === "signup" ? <p className={styles.hint}>{SIGNUP_EMAIL_NOTICE}</p> : null}
             </form>
             {mode === "signup" ? (
               <>

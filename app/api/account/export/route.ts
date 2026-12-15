@@ -58,7 +58,7 @@ export async function GET(): Promise<Response> {
     await Promise.all([
       supabase
         .from("users")
-        .select("pseudo, bio, favorite_team_id, theme_preference, background_theme, notification_preference, recap_enabled, popup_mentions_opt_out, age_confirmed_at, created_at")
+        .select("pseudo, bio, favorite_team_id, theme_preference, background_theme, notification_preference, recap_enabled, popup_mentions_opt_out, email_results_enabled, email_reminders_enabled, email_chat_enabled, email_news_enabled, email_news_opt_in_at, email_news_opt_in_source, age_confirmed_at, created_at")
         .eq("id", user.id)
         .single(),
       supabase.from("bets").select("*").eq("user_id", user.id),

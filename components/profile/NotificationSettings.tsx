@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import {
   updateNotificationPreference,
-  updateEmailPreference,
   updatePopupMentionsOptOut,
   updateRecapPreference,
   deletePushSubscription,
@@ -15,9 +14,8 @@ import styles from "./NotificationSettings.module.css";
 // client de l'écran Profil : la permission navigateur + l'abonnement Push
 // (Notification.requestPermission, ServiceWorker, PushManager) ne sont
 // atteignables qu'en JS client, contrairement au reste de l'écran (formulaires
-// natifs). Canal EMAIL sélectionnable mais désactivé (bloqué sur un SMTP
-// personnalisé — GAPS_OUVERTS.md "Confirm email") — choisi AVEC l'utilisateur,
-// 29/07/2026 : Push d'abord, Email plus tard.
+// natifs). Les e-mails ont leur propre section (EmailNotificationSettings) : le
+// radio « Email », jamais utilisé, a été retiré (valeur migrée en NONE).
 //
 // Permission + abonnement + préférence compte : lib/push/client.ts
 // (ensurePushSubscribed), extrait le 27/08/2026 pour être réutilisé par
@@ -30,22 +28,16 @@ type NotificationSettingsProps = {
   initialPreference: Preference;
   initialRecapEnabled: boolean;
   initialPopupMentionsOptOut: boolean;
-  initialEmailResults: boolean;
-  initialEmailReminders: boolean;
 };
 
 export function NotificationSettings({
   initialPreference,
   initialRecapEnabled,
   initialPopupMentionsOptOut,
-  initialEmailResults,
-  initialEmailReminders,
 }: NotificationSettingsProps) {
   const [preference, setPreference] = useState<Preference>(initialPreference);
   const [recapEnabled, setRecapEnabled] = useState(initialRecapEnabled);
   const [popupOptOut, setPopupOptOut] = useState(initialPopupMentionsOptOut);
-  const [emailResults, setEmailResults] = useState(initialEmailResults);
-  const [emailReminders, setEmailReminders] = useState(initialEmailReminders);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // La préférence est liée au COMPTE, pas à l'appareil : un joueur connecté
@@ -154,25 +146,6 @@ export function NotificationSettings({
     }
   }
 
-  async function toggleEmail(kind: "results" | "reminders", next: boolean) {
-    const setValue = kind === "results" ? setEmailResults : setEmailReminders;
-    setPending(true);
-    setError(null);
-    setValue(next);
-    try {
-      const result = await updateEmailPreference(kind, next);
-      if (!result.success) {
-        setValue(!next);
-        setError(result.error);
-      }
-    } catch (err) {
-      setValue(!next);
-      setError(err instanceof Error ? err.message : "Erreur inattendue, réessaie.");
-    } finally {
-      setPending(false);
-    }
-  }
-
   async function togglePopupOptOut(next: boolean) {
     setPending(true);
     setError(null);
@@ -195,7 +168,6 @@ export function NotificationSettings({
     if (pending || next === preference) return;
     if (next === "PUSH") void enablePush();
     if (next === "NONE") void disableNotifications();
-    // "EMAIL" : option désactivée, aucun handler.
   }
 
   return (
@@ -250,30 +222,6 @@ export function NotificationSettings({
           </span>
         </label>
       )}
-
-      {/* E-mails (1B) : indépendants du canal push ci-dessus. */}
-      <label className={styles.option}>
-        <input
-          type="checkbox"
-          checked={emailResults}
-          disabled={pending}
-          onChange={(event) => void toggleEmail("results", event.target.checked)}
-        />
-        <span>
-          Résultats du matin par e-mail <span className={styles.soon}>(quand tes pronos ont été jugés)</span>
-        </span>
-      </label>
-      <label className={styles.option}>
-        <input
-          type="checkbox"
-          checked={emailReminders}
-          disabled={pending}
-          onChange={(event) => void toggleEmail("reminders", event.target.checked)}
-        />
-        <span>
-          Rappel du soir par e-mail <span className={styles.soon}>(si un match arrive et que tu n&apos;as pas pronostiqué)</span>
-        </span>
-      </label>
 
       {/* Popup hebdo (lot 5) : indépendante du canal push, c'est une popup à
           l'ouverture de l'appli. Rétroactif, y compris pour les textes déjà

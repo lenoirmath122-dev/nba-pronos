@@ -71,22 +71,46 @@ ${rows ? `<tr><td style="padding:0 24px 8px;font-family:Arial,Helvetica,sans-ser
 </table></td></tr></table></body></html>`;
 }
 
-/** Rappel du réglage dans l'app, pour les e-mails qu'il pilote (résultats,
- *  rappel du soir). Pas pour la popup hebdo : elle part à tous les comptes
- *  actifs, réglage ou non (décision du 26/10/2026). */
-const SETTINGS_HINT = "Tu peux aussi le désactiver dans l'app : Profil › Notifications.";
+const DEFAULT_MANAGE_URL = "https://panierballon.fr/profile/notifications";
 
-function footer(unsubscribeUrl: string | null, what: string, settingsHint = false): string {
+const PUSH_TITLE = "Recevoir des notifications push à la place";
+const PUSH_STEPS =
+  "Installe l'app : sur iPhone, ouvre panierballon.fr dans Safari, touche Partager puis « Sur l'écran d'accueil » ; sur Android, menu ⋮ puis « Installer l'application ». Ouvre-la, puis va dans Profil › Notifications › Notifications push.";
+const PUSH_NOTE = "Les e-mails de ce type s'arrêtent alors d'eux-mêmes.";
+
+type FooterOptions = {
+  /** Lien de désactivation en un clic de la catégorie ; null = aucun (relance). */
+  unsubscribeUrl: string | null;
+  manageUrl?: string;
+  /** Bloc « passer au push » : omis quand le corps du mail l'explique déjà. */
+  pushHelp?: boolean;
+};
+
+/** Pied commun des e-mails de jeu : pourquoi on écrit, gérer / couper, passer au push. */
+function footer({ unsubscribeUrl, manageUrl = DEFAULT_MANAGE_URL, pushHelp = true }: FooterOptions): string {
   const base = "Panier Ballon · Gratuit, que des points, aucun argent réel · 15 ans et plus.";
   if (!unsubscribeUrl) return base;
-  const hint = settingsHint ? ` ${escapeHtml(SETTINGS_HINT)}` : "";
-  return `${base}<br>Tu reçois cet e-mail parce que tu as demandé ${escapeHtml(what)}. <a href="${escapeHtml(unsubscribeUrl)}" style="color:${MUTED}">Me désinscrire</a>${hint}`;
+  const links =
+    `<a href="${escapeHtml(manageUrl)}" style="color:${MUTED}">Gérer mes notifications</a> · ` +
+    `<a href="${escapeHtml(unsubscribeUrl)}" style="color:${MUTED}">Me désinscrire de ces e-mails</a>`;
+  const push = pushHelp
+    ? `<br><br><strong style="color:${NAVY}">${escapeHtml(PUSH_TITLE)}</strong><br>${escapeHtml(PUSH_STEPS)} ${escapeHtml(PUSH_NOTE)}`
+    : "";
+  return `${base}<br>Tu reçois cet e-mail parce que tu participes à Panier Ballon. ${links}${push}`;
 }
 
-function plain(parts: string[], buttonLabel: string, buttonUrl: string, unsubscribeUrl: string | null, settingsHint = false): string {
+function plain(parts: string[], buttonLabel: string, buttonUrl: string, options: FooterOptions): string {
+  const { unsubscribeUrl, manageUrl = DEFAULT_MANAGE_URL, pushHelp = true } = options;
   const lines = [...parts, "", `${buttonLabel} : ${buttonUrl}`];
-  if (unsubscribeUrl) lines.push("", `Me désinscrire : ${unsubscribeUrl}`);
-  if (unsubscribeUrl && settingsHint) lines.push(SETTINGS_HINT);
+  if (unsubscribeUrl) {
+    lines.push(
+      "",
+      "Tu reçois cet e-mail parce que tu participes à Panier Ballon.",
+      `Gérer mes notifications : ${manageUrl}`,
+      `Me désinscrire de ces e-mails : ${unsubscribeUrl}`
+    );
+    if (pushHelp) lines.push("", PUSH_TITLE, PUSH_STEPS, PUSH_NOTE);
+  }
   return lines.join("\n");
 }
 
@@ -108,12 +132,13 @@ export type ResultEmailInput = {
   next: NextMatch | null;
   playUrl: string;
   unsubscribeUrl: string;
+  manageUrl?: string;
 };
 
 export function resultEmail(input: ResultEmailInput): EmailContent {
   const gained = input.pointsGained > 0;
   const subject = gained
-    ? `Tes pronos t'ont rapporté ${pts(input.pointsGained)} 🏀`
+    ? `Tu as marqué ${pts(input.pointsGained)} cette nuit 🏀`
     : "Le résultat de tes pronos de cette nuit";
   const paragraphs = [
     gained ? `Salut ${input.pseudo}, belle nuit : +${pts(input.pointsGained)}.` : `Salut ${input.pseudo}, pas de points cette nuit.`,
@@ -131,7 +156,7 @@ export function resultEmail(input: ResultEmailInput): EmailContent {
   if (input.next) paragraphs.push(`${when(input.next.kickoff) === "ce soir" ? "Ce soir" : "Cette nuit"} : ${input.next.label}, coup d'envoi à ${input.next.kickoff}.`);
   const rows = input.lines.map(resultLine);
   const buttonLabel = "Faire mon prono de ce soir";
-  const what = "tes résultats par e-mail";
+  const footerOptions = { unsubscribeUrl: input.unsubscribeUrl, manageUrl: input.manageUrl };
   return {
     subject,
     html: layout({
@@ -141,9 +166,9 @@ export function resultEmail(input: ResultEmailInput): EmailContent {
       rows,
       buttonLabel,
       buttonUrl: input.playUrl,
-      footer: footer(input.unsubscribeUrl, what, true),
+      footer: footer(footerOptions),
     }),
-    text: plain([...paragraphs, "", ...rows], buttonLabel, input.playUrl, input.unsubscribeUrl, true),
+    text: plain([...paragraphs, "", ...rows], buttonLabel, input.playUrl, footerOptions),
   };
 }
 
@@ -168,11 +193,11 @@ export function relanceEmail(input: RelanceEmailInput): EmailContent {
         "Valide ton compte pour jouer ce soir. Un clic suffit.",
       ];
   const buttonLabel = "Valider mon compte";
-  const note = `${footer(null, "")} Cet e-mail est le seul rappel pour valider ton compte ; sans validation, tes pronos seront effacés au bout de 7 jours.`;
+  const note = `${footer({ unsubscribeUrl: null })} Cet e-mail est le seul rappel pour valider ton compte ; sans validation, tes pronos seront effacés au bout de 7 jours.`;
   return {
     subject,
     html: layout({ preheader: paragraphs[0], title: "Ton compte t'attend", paragraphs, buttonLabel, buttonUrl: input.validateUrl, footer: note }),
-    text: plain([...paragraphs, "", "Sans validation, tes pronos seront effacés au bout de 7 jours."], buttonLabel, input.validateUrl, null),
+    text: plain([...paragraphs, "", "Sans validation, tes pronos seront effacés au bout de 7 jours."], buttonLabel, input.validateUrl, { unsubscribeUrl: null }),
   };
 }
 
@@ -186,6 +211,7 @@ export type WeeklyPopupEmailInput = {
   cta: string;
   playUrl: string;
   unsubscribeUrl: string;
+  manageUrl?: string;
 };
 
 export function weeklyPopupEmail(input: WeeklyPopupEmailInput): EmailContent {
@@ -194,7 +220,7 @@ export function weeklyPopupEmail(input: WeeklyPopupEmailInput): EmailContent {
   const rows = input.repli ? [] : input.sections.map((section) => `${section.heading} : ${section.text}`);
   if (input.cta) paragraphs.push(input.cta);
   const buttonLabel = "Faire mon prono de ce soir";
-  const what = "tes résultats par e-mail";
+  const footerOptions = { unsubscribeUrl: input.unsubscribeUrl, manageUrl: input.manageUrl };
   return {
     subject: input.titre,
     html: layout({
@@ -204,9 +230,9 @@ export function weeklyPopupEmail(input: WeeklyPopupEmailInput): EmailContent {
       rows,
       buttonLabel,
       buttonUrl: input.playUrl,
-      footer: footer(input.unsubscribeUrl, what),
+      footer: footer(footerOptions),
     }),
-    text: plain([...paragraphs, "", ...rows], buttonLabel, input.playUrl, input.unsubscribeUrl),
+    text: plain([...paragraphs, "", ...rows], buttonLabel, input.playUrl, footerOptions),
   };
 }
 
@@ -218,8 +244,11 @@ export type ReminderEmailInput = {
   homeSharePercent: number | null;
   homeAbbreviation: string;
   awayAbbreviation: string;
+  /** Autres matchs encore à pronostiquer ce soir (le rappel est unique par soir). */
+  others?: NextMatch[];
   playUrl: string;
   unsubscribeUrl: string;
+  manageUrl?: string;
 };
 
 export function reminderEmail(input: ReminderEmailInput): EmailContent {
@@ -233,19 +262,21 @@ export function reminderEmail(input: ReminderEmailInput): EmailContent {
       `Pour l'instant : ${input.homeSharePercent} % pour ${input.homeAbbreviation}, ${100 - input.homeSharePercent} % pour ${input.awayAbbreviation}.`
     );
   }
+  const rows = (input.others ?? []).map((match) => `Aussi : ${match.label}, coup d'envoi à ${match.kickoff}`);
   const buttonLabel = "Faire mon prono";
-  const what = "un rappel avant le match du soir";
+  const footerOptions = { unsubscribeUrl: input.unsubscribeUrl, manageUrl: input.manageUrl };
   return {
     subject,
     html: layout({
       preheader: paragraphs[0],
-      title: "Ton prono du jour",
+      title: "Ton prono du soir t'attend",
       paragraphs,
+      rows,
       buttonLabel,
       buttonUrl: input.playUrl,
-      footer: footer(input.unsubscribeUrl, what, true),
+      footer: footer(footerOptions),
     }),
-    text: plain(paragraphs, buttonLabel, input.playUrl, input.unsubscribeUrl, true),
+    text: plain([...paragraphs, ...(rows.length > 0 ? ["", ...rows] : [])], buttonLabel, input.playUrl, footerOptions),
   };
 }
 
@@ -253,7 +284,6 @@ const IOS_STEPS =
   "Sur iPhone : ouvre panierballon.fr dans Safari, touche Partager puis « Sur l'écran d'accueil ». Ouvre ensuite l'app depuis cette nouvelle icône et touche « Activer les notifications » en haut de l'Accueil.";
 const ANDROID_STEPS =
   "Sur Android ou ordinateur : touche « Activer les notifications » en haut de l'Accueil, puis « Autoriser ».";
-const NOTIF_HELP_WHAT = "des e-mails de Panier Ballon";
 
 export type NotifHelpEmailInput = {
   pseudo: string;
@@ -278,9 +308,9 @@ export function notifHelpEmail(input: NotifHelpEmailInput): EmailContent {
       paragraphs,
       buttonLabel,
       buttonUrl: input.appUrl,
-      footer: footer(input.unsubscribeUrl, NOTIF_HELP_WHAT),
+      footer: footer({ unsubscribeUrl: input.unsubscribeUrl, pushHelp: false }),
     }),
-    text: plain(paragraphs, buttonLabel, input.appUrl, input.unsubscribeUrl),
+    text: plain(paragraphs, buttonLabel, input.appUrl, { unsubscribeUrl: input.unsubscribeUrl, pushHelp: false }),
   };
 }
 
@@ -312,8 +342,8 @@ export function chatMessageEmail(input: ChatMessageEmailInput): EmailContent {
       paragraphs,
       buttonLabel,
       buttonUrl: input.chatUrl,
-      footer: footer(input.unsubscribeUrl, NOTIF_HELP_WHAT),
+      footer: footer({ unsubscribeUrl: input.unsubscribeUrl, pushHelp: false }),
     }),
-    text: plain(paragraphs, buttonLabel, input.chatUrl, input.unsubscribeUrl),
+    text: plain(paragraphs, buttonLabel, input.chatUrl, { unsubscribeUrl: input.unsubscribeUrl, pushHelp: false }),
   };
 }

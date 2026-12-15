@@ -23,14 +23,12 @@ export default async function WelcomePage() {
   const service = getServiceClient();
   const { data: profile } = await service
     .from("users")
-    .select("pseudo, status, age_confirmed_at, email_results_enabled, email_reminders_enabled")
+    .select("pseudo, status, age_confirmed_at")
     .eq("id", user.id)
     .maybeSingle<{
       pseudo: string;
       status: string;
       age_confirmed_at: string | null;
-      email_results_enabled: boolean;
-      email_reminders_enabled: boolean;
     }>();
   if (!profile) redirect("/login");
   if (profile.status === "PENDING") redirect(profile.age_confirmed_at === null ? "/choisir-pseudo" : "/login");
@@ -63,12 +61,7 @@ export default async function WelcomePage() {
       <div className={styles.brand}>
         <Image src="/brand/logo-horizontal.svg" alt="Panier Ballon" width={256} height={48} unoptimized className={styles.brandLogo} />
       </div>
-      <WelcomePanel
-        pseudo={profile.pseudo}
-        pronos={pronos}
-        initialResults={profile.email_results_enabled}
-        initialReminders={profile.email_reminders_enabled}
-      />
+      <WelcomePanel pseudo={profile.pseudo} pronos={pronos} />
     </main>
   );
 }

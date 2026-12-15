@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getServerClient } from "@/lib/supabase/server";
 import { toClientError } from "@/lib/actions/errors";
+import { emailPreferenceInput, emailPreferenceUpdate, type EmailCategory } from "@/lib/email/preferences";
 
 // Server actions du réglage "Rappels" (Profil, backlog "Rappels ciblés").
 // Contrairement aux autres actions de lib/actions/profile.ts (formulaires
@@ -51,20 +52,23 @@ export async function updateRecapPreference(enabled: boolean): Promise<ActionRes
   return { success: true };
 }
 
-/** Interrupteurs e-mail (1B) : résultats du matin et rappel du soir. Indépendants
- *  du canal push, et coupables aussi sans connexion via le lien de désinscription. */
-export async function updateEmailPreference(
-  kind: "results" | "reminders",
-  enabled: boolean
-): Promise<ActionResult> {
+/** Interrupteurs e-mail : rappels, résultats, chat, nouvelles compétitions. Le joueur
+ *  ne modifie que sa propre ligne (id = session, RLS en plus). Coupables aussi sans
+ *  connexion via le lien de désinscription. */
+export async function updateEmailPreference(category: EmailCategory, enabled: boolean): Promise<ActionResult> {
+  const parsed = emailPreferenceInput.safeParse({ category, enabled });
+  if (!parsed.success) return { success: false, error: "Réglage inconnu." };
+
   const supabase = await getServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Session expirée." };
 
-  const column = kind === "results" ? "email_results_enabled" : "email_reminders_enabled";
-  const { error } = await supabase.from("users").update({ [column]: enabled }).eq("id", user.id);
+  const { error } = await supabase
+    .from("users")
+    .update(emailPreferenceUpdate(parsed.data.category, parsed.data.enabled))
+    .eq("id", user.id);
 
   if (error) return { success: false, error: toClientError("updateEmailPreference", error) };
 

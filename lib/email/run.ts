@@ -8,19 +8,24 @@ import { loadCompetitionRecap, loadUpcomingMatches } from "@/lib/recaps/load";
 import { dailyPeriod, recapBoundaryIso } from "@/lib/recaps/period";
 import { kickoffHour } from "@/lib/recaps/text";
 import { getTrashTalkArticles } from "@/lib/recaps/trashtalkFeed";
+import { hasActivePush, reminderCoveredByPush, resultCoveredByPush } from "./channel";
+import { isReminderDue, isResultWindow } from "./schedule";
 import { sendEmail, siteUrl, unsubscribeUrl, type OutgoingEmail } from "./send";
 import { relanceEmail, reminderEmail, resultEmail, type EmailContent, type NextMatch, type ResultLine } from "./templates";
 import { createUnsubscribeToken } from "./unsubscribe";
 
-// Envois planifiés (1B) : résultat du matin, relance unique, rappel du soir.
-// Appelé par /api/emails (crons Vercel). Règle produit : un seul e-mail par
-// jour et par personne, imposée par la contrainte unique de `email_log`.
-// La ligne est RÉSERVÉE avant l'envoi (deux passages simultanés ne peuvent pas
-// envoyer deux fois) et supprimée si l'envoi échoue (le passage suivant réessaie).
+// Envois planifiés : résultat du matin, relance unique, rappel du soir.
+// Appelé toutes les 15 minutes par /api/emails?kind=tick (workflow GitHub
+// `emails.yml`) ; chaque type décide seul s'il est dû (horaires dans schedule.ts).
 //
-// Heure : résultat et relance partent à 10h Paris, comme les récaps push. Le
-// match du jour n'est publié qu'à 10h et les résultats ne sont fiables qu'à ce
-// moment-là (plan initial : ~8h). Le rappel part à partir de 18h Paris.
+// Idempotence : `email_log` porte une ligne par (joueur, type, clé). La ligne
+// est RÉSERVÉE avant l'envoi (deux passages simultanés ne peuvent pas envoyer
+// deux fois) et supprimée si l'envoi échoue (le passage suivant réessaie).
+// Clés : RESULT = date Paris du matin ; REMINDER = date Paris du soir ;
+// RELANCE = '' (une seule dans la vie du compte). Aucune adresse dans les logs.
+//
+// Push actif (channel.ts) : un joueur dont le push couvre l'événement ne reçoit
+// pas l'e-mail.
 
 export type EmailKind = "RESULT" | "RELANCE" | "REMINDER";
 
@@ -30,6 +35,8 @@ export type EmailRunResult = {
   candidates: number;
   sent: number;
   failed: number;
+  /** Joueurs écartés parce que leur push actif remplace l'e-mail. */
+  coveredByPush?: number;
   dryRun?: boolean;
   /** Dry-run seulement : sujets des premiers e-mails qui seraient envoyés. */
   preview?: string[];
@@ -38,30 +45,66 @@ export type EmailRunResult = {
 type Options = { force?: boolean; onlyUserId?: string; dryRun?: boolean };
 
 const MAX_DELAY_MS = 3 * 60 * 60 * 1000;
-const REMINDER_FIRST_HOUR = 18;
-const REMINDER_LAST_HOUR = 21; // exclu
 const REMINDER_HORIZON_MS = 12 * 60 * 60 * 1000;
 const RELANCE_LOOKBACK_MS = 48 * 60 * 60 * 1000;
 /** Pas de pourcentage sous ce nombre de pronos (plan §1.5 : pas de chiffre sur un échantillon trop petit). */
 const MIN_VOTES_FOR_SHARE = 10;
 const PREVIEW_SIZE = 3;
+const UTM_BASE = "utm_source=email&utm_medium=transactional";
 
-function parisHour(ms: number): number {
-  const part = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" })
-    .formatToParts(new Date(ms))
-    .find((p) => p.type === "hour");
-  return Number(part?.value ?? 0);
+/** Lien profond sans donnée personnelle, avec suivi de campagne. */
+export function campaignUrl(path: string, campaign: "prono_reminder" | "results" | "chat_digest"): string {
+  return `${siteUrl()}${path}?${UTM_BASE}&utm_campaign=${campaign}`;
 }
 
 function skipReason(kind: EmailKind, nowMs: number): string | null {
-  if (kind === "REMINDER") {
-    const hour = parisHour(nowMs);
-    return hour >= REMINDER_FIRST_HOUR && hour < REMINDER_LAST_HOUR ? null : "hors de la plage 18h-21h (Paris)";
-  }
+  if (kind === "REMINDER") return null; // décidé match par match (isReminderDue)
+  if (kind === "RESULT") return isResultWindow(nowMs) ? null : "hors de la plage 9h-12h (Paris)";
   const boundaryMs = Date.parse(recapBoundaryIso(parisDateKey(nowMs)));
   if (nowMs < boundaryMs) return "avant 10h (Paris)";
   if (nowMs > boundaryMs + MAX_DELAY_MS) return "trop tard dans la journée";
   return null;
+}
+
+/** Le calcul de la nuit est-il terminé ? Renvoie la raison de l'attente, ou null si prêt. Pur. */
+export function nightNotReadyReason(matchStatuses: string[], unscoredPredictions: number): string | null {
+  if (matchStatuses.some((status) => status === "SCHEDULED" || status === "IN_PROGRESS")) {
+    return "des matchs de la nuit ne sont pas finis";
+  }
+  if (unscoredPredictions > 0) return "le calcul des points n'est pas terminé";
+  return null;
+}
+
+async function resultsNotReadyReason(
+  service: SupabaseClient,
+  competitionId: string,
+  startIso: string,
+  endIso: string
+): Promise<string | null> {
+  const { data: matchesData, error } = await service
+    .from("matches")
+    .select("id, status")
+    .eq("competition_id", competitionId)
+    .gte("scheduled_at", startIso)
+    .lt("scheduled_at", endIso);
+  if (error) throw new Error(`Lecture des matchs de la nuit : ${error.message}`);
+  const matches = (matchesData ?? []) as { id: string; status: string }[];
+  const finishedIds = matches.filter((match) => match.status === "FINISHED").map((match) => match.id);
+  let unscored = 0;
+  if (finishedIds.length > 0) {
+    const { count, error: unscoredError } = await service
+      .from("match_predictions")
+      .select("match_id", { count: "exact", head: true })
+      .in("match_id", finishedIds)
+      .neq("status", "DRAFT")
+      .is("scored_at", null);
+    if (unscoredError) throw new Error(`Lecture des pronos non calculés : ${unscoredError.message}`);
+    unscored = count ?? 0;
+  }
+  return nightNotReadyReason(
+    matches.map((match) => match.status),
+    unscored
+  );
 }
 
 async function emailAddress(service: SupabaseClient, userId: string): Promise<string | null> {
@@ -73,6 +116,7 @@ async function emailAddress(service: SupabaseClient, userId: string): Promise<st
 async function deliver(
   service: SupabaseClient,
   kind: EmailKind,
+  refKey: string,
   sendDate: string,
   items: { userId: string; build: (email: string) => { content: EmailContent; scope: "results" | "reminders" | null } | null }[],
   dryRun: boolean
@@ -92,27 +136,34 @@ async function deliver(
     }
     const { error: reserveError } = await service
       .from("email_log")
-      .insert({ user_id: item.userId, kind, send_date: sendDate });
-    // Violation d'unicité : déjà servi aujourd'hui (ou relance déjà envoyée).
+      .insert({ user_id: item.userId, kind, ref_key: refKey, send_date: sendDate, status: "RESERVED" });
+    // Violation d'unicité : déjà servi pour cette clé (ou relance déjà envoyée).
     if (reserveError) continue;
     try {
       const outgoing: OutgoingEmail = { to: address, ...built.content };
       const providerId = await sendEmail(outgoing, built.scope ? { userId: item.userId, scope: built.scope } : null);
-      await service.from("email_log").update({ provider_id: providerId }).eq("user_id", item.userId).eq("send_date", sendDate);
+      await service
+        .from("email_log")
+        .update({ provider_id: providerId, status: "SENT" })
+        .eq("user_id", item.userId)
+        .eq("kind", kind)
+        .eq("ref_key", refKey);
       sent += 1;
     } catch (error) {
       console.error(`runEmails ${kind} : envoi en échec —`, error instanceof Error ? error.message : error);
-      await service.from("email_log").delete().eq("user_id", item.userId).eq("send_date", sendDate);
+      await service.from("email_log").delete().eq("user_id", item.userId).eq("kind", kind).eq("ref_key", refKey);
       failed += 1;
     }
   }
   return { sent, failed, preview };
 }
 
-async function alreadyEmailedToday(service: SupabaseClient, sendDate: string): Promise<Set<string>> {
-  const { data } = await service.from("email_log").select("user_id").eq("send_date", sendDate);
+async function alreadyEmailed(service: SupabaseClient, kind: EmailKind, refKey: string): Promise<Set<string>> {
+  const { data } = await service.from("email_log").select("user_id").eq("kind", kind).eq("ref_key", refKey);
   return new Set((data ?? []).map((row) => row.user_id as string));
 }
+
+type EligibleUser = { id: string; pseudo: string; recap_enabled: boolean };
 
 export async function runEmails(kind: EmailKind, nowMs: number = Date.now(), options: Options = {}): Promise<EmailRunResult> {
   const base = { kind, candidates: 0, sent: 0, failed: 0, ...(options.dryRun ? { dryRun: true } : {}) };
@@ -134,62 +185,102 @@ export async function runEmails(kind: EmailKind, nowMs: number = Date.now(), opt
   if (competitionError) throw new Error(`Lecture de la compétition : ${competitionError.message}`);
   if (!competition) return { ...base, skipped: "aucune compétition active" };
 
-  let usersQuery = service
-    .from("users")
-    .select("id, pseudo")
-    .eq("status", "ACTIVE")
-    .eq(kind === "RESULT" ? "email_results_enabled" : "email_reminders_enabled", true);
-  if (options.onlyUserId) usersQuery = usersQuery.eq("id", options.onlyUserId);
-  const { data: usersData } = await usersQuery;
-  const done = await alreadyEmailedToday(service, sendDate);
-  const users = ((usersData ?? []) as { id: string; pseudo: string }[]).filter((user) => !done.has(user.id));
-  if (users.length === 0) return base;
-
   const [upcoming, teams] = await Promise.all([loadUpcomingMatches(service, competition.id, nowMs), getAllTeams()]);
   const abbreviationById = new Map(teams.map((team) => [team.id, team.abbreviation]));
   const labelOf = (match: { homeTeamId: string; awayTeamId: string }) =>
     `${abbreviationById.get(match.homeTeamId) ?? "?"} - ${abbreviationById.get(match.awayTeamId) ?? "?"}`;
-  const playUrl = `${siteUrl()}/play`;
+
+  // Éligibles : actifs, préférence de la catégorie activée, pas déjà servis pour cette clé.
+  async function eligibleUsers(): Promise<EligibleUser[]> {
+    let usersQuery = service
+      .from("users")
+      .select("id, pseudo, recap_enabled")
+      .eq("status", "ACTIVE")
+      .eq(kind === "RESULT" ? "email_results_enabled" : "email_reminders_enabled", true);
+    if (options.onlyUserId) usersQuery = usersQuery.eq("id", options.onlyUserId);
+    const { data } = await usersQuery;
+    const done = await alreadyEmailed(service, kind, sendDate);
+    return ((data ?? []) as EligibleUser[]).filter((user) => !done.has(user.id));
+  }
 
   if (kind === "REMINDER") {
-    const tonight = upcoming.matches.find((match) => Date.parse(match.scheduledAt) - nowMs <= REMINDER_HORIZON_MS);
-    if (!tonight) return { ...base, skipped: "pas de match dans les 12 prochaines heures" };
-    let homeShare: number | null = null;
-    const { data: counts } = await service.rpc("home_match_vote_counts", { p_match_ids: [tonight.id] });
-    const row = ((counts ?? []) as { total: number; home_votes: number }[])[0];
-    if (row && row.total >= MIN_VOTES_FOR_SHARE) homeShare = Math.round((row.home_votes / row.total) * 100);
-    const targets = users.filter((user) => !(upcoming.predictedByUser.get(user.id) ?? new Set()).has(tonight.id));
+    const horizon = upcoming.matches.filter((match) => Date.parse(match.scheduledAt) - nowMs <= REMINDER_HORIZON_MS);
+    // `force` (essai manuel) : tout match de l'horizon est « dû », sans attendre l'heure cible.
+    const due = options.force ? horizon : horizon.filter((match) => isReminderDue(Date.parse(match.scheduledAt), nowMs));
+    if (due.length === 0) return { ...base, skipped: "aucun rappel dû à cette heure" };
+    const users = await eligibleUsers();
+    if (users.length === 0) return base;
+
+    const activePush = await hasActivePush(service, users.map((user) => user.id));
+    const reachable = users.filter((user) => !reminderCoveredByPush({ activePush: activePush.has(user.id) }));
+    const coveredByPush = users.length - reachable.length;
+
+    const dueIds = new Set(due.map((match) => match.id));
+    const planned = reachable.flatMap((user) => {
+      const predicted = upcoming.predictedByUser.get(user.id) ?? new Set<string>();
+      const missing = horizon.filter((match) => !predicted.has(match.id));
+      const lead = missing.find((match) => dueIds.has(match.id));
+      return lead ? [{ user, lead, missing }] : [];
+    });
+    if (planned.length === 0) return { ...base, coveredByPush };
+
+    const leadIds = [...new Set(planned.map((entry) => entry.lead.id))];
+    const { data: counts } = await service.rpc("home_match_vote_counts", { p_match_ids: leadIds });
+    const shareByMatch = new Map<string, number>();
+    for (const row of (counts ?? []) as { match_id: string; total: number; home_votes: number }[]) {
+      if (row.total >= MIN_VOTES_FOR_SHARE) shareByMatch.set(row.match_id, Math.round((row.home_votes / row.total) * 100));
+    }
+    const playUrl = campaignUrl("/play", "prono_reminder");
+    const manageUrl = `${siteUrl()}/profile/notifications`;
+
     const result = await deliver(
       service,
       kind,
       sendDate,
-      targets.map((user) => ({
+      sendDate,
+      planned.map(({ user, lead, missing }) => ({
         userId: user.id,
         build: () => ({
           scope: "reminders" as const,
           content: reminderEmail({
             pseudo: user.pseudo,
-            matchLabel: labelOf(tonight),
-            kickoff: kickoffHour(tonight.scheduledAt),
-            homeSharePercent: homeShare,
-            homeAbbreviation: abbreviationById.get(tonight.homeTeamId) ?? "?",
-            awayAbbreviation: abbreviationById.get(tonight.awayTeamId) ?? "?",
+            matchLabel: labelOf(lead),
+            kickoff: kickoffHour(lead.scheduledAt),
+            homeSharePercent: shareByMatch.get(lead.id) ?? null,
+            homeAbbreviation: abbreviationById.get(lead.homeTeamId) ?? "?",
+            awayAbbreviation: abbreviationById.get(lead.awayTeamId) ?? "?",
+            others: missing
+              .filter((match) => match.id !== lead.id)
+              .map((match) => ({ label: labelOf(match), kickoff: kickoffHour(match.scheduledAt) })),
             playUrl,
+            manageUrl,
             unsubscribeUrl: unsubscribeUrl(user.id, "reminders"),
           }),
         }),
       })),
       dryRun
     );
-    return { ...base, candidates: targets.length, ...result };
+    return { ...base, candidates: planned.length, coveredByPush, ...result };
   }
 
-  // RESULT
+  // RESULT : attend que la nuit soit entièrement calculée.
   const boundaryMs = Date.parse(recapBoundaryIso(sendDate));
   const period = { ...dailyPeriod(nowMs), endIso: new Date(boundaryMs).toISOString(), inProgress: false };
+  if (!options.force) {
+    const waiting = await resultsNotReadyReason(service, competition.id, period.startIso, period.endIso);
+    if (waiting) return { ...base, skipped: waiting };
+  }
+  const users = await eligibleUsers();
+  if (users.length === 0) return base;
+  const activePush = await hasActivePush(service, users.map((user) => user.id));
+  const reachable = users.filter(
+    (user) => !resultCoveredByPush({ activePush: activePush.has(user.id), recapEnabled: user.recap_enabled })
+  );
+  const coveredByPush = users.length - reachable.length;
+
   const recap = await loadCompetitionRecap(service, competition.id, period, getTrashTalkArticles);
-  const played = users.filter((user) => personalRecap(recap, user.id)?.played);
-  if (played.length === 0) return base;
+  const played = reachable.filter((user) => personalRecap(recap, user.id)?.played);
+  if (played.length === 0) return { ...base, coveredByPush };
 
   const nightLabel = new Map(recap.nightMatches.map((match) => [match.id, match.label]));
   const { data: predictionRows } =
@@ -220,9 +311,12 @@ export async function runEmails(kind: EmailKind, nowMs: number = Date.now(), opt
     linesByUser.set(row.user_id, list);
   }
 
+  const playUrl = campaignUrl("/play", "results");
+  const manageUrl = `${siteUrl()}/profile/notifications`;
   const result = await deliver(
     service,
     kind,
+    sendDate,
     sendDate,
     played.map((user) => ({
       userId: user.id,
@@ -242,6 +336,7 @@ export async function runEmails(kind: EmailKind, nowMs: number = Date.now(), opt
             lines: linesByUser.get(user.id) ?? [],
             next,
             playUrl,
+            manageUrl,
             unsubscribeUrl: unsubscribeUrl(user.id, "results"),
           }),
         };
@@ -249,7 +344,7 @@ export async function runEmails(kind: EmailKind, nowMs: number = Date.now(), opt
     })),
     dryRun
   );
-  return { ...base, candidates: played.length, ...result };
+  return { ...base, candidates: played.length, coveredByPush, ...result };
 }
 
 async function runRelance(
@@ -291,6 +386,7 @@ async function runRelance(
   const result = await deliver(
     service,
     "RELANCE",
+    "",
     sendDate,
     targets.map((user) => ({
       userId: user.id,

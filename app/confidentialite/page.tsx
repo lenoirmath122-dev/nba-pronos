@@ -122,6 +122,17 @@ export default async function ConfidentialitePage() {
             </li>
             <li className={styles.listItem}>
               <span>
+                <strong>E-mails de jeu</strong> — rappels de pronos, résultats du matin et récap du chat, envoyés
+                à l&apos;adresse de votre compte tant que vous n&apos;avez pas activé les notifications push (qui
+                les remplacent) ou désactivé ces e-mails. Vous les réglez dans Profil › Notifications, ou en un
+                clic depuis le lien présent dans chaque e-mail. Les annonces de nouvelles compétitions ne sont
+                envoyées que si vous les avez demandées, et nous conservons la date de cette demande. Nous
+                gardons un journal des envois (sans l&apos;adresse), pour ne jamais envoyer deux fois le même
+                e-mail.
+              </span>
+            </li>
+            <li className={styles.listItem}>
+              <span>
                 <strong>Actions des administrateurs</strong> (validation de pronos, changements de rôle...) —
                 traçabilité des décisions (intérêt légitime), conservées tant que le compte concerné est actif.
               </span>
@@ -172,6 +183,12 @@ export default async function ConfidentialitePage() {
                 personnalisés, et rédaction du texte hebdomadaire humoristique. Le texte que vous saisissez pour
                 un prono personnalisé, et, pour le texte hebdomadaire, votre pseudo avec le texte de certains de
                 vos pronos (sauf si vous avez demandé à ne pas être cité).
+              </span>
+            </li>
+            <li className={styles.listItem}>
+              <span>
+                <strong>Resend</strong> — envoi des e-mails de jeu (rappels, résultats, récap du chat). Votre
+                adresse e-mail et le contenu de l&apos;e-mail.
               </span>
             </li>
             <li className={styles.listItem}>
