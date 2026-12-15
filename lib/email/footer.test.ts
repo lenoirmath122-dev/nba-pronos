@@ -56,8 +56,8 @@ describe("migration 20261218090000_email_notifications.sql", () => {
   const sql = readFileSync("supabase/migrations/20261218090000_email_notifications.sql", "utf8");
   const live = sql.split("\n").filter((line) => !line.trimStart().startsWith("--")).join("\n");
 
-  it("respecte le refus explicite et ne crée aucun opt-in news", () => {
-    expect(live).toContain("set email_reminders_enabled = email_results_enabled");
+  it("respecte le refus explicite, garde un rappel activé volontairement et ne crée aucun opt-in news", () => {
+    expect(live).toContain("set email_reminders_enabled = email_reminders_enabled or email_results_enabled");
     expect(live).toContain("email_chat_enabled = email_results_enabled");
     expect(live).toContain("add column if not exists email_news_enabled boolean not null default false");
     expect(live).not.toMatch(/update public\.users[^;]*email_news_enabled\s*=\s*true/);

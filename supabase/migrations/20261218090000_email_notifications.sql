@@ -25,8 +25,10 @@ alter table public.users
 -- recap_enabled = false hérité) : on le respecte pour TOUTES les catégories.
 -- Les autres comptes passent à true (le défaut des rappels était false).
 -- Aucun opt-in « news » n'est créé : email_news_enabled reste false pour tous.
+-- Exception : `email_reminders_enabled = true` était un choix volontaire (le
+-- défaut était false) ; on le garde même si les résultats sont refusés.
 update public.users
-set email_reminders_enabled = email_results_enabled,
+set email_reminders_enabled = email_reminders_enabled or email_results_enabled,
     email_chat_enabled = email_results_enabled;
 
 alter table public.users alter column email_reminders_enabled set default true;
