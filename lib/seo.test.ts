@@ -4,22 +4,24 @@ import sitemap from "@/app/sitemap";
 import { metadata as homeMetadata } from "@/app/(public)/page";
 import { DEFAULT_DESCRIPTION, HOME_TITLE, SITE_URL, TAGLINE, pageMetadata } from "./seo";
 
-// Décision du 05/10/2026 : le mot « pari(s) » est voulu dans les métadonnées
-// (référencement), toujours accompagné de « argent réel » pour lever toute
-// ambiguïté (point de vigilance ANJ du cadrage business).
+// 15/12/2026 (trafic publicitaire) : plus aucun « pari(s) » dans les
+// métadonnées, la gratuité et « sans argent réel » toujours dits. Remplace la
+// décision du 05/10/2026 qui voulait « paris » pour le référencement.
 const WORD = /(?<![\p{L}])paris?(?![\p{L}])/iu;
 
 describe("seo", () => {
-  it("les textes de référence disent « paris » ET « sans argent réel »", () => {
-    expect(DEFAULT_DESCRIPTION).toMatch(WORD);
-    expect(HOME_TITLE).toMatch(WORD);
+  it("les textes de référence disent « gratuit » et « sans argent réel », jamais « paris »", () => {
+    for (const text of [DEFAULT_DESCRIPTION, HOME_TITLE, TAGLINE]) {
+      expect(text).not.toMatch(WORD);
+      expect(text).toMatch(/gratuit/i);
+    }
     for (const text of [DEFAULT_DESCRIPTION, TAGLINE]) {
       expect(text).toMatch(/argent réel/i);
     }
   });
 
-  it("les métadonnées de la page d'accueil contiennent le mot « paris »", () => {
-    expect(JSON.stringify(homeMetadata)).toMatch(WORD);
+  it("les métadonnées de la page d'accueil ne contiennent pas le mot « paris »", () => {
+    expect(JSON.stringify(homeMetadata)).not.toMatch(WORD);
   });
 
   it("pageMetadata pose la canonique, l'url OG et les images", () => {
