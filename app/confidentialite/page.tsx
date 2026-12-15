@@ -66,13 +66,13 @@ export default async function ConfidentialitePage() {
             </li>
             <li className={styles.listItem}>
               <span>
-                <strong>Vos pronostics</strong> (paris, résultats, statuts) — le cœur du service (exécution du
+                <strong>Vos pronostics</strong> (pronos de match, pronos perso, résultats, statuts) — le cœur du service (exécution du
                 contrat), conservés tant que votre compte est actif.
               </span>
             </li>
             <li className={styles.listItem}>
               <span>
-                <strong>Le texte libre de vos paris personnalisés</strong> — structuré automatiquement par une
+                <strong>Le texte libre de vos pronos personnalisés</strong> — structuré automatiquement par une
                 intelligence artificielle (Anthropic/Claude) pour calculer une probabilité (exécution du
                 contrat), conservé tant que votre compte est actif.
               </span>
@@ -80,11 +80,11 @@ export default async function ConfidentialitePage() {
             <li className={styles.listItem}>
               <span>
                 <strong>Le texte hebdomadaire humoristique</strong> — chaque semaine, une intelligence artificielle
-                (Anthropic/Claude) rédige un court texte à partir du texte de certains paris et du pseudo des
+                (Anthropic/Claude) rédige un court texte à partir du texte de certains pronos et du pseudo des
                 joueurs concernés ; un administrateur le relit avant publication (intérêt légitime : animer le
                 jeu). Vous pouvez demander à ne pas y être cité depuis votre profil : l&apos;effet est
                 rétroactif, vous y apparaissez alors comme « un joueur discret ». Si vous supprimez votre compte,
-                vous n&apos;y êtes plus nommé (« un ancien joueur »). Les textes de paris retenus pour la
+                vous n&apos;y êtes plus nommé (« un ancien joueur »). Les textes de pronos retenus pour la
                 rédaction sont conservés tant que votre compte est actif ; le texte publié est conservé sans
                 lien vers vous une fois votre compte supprimé.
               </span>
@@ -122,7 +122,7 @@ export default async function ConfidentialitePage() {
             </li>
             <li className={styles.listItem}>
               <span>
-                <strong>Actions des administrateurs</strong> (validation de paris, changements de rôle...) —
+                <strong>Actions des administrateurs</strong> (validation de pronos, changements de rôle...) —
                 traçabilité des décisions (intérêt légitime), conservées tant que le compte concerné est actif.
               </span>
             </li>
@@ -168,10 +168,10 @@ export default async function ConfidentialitePage() {
             </li>
             <li className={styles.listItem}>
               <span>
-                <strong>Anthropic (Claude)</strong> — structuration automatique par IA du texte de vos paris
+                <strong>Anthropic (Claude)</strong> — structuration automatique par IA du texte de vos pronos
                 personnalisés, et rédaction du texte hebdomadaire humoristique. Le texte que vous saisissez pour
-                un pari personnalisé, et, pour le texte hebdomadaire, votre pseudo avec le texte de certains de
-                vos paris (sauf si vous avez demandé à ne pas être cité).
+                un prono personnalisé, et, pour le texte hebdomadaire, votre pseudo avec le texte de certains de
+                vos pronos (sauf si vous avez demandé à ne pas être cité).
               </span>
             </li>
             <li className={styles.listItem}>
@@ -182,7 +182,7 @@ export default async function ConfidentialitePage() {
             </li>
           </ul>
           <p className={styles.note}>
-            Anthropic est une société américaine — le texte de vos paris personnalisés lui est transmis pour être
+            Anthropic est une société américaine — le texte de vos pronos personnalisés lui est transmis pour être
             analysé, ce qui constitue un transfert hors de l&apos;Union européenne. Ce transfert est encadré par
             les clauses contractuelles types (SCC) de la Commission européenne, intégrées par défaut aux
             conditions commerciales d&apos;Anthropic.

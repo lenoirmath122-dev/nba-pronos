@@ -118,7 +118,7 @@ export function PushPrompt({ preference }: PushPromptProps) {
     variant === "device" ? "Notifications inactives sur ce téléphone" : "Ne rate plus un match";
   const text =
     variant === "enable"
-      ? "Active les rappels pour être prévenu avant la fin des pronos et des paris."
+      ? "Active les rappels pour être prévenu avant la fin des pronos et des pronos perso."
       : variant === "device"
         ? "Elles sont activées sur ton compte, mais pas encore sur cet appareil."
         : "Pour recevoir les rappels sur iPhone, ajoute Panier Ballon à ton écran d'accueil (bouton Partager, puis « Sur l'écran d'accueil ») et ouvre l'app depuis là.";

@@ -46,7 +46,7 @@ export async function BracketEntry() {
     if (isNearDeadline && data.deadline) lines.push(deadlineLabel(data.deadline));
   }
   if (remainingSeriesBets.length > 0) {
-    lines.push(`${remainingSeriesBets.length} pari${remainingSeriesBets.length > 1 ? "s" : ""} série`);
+    lines.push(`${remainingSeriesBets.length} prono${remainingSeriesBets.length > 1 ? "s" : ""} série`);
   }
 
   // Pastille (04/10/2026, p3-4 — retour de l'alpha) : même décompte que la

@@ -13,10 +13,10 @@ import styles from "./LeaderboardLensTabs.module.css";
 // déplié d'une ligne.
 
 const LENSES: { key: SortKey; label: string; caption: string }[] = [
-  { key: "total", label: "Général", caption: "Matchs + bracket + paris" },
+  { key: "total", label: "Général", caption: "Matchs + bracket + pronos perso" },
   // Vue Matchs = pronos de matchs + paris (05/12/2026), tri dédié
   // `matchesBets` : la colonne Matchs du desktop garde son tri seul.
-  { key: "matchesBets", label: "Matchs", caption: "Pronos de matchs + paris" },
+  { key: "matchesBets", label: "Matchs", caption: "Pronos de matchs + pronos perso" },
   { key: "bracket", label: "Bracket", caption: "Points du bracket" },
 ];
 

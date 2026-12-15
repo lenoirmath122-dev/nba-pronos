@@ -34,7 +34,7 @@ export function ValidatedBetsWatcher({ bets }: { bets: AdminValidatedBet[] }) {
       await saveSeenState(VALIDATED_BETS_SEEN_KEY, unseen[unseen.length - 1].validatedAt);
       if (cancelled) return;
       showValidated({
-        title: unseen.length > 1 ? `${unseen.length} paris validés` : "Pari validé",
+        title: unseen.length > 1 ? `${unseen.length} pronos validés` : "Prono validé",
         items: unseen.map((bet) => bet.description),
         note: unseen.length > 1 ? "Validés par l'admin, ils sont en jeu." : "Validé par l'admin, il est en jeu.",
       });

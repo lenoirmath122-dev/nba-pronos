@@ -130,7 +130,7 @@ export function InlineBetForm({
   // Pari déjà posé mais dans un statut non éditable ici (VALIDATED/WON/LOST) :
   // lecture seule, pas de ré-ouverture inline.
   if (hasBet && !myBet) {
-    const disabledLabel = `Pari déjà posé sur cette ${scope === "SERIES" ? "série" : "match"}`;
+    const disabledLabel = `Prono déjà posé sur cette ${scope === "SERIES" ? "série" : "match"}`;
     if (compactTrigger) {
       return (
         <span className={styles.triggerIconDisabled} aria-label={disabledLabel}>
@@ -146,7 +146,7 @@ export function InlineBetForm({
   }
 
   if (!isOpen) {
-    const openLabel = myBet ? "Modifier le pari" : triggerLabel;
+    const openLabel = myBet ? "Modifier le prono" : triggerLabel;
     if (compactTrigger) {
       // Style "négatif" (20/09/2026, demandé par l'utilisateur) quand un pari
       // est déjà noté sur ce match : reste cliquable (édition du brouillon/
@@ -244,7 +244,7 @@ export function InlineBetForm({
     setError(null);
     startTransition(async () => {
       const result = await withdrawBet(myBet.betId);
-      if (result.success) showToast("Pari repassé en brouillon");
+      if (result.success) showToast("Prono repassé en brouillon");
       else setError(result.error);
     });
   }
@@ -256,7 +256,7 @@ export function InlineBetForm({
           <label htmlFor={descriptionId} className={styles.fieldLabel}>
             Énoncé
           </label>
-          <RuleHelpButton title="Bien rédiger un pari" label="Aide pour rédiger un pari">
+          <RuleHelpButton title="Bien rédiger un prono" label="Aide pour rédiger un prono">
             <BetWritingTips />
           </RuleHelpButton>
         </div>
@@ -281,7 +281,7 @@ export function InlineBetForm({
       <div className={styles.analyzing} role="status" aria-live="polite">
         <Spinner size="md" />
         <div>
-          <p className={styles.analyzingTitle}>Analyse de ton pari en cours…</p>
+          <p className={styles.analyzingTitle}>Analyse de ton prono en cours…</p>
           <p className={styles.analyzingHint}>Calcul de ta probabilité de gagner, quelques secondes.</p>
         </div>
       </div>
@@ -326,7 +326,7 @@ export function InlineBetForm({
               {isPending ? (
                 <span className={styles.primaryPending}>
                   <Spinner size="sm" />
-                  Analyse du pari…
+                  Analyse du prono…
                 </span>
               ) : isSubmittedBet ? (
                 "Soumettre les modifications"
@@ -355,7 +355,7 @@ export function InlineBetForm({
 
   if (presentation === "modal") {
     return (
-      <ModalDialog title={myBet ? "Modifier le pari" : "Proposer un pari"} onClose={() => setIsOpen(false)}>
+      <ModalDialog title={myBet ? "Modifier le prono" : "Proposer un prono"} onClose={() => setIsOpen(false)}>
         <div className={styles.formModal}>
           {remainingHint && !myBet && <p className={styles.remainingHint}>{remainingHint}</p>}
           {fields}

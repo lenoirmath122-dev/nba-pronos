@@ -31,7 +31,7 @@ const STEPS = [
 ];
 
 const MORE = [
-  { title: "Paris perso", text: "Invente tes propres paris sur un match ou une série." },
+  { title: "Pronos perso", text: "Invente tes propres pronos sur un match ou une série." },
   { title: "Ligues entre amis", text: "Crée ta ligue privée et défie ta bande." },
   { title: "NBA Cup", text: "La coupe en décembre : bracket et pronos de groupes." },
 ];

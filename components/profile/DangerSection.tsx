@@ -10,7 +10,7 @@ export function DangerSection({ pseudo, error }: { pseudo: string; error?: strin
         </p>
       )}
       <p className={styles.fieldLabel}>
-        Supprimer ton compte efface définitivement ton profil, tes paris, tes pronostics, tes messages de chat et tes
+        Supprimer ton compte efface définitivement ton profil, tes pronos perso, tes pronostics, tes messages de chat et tes
         signalements. Cette action est irréversible.
       </p>
       <form action={deleteAccountFormAction} className={styles.dangerForm}>

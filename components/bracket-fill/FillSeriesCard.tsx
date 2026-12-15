@@ -202,7 +202,7 @@ export function FillSeriesCard({
           <div className={styles.seriesBet}>
             {series.round !== "ROUND_1" && series.realTeamA && series.realTeamB && (
               <p className={styles.seriesBetLabel}>
-                Pari : {series.realTeamA.abbreviation} vs {series.realTeamB.abbreviation}
+                Prono : {series.realTeamA.abbreviation} vs {series.realTeamB.abbreviation}
               </p>
             )}
             <InlineBetForm
@@ -210,13 +210,13 @@ export function FillSeriesCard({
               matchId={null}
               seriesId={series.seriesId}
               hasBet={series.hasBet}
-              triggerLabel="Proposer un pari"
+              triggerLabel="Proposer un prono"
               myBet={series.myBet}
               presentation="modal"
             />
           </div>
         ) : (
-          <p className={styles.pending}>Pari série : équipes réelles pas encore connues.</p>
+          <p className={styles.pending}>Prono série : équipes réelles pas encore connues.</p>
         ))}
     </div>
   );

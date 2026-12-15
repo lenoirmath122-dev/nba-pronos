@@ -188,7 +188,7 @@ export function BetForm(props: BetFormProps) {
     startTransition(async () => {
       const result = await withdrawBet(props.bet.betId);
       if (result.success) {
-        showToast("Pari repassé en brouillon");
+        showToast("Prono repassé en brouillon");
         router.back();
       } else {
         setError(result.error);
@@ -209,16 +209,16 @@ export function BetForm(props: BetFormProps) {
   return (
     <div className={styles.form}>
       {props.mode === "CREATE" && props.shortcutClosed === "MATCH" && (
-        <p className={styles.notice}>Ce match n&rsquo;est plus ouvert au pari.</p>
+        <p className={styles.notice}>Ce match n&rsquo;est plus ouvert au prono.</p>
       )}
       {props.mode === "CREATE" && props.shortcutClosed === "SERIES" && (
         <p className={styles.notice}>
-          Cette série n&rsquo;est plus ouverte au pari, ou tu as déjà un pari dessus.
+          Cette série n&rsquo;est plus ouverte au prono, ou tu as déjà un prono dessus.
         </p>
       )}
 
       {!isEdit && !isCup && (
-        <div className={styles.scopeToggle} role="group" aria-label="Portée du pari">
+        <div className={styles.scopeToggle} role="group" aria-label="Portée du prono">
           <button
             type="button"
             className={scope === "SERIES" ? `${styles.scopeButton} ${styles.scopeButtonActive}` : styles.scopeButton}
@@ -248,7 +248,7 @@ export function BetForm(props: BetFormProps) {
       ) : (
         <>
           {knownSeriesOptions.length === 0 ? (
-            <p className={styles.notice}>Aucune série n&rsquo;est ouverte au pari pour l&rsquo;instant.</p>
+            <p className={styles.notice}>Aucune série n&rsquo;est ouverte au prono pour l&rsquo;instant.</p>
           ) : (
             <SeriesPicker
               key={scope}
@@ -262,7 +262,7 @@ export function BetForm(props: BetFormProps) {
           {scope === "MATCH" && selectedSeries && (
             <>
               {capReached ? (
-                <p className={styles.notice}>Tu as déjà 3 paris match sur cette série.</p>
+                <p className={styles.notice}>Tu as déjà 3 pronos match sur cette série.</p>
               ) : selectedSeries.matchOptions.every((m) => !m.matchBetOpen) ? (
                 <p className={styles.notice}>Aucun match identifié et à venir dans cette série.</p>
               ) : (
@@ -285,7 +285,7 @@ export function BetForm(props: BetFormProps) {
       {!isEdit && hasTarget && !isExpanded && (
         <button type="button" className={styles.selectionBar} onClick={() => setIsExpanded(true)}>
           <span className={styles.selectionLabel}>{targetLabel}</span>
-          <span className={styles.selectionExpand}>Rédiger le pari</span>
+          <span className={styles.selectionExpand}>Rédiger le prono</span>
         </button>
       )}
 
@@ -318,7 +318,7 @@ export function BetForm(props: BetFormProps) {
               <label htmlFor={descriptionId} className={styles.fieldLabel}>
                 Énoncé
               </label>
-              <RuleHelpButton title="Bien rédiger un pari" label="Aide pour rédiger un pari">
+              <RuleHelpButton title="Bien rédiger un prono" label="Aide pour rédiger un prono">
                 <BetWritingTips />
               </RuleHelpButton>
             </div>
@@ -343,7 +343,7 @@ export function BetForm(props: BetFormProps) {
           <div className={styles.analyzing} role="status" aria-live="polite">
             <Spinner size="md" />
             <div>
-              <p className={styles.analyzingTitle}>Analyse de ton pari en cours…</p>
+              <p className={styles.analyzingTitle}>Analyse de ton prono en cours…</p>
               <p className={styles.analyzingHint}>Calcul de ta probabilité de gagner, quelques secondes.</p>
             </div>
           </div>
@@ -387,7 +387,7 @@ export function BetForm(props: BetFormProps) {
                 {isPending ? (
                   <span className={styles.primaryPending}>
                     <Spinner size="sm" />
-                    Analyse du pari…
+                    Analyse du prono…
                   </span>
                 ) : isSubmittedBet ? (
                   "Soumettre les modifications"

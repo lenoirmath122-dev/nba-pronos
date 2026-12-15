@@ -22,9 +22,9 @@ export default async function EditBetPage({ params }: { params: Promise<PagePara
 
   if (!data) {
     return (
-      <BetFormModal title="Modifier le pari">
+      <BetFormModal title="Modifier le prono">
         <EmptyState
-          title="Ce pari n'est plus modifiable ici"
+          title="Ce prono n'est plus modifiable ici"
           subtitle="Il a peut-être déjà été traité, ou ne t'appartient pas."
         />
       </BetFormModal>
@@ -32,7 +32,7 @@ export default async function EditBetPage({ params }: { params: Promise<PagePara
   }
 
   return (
-    <BetFormModal title="Modifier le pari">
+    <BetFormModal title="Modifier le prono">
       <BetForm mode="EDIT" bootstrap={data.bootstrap} bet={data.bet} />
     </BetFormModal>
   );

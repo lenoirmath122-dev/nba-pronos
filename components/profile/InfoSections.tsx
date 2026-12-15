@@ -8,7 +8,7 @@ export function DataSection() {
   return (
     <section className={`${styles.section} glass-card`}>
       <p className={styles.fieldLabel}>
-        Télécharge une copie de tes données personnelles (profil, pronostics de match, bracket, paris, badges, palmarès
+        Télécharge une copie de tes données personnelles (profil, pronostics de match, bracket, pronos perso, badges, palmarès
         hebdo, mentions dans la popup du lundi, messages de chat, signalements de bug, ligues) au format JSON.
       </p>
       <a href="/api/account/export" className={styles.helpLink}>

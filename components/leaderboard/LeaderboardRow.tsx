@@ -60,8 +60,8 @@ function pluralExactMargins(count: number): string {
 // betsAttempted/lib/queries/leaderboard.ts) — un pari encore en attente de
 // résolution n'est pas encore un essai jugé.
 function betsSuccessLine(attempted: number, won: number, avgDifficulty: number | null): string {
-  if (attempted === 0) return "Aucun pari résolu";
-  const ratio = `${won}/${attempted} pari${attempted > 1 ? "s" : ""} réussi${attempted > 1 ? "s" : ""}`;
+  if (attempted === 0) return "Aucun prono résolu";
+  const ratio = `${won}/${attempted} prono${attempted > 1 ? "s" : ""} réussi${attempted > 1 ? "s" : ""}`;
   if (avgDifficulty === null) return ratio;
   const difficultyText = avgDifficulty.toFixed(1).replace(".", ",");
   return `${ratio} (difficulté moyenne ${difficultyText})`;
@@ -239,7 +239,7 @@ export const LeaderboardRow = memo(function LeaderboardRow({ row, identity, badg
               <span className={styles.subtotalValue}>{row.bracketPoints}</span>
             </div>
             <div className={subtotalClass("bets", sortKey)}>
-              <span className={styles.subtotalLabel}>Paris</span>
+              <span className={styles.subtotalLabel}>Pronos</span>
               <span className={styles.subtotalValue}>{row.betsPoints}</span>
             </div>
             <div className={subtotalClass("form", sortKey)}>

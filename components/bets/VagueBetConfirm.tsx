@@ -26,15 +26,15 @@ export function VagueBetConfirm({ question, isPending, onEdit, onConfirm }: Vagu
   return (
     <div className={styles.box} role="alertdialog" aria-labelledby="vague-bet-title" aria-describedby="vague-bet-desc">
       <p id="vague-bet-title" ref={titleRef} tabIndex={-1} className={styles.title}>
-        Tu peux préciser ton pari&nbsp;?
+        Tu peux préciser ton prono&nbsp;?
       </p>
       <p id="vague-bet-desc" className={styles.text}>
-        {question} Ton pari est resté en brouillon. Précisé, il a de bonnes chances d&rsquo;être calculé tout de suite&nbsp;;
+        {question} Ton prono est resté en brouillon. Précisé, il a de bonnes chances d&rsquo;être calculé tout de suite&nbsp;;
         envoyé tel quel, un admin devra l&rsquo;interpréter.
       </p>
       <div className={styles.actions}>
         <button type="button" className={styles.primary} onClick={onEdit} disabled={isPending}>
-          Préciser le pari
+          Préciser le prono
         </button>
         <button type="button" className={styles.secondary} onClick={onConfirm} disabled={isPending}>
           {isPending ? (

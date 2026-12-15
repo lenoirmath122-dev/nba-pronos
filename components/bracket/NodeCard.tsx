@@ -73,7 +73,7 @@ function MyBetContent({ myBet }: { myBet: NonNullable<BracketNode["myBet"]> }) {
     myBet.status === "WON" ? styles.myBetWon : myBet.status === "LOST" ? styles.myBetLost : styles.myBetNeutral;
   return (
     <>
-      <span className={styles.myBetTag}>— Ton pari</span>
+      <span className={styles.myBetTag}>— Ton prono</span>
       <span className={className}>
         {label}
         {myBet.pointsAwarded !== null && ` (${myBet.pointsAwarded} pt${myBet.pointsAwarded > 1 ? "s" : ""})`}
@@ -279,7 +279,7 @@ export function NodeCard({ node, isOpen, disabled, onToggle, showBetLink }: Node
           className={styles.betButton}
           onClick={(event) => event.stopPropagation()}
         >
-          {node.myBetAction.kind === "EDIT" ? "Modifier le pari" : "Parier"}
+          {node.myBetAction.kind === "EDIT" ? "Modifier le prono" : "Proposer un prono"}
         </a>
       )}
     </div>

@@ -56,7 +56,7 @@ export function ActivityRecapCard({ summary, children }: { summary: RecapSummary
         <span className={styles.totalValue}>{formatPoints(summary.totalPoints)}</span> gagnés depuis ta dernière visite
       </p>
       <RecapSection heading="Mes pronos" items={summary.matches} />
-      <RecapSection heading="Mes paris" items={summary.bets} />
+      <RecapSection heading="Mes pronos" items={summary.bets} />
       {children}
     </div>
   );

@@ -32,12 +32,12 @@ export function PlayerNotInMatchConfirm({ playerName, isPending, onEdit, onConfi
         {playerName} ne joue pas ce match&nbsp;?
       </p>
       <p id="not-in-match-desc" className={styles.text}>
-        D&rsquo;après notre analyse, il ne joue pour aucune des deux équipes. Ton pari est resté en brouillon.
+        D&rsquo;après notre analyse, il ne joue pour aucune des deux équipes. Ton prono est resté en brouillon.
         Envoyé tel quel, il sera perdu si {playerName} n&rsquo;est pas sur la feuille de match.
       </p>
       <div className={styles.actions}>
         <button type="button" className={styles.primary} onClick={onEdit} disabled={isPending}>
-          Corriger le pari
+          Corriger le prono
         </button>
         <button type="button" className={styles.secondary} onClick={onConfirm} disabled={isPending}>
           {isPending ? (

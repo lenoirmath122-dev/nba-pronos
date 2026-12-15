@@ -144,7 +144,7 @@ export function LockedRow({
         matchId={row.matchId}
         seriesId={row.seriesId}
         bet={row.bet}
-        closedMessage="Plus de pari possible : le match a commencé."
+        closedMessage="Plus de prono possible : le match a commencé."
         locked
         placeholderTeam=""
         maxPoints={maxBetPoints}

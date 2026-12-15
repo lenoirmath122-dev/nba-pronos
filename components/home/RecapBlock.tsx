@@ -143,7 +143,7 @@ export function RecapBlock({ view }: RecapBlockProps) {
           </Distinction>
         )}
         {view.bestBet && (
-          <Distinction icon={<Target size={16} />} title={weekly ? "Pari de la semaine" : "Plus gros pari réussi"}>
+          <Distinction icon={<Target size={16} />} title={weekly ? "Prono de la semaine" : "Plus gros prono réussi"}>
             {betBody(view.bestBet)}
           </Distinction>
         )}
