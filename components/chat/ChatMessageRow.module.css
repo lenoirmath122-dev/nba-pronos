@@ -55,6 +55,20 @@
   color: var(--color-text-muted);
 }
 
+.receiptSent,
+.receiptRead {
+  margin-left: 0.25rem;
+  vertical-align: -1px;
+}
+
+.receiptSent {
+  color: var(--color-text-muted);
+}
+
+.receiptRead {
+  color: var(--color-info, #3b82f6);
+}
+
 .body {
   margin: 0;
   white-space: pre-wrap;

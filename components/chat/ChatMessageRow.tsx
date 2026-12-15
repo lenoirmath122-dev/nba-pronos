@@ -7,6 +7,7 @@ import { ShowcaseChip } from "@/components/badges/ShowcaseProvider";
 import { ReportMessageDialog } from "./ReportMessageDialog";
 import { CHAT_REACTION_EMOJIS } from "@/lib/chat/reactions";
 import { splitMentions } from "@/lib/chat/mentions";
+import type { ReadReceipt } from "@/lib/chat/readReceipt";
 import type { ChatMessage, ChatRosterEntry } from "@/lib/queries/chat";
 import styles from "./ChatMessageRow.module.css";
 
@@ -45,6 +46,8 @@ function formatTime(iso: string): string {
 type ChatMessageRowProps = {
   message: ChatMessage;
   isOwn: boolean;
+  /** Fil privé : coche grise (distribué) ou bleue (lu) ; absente ailleurs. */
+  receipt?: ReadReceipt | null;
   canDelete: boolean;
   onDeleted: (messageId: string) => void;
   onReact: (messageId: string, emoji: string | null) => void;
@@ -54,7 +57,7 @@ type ChatMessageRowProps = {
   readOnly?: boolean;
 };
 
-export function ChatMessageRow({ message, isOwn, canDelete, onDeleted, onReact, currentUserId, roster, readOnly = false }: ChatMessageRowProps) {
+export function ChatMessageRow({ message, isOwn, receipt = null, canDelete, onDeleted, onReact, currentUserId, roster, readOnly = false }: ChatMessageRowProps) {
   const [state, formAction, pending] = useActionState(deleteChatMessageFormAction, undefined);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -217,7 +220,21 @@ export function ChatMessageRow({ message, isOwn, canDelete, onDeleted, onReact, 
             <ShowcaseChip userId={message.userId} />
             {message.isAdmin && <span className={styles.adminTag}>admin</span>}
           </span>
-          <span className={styles.time}>{formatTime(message.createdAt)}</span>
+          <span className={styles.time}>
+            {formatTime(message.createdAt)}
+            {receipt && (
+              <svg
+                className={receipt === "read" ? styles.receiptRead : styles.receiptSent}
+                viewBox="0 0 16 16"
+                width="12"
+                height="12"
+                role="img"
+                aria-label={receipt === "read" ? "Lu" : "Distribué"}
+              >
+                <path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            )}
+          </span>
           <div className={styles.tools} ref={menuRef}>
             <div className={styles.menu}>
               <button

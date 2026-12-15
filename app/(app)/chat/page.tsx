@@ -6,6 +6,7 @@ import { getServerClient } from "@/lib/supabase/server";
 import {
   DIRECT_CHANNEL_PREFIX,
   getChatMessages,
+  getDirectPeerReadAt,
   getChatRoster,
   getDirectThreads,
   getMutedChannels,
@@ -132,7 +133,10 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
     channelName = resolved.name;
   }
 
-  const messages = await getChatMessages(scope);
+  const [messages, peerReadAt] = await Promise.all([
+    getChatMessages(scope),
+    scope.type === "DIRECT" ? getDirectPeerReadAt(scope.peerId) : Promise.resolve(null),
+  ]);
   const showcases = Object.fromEntries(
     await getRowShowcases([...new Set(messages.map((m) => m.userId))], 1).catch(() => new Map())
   );
@@ -150,6 +154,7 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
       <ChatSubscriber
         key={chatScopeKey(scope)}
         seed={messages}
+        initialPeerReadAt={peerReadAt}
         roster={roster}
         scope={scope}
         currentUserId={user!.id}

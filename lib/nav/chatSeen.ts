@@ -49,8 +49,9 @@ function mergeSeen(entries: SeenMap) {
 }
 
 /** Marque le canal comme lu jusqu'au message daté `at` (jamais en arrière) :
- *  pastille éteinte tout de suite, puis enregistré en base. */
-export function markChatChannelSeen(channel: ChatChannelKey, at: string) {
+ *  pastille éteinte tout de suite, puis enregistré en base ; `onSaved` est
+ *  appelé une fois l'enregistrement confirmé (accusés de lecture des MP). */
+export function markChatChannelSeen(channel: ChatChannelKey, at: string, onSaved?: () => void) {
   const previous = seenSnapshot?.[channel];
   if (previous && Date.parse(previous) >= Date.parse(at)) return;
   mergeSeen({ [channel]: at });
@@ -59,6 +60,7 @@ export function markChatChannelSeen(channel: ChatChannelKey, at: string) {
     .rpc("mark_chat_channel_read", { p_channel: channel })
     .then(({ error }) => {
       if (error) console.error("mark_chat_channel_read", error.message);
+      else onSaved?.();
     });
 }
 
