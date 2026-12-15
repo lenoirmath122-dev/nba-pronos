@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ReplayTourButton } from "@/components/tour/ReplayTourButton";
 import styles from "./profileShared.module.css";
+import { ConsentSettingsLink } from "@/components/consent/ConsentSettingsLink";
 import { isNbaCupPrizeVisible } from "@/lib/competitions/nbaCupPrize";
 
 export function DataSection() {
@@ -40,6 +41,7 @@ export function LegalSection() {
       <Link href="/cgu" className={styles.helpLink}>
         Conditions générales d&apos;utilisation
       </Link>
+      <ConsentSettingsLink className={styles.helpLink} />
       {isNbaCupPrizeVisible() && (
         <Link href="/reglement-nba-cup" className={styles.helpLink}>
           Règlement NBA Cup

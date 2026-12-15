@@ -1,3 +1,4 @@
+import { ConsentSettingsLink } from "@/components/consent/ConsentSettingsLink";
 import { getServerClient } from "@/lib/supabase/server";
 import { ScreenShell } from "@/components/nav/ScreenShell";
 import styles from "./page.module.css";
@@ -199,18 +200,28 @@ export default async function ConfidentialitePage() {
           </p>
         </section>
 
-        <section className={`${styles.section} glass-card`} aria-label="Cookies">
+        <section id="cookies" className={`${styles.section} glass-card`} aria-label="Cookies">
           <h2 className={styles.sectionTitle}>4. Cookies</h2>
           <p className={styles.body}>
-            Panier Ballon utilise uniquement des cookies et technologies strictement nécessaires au
-            fonctionnement du service : un cookie de session pour vous garder connecté, un cookie technique lié
+            <strong>Sans votre accord</strong>, Panier Ballon n&apos;utilise que des cookies et technologies
+            nécessaires au service : un cookie de session pour vous garder connecté, un cookie technique lié
             à la vérification anti-robot à l&apos;inscription, un identifiant aléatoire de visiteur (13 mois) et la source du lien d&apos;arrivée (30 jours) servant à cette
-            mesure d&apos;audience interne, et une préférence d&apos;affichage enregistrée
-            localement sur votre appareil (jamais transmise à nos serveurs).
+            mesure d&apos;audience interne, une préférence d&apos;affichage et votre choix sur les cookies,
+            enregistrés localement sur votre appareil (jamais transmis à nos serveurs).
           </p>
           <p className={styles.body}>
-            Aucun de ces éléments ne nécessite votre consentement — nous ne les utilisons pas pour vous suivre ou
-            vous cibler publicitairement, et nous n&apos;utilisons aucun autre traceur.
+            <strong>Avec votre accord</strong> (bouton « Accepter » du bandeau), nous utilisons le pixel de{" "}
+            <strong>Meta Platforms Ireland</strong> (Facebook, Instagram) pour mesurer l&apos;efficacité de nos
+            publicités : il enregistre les pages vues, la création d&apos;un compte et le premier prono. Aucun
+            e-mail, pseudo ni mot de passe ne lui est transmis ; Meta reçoit en revanche les informations
+            techniques de votre navigateur (adresse IP, type d&apos;appareil) et dépose ses propres cookies
+            (_fbp, jusqu&apos;à 90 jours). Pour cette collecte, Meta et Panier Ballon sont responsables
+            conjoints ; Meta traite ensuite ces données selon sa propre politique, éventuellement hors de
+            l&apos;Union européenne. Sans accord, ou si vous refusez, rien n&apos;est envoyé à Meta.
+          </p>
+          <p className={styles.body}>
+            Votre choix est gardé 6 mois, puis redemandé. Vous pouvez le changer ou retirer votre accord à tout
+            moment : <ConsentSettingsLink className={styles.inlineButton} />.
           </p>
         </section>
 

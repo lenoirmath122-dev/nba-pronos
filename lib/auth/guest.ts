@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { getServerClient } from "@/lib/supabase/server";
+import { markFirstPronoIfFirst } from "@/lib/metaPixel/mark";
 import { getServiceClient } from "@/lib/supabase/service";
 import { checkAnonRateLimit } from "@/lib/auth/anonRateLimit";
 import { normalizePseudo, pseudoLengthError } from "@/lib/pseudo/rules";
@@ -38,19 +39,26 @@ async function sendLoginLink(email: string): Promise<boolean> {
   return !error;
 }
 
-async function insertPredictions(userId: string, items: BasketItem[]): Promise<void> {
+/** Renvoie le nombre de pronos réellement ajoutés. */
+async function insertPredictions(userId: string, items: BasketItem[]): Promise<number> {
   const service = getServiceClient();
   const ids = [...new Set(items.map((i) => i.matchId))].slice(0, 20);
-  if (ids.length === 0) return;
+  if (ids.length === 0) return 0;
   const { data: matches } = await service
     .from("matches")
     .select("id, competition_id, scheduled_at, status, home_team_id, away_team_id")
     .in("id", ids)
     .returns<MatchForBasket[]>();
   const rows = buildPredictionRows(userId, items, matches ?? [], Date.now());
-  if (rows.length === 0) return;
+  if (rows.length === 0) return 0;
   // Jamais d'écrasement : un prono déjà en base (donc déjà validé) reste intact.
-  await service.from("match_predictions").upsert(rows, { onConflict: "user_id,match_id", ignoreDuplicates: true });
+  const { data: inserted } = await service
+    .from("match_predictions")
+    .upsert(rows, { onConflict: "user_id,match_id", ignoreDuplicates: true })
+    .select("match_id");
+  const count = inserted?.length ?? 0;
+  await markFirstPronoIfFirst(service, userId, count);
+  return count;
 }
 
 /** Écran ② : crée le compte en attente, enregistre le panier, envoie le lien. */
