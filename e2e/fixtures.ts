@@ -29,6 +29,9 @@ export const test = base.extend({
         // Visite guidée « projecteur » (components/tour) : son calque bloque
         // les clics hors de l'élément éclairé.
         window.localStorage.setItem("tour:disabled", "1");
+        // Bandeau de consentement CNIL (lib/consent) : son fond intercepte les
+        // clics. On pré-remplit un refus (le pixel Meta ne se charge pas en CI).
+        window.localStorage.setItem("pb_consent", JSON.stringify({ v: "denied", at: Date.now() }));
       } catch {
         // about:blank et autres origines opaques : pas de stockage, rien à couper.
       }
