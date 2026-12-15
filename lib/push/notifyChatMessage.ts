@@ -1,5 +1,6 @@
 import "server-only";
 import { getServiceClient } from "@/lib/supabase/service";
+import { sendChatMessageEmail } from "@/lib/email/notifHelp";
 import { sendPushToSubscriptions, type PushSubscriptionRow } from "@/lib/push/send";
 
 // Notification push d'un nouveau message de chat (SPEC_CHAT_V0_1.md,
@@ -137,7 +138,22 @@ async function notifyDirect(supabase: ServiceClient, message: NewChatMessage): P
     .from("push_subscriptions")
     .select("id, user_id, endpoint, p256dh_key, auth_key")
     .in("user_id", recipientIds);
-  const subscriptions = (subsData ?? []) as PushSubscriptionRow[];
+  const subscriptions = (subsData ?? []) as (PushSubscriptionRow & { user_id: string })[];
+
+  // Sans abonnement push : mail « X t'a écrit » (au plus un par 24 h, non bloquant).
+  const withPush = new Set(subscriptions.map((s) => s.user_id));
+  for (const recipientId of recipientIds.filter((id) => !withPush.has(id))) {
+    try {
+      await sendChatMessageEmail({
+        recipientId,
+        authorPseudo: message.authorPseudo,
+        preview: truncate(message.body),
+        peerId: message.peerId,
+      });
+    } catch (error) {
+      console.error("notifyDirect: mail d'activation en échec non bloquant", error);
+    }
+  }
   if (subscriptions.length === 0) return;
 
   const { deadSubscriptionIds } = await sendPushToSubscriptions(subscriptions, {
