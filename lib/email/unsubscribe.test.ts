@@ -31,3 +31,11 @@ describe("jeton de désinscription", () => {
     expect(verifyUnsubscribeToken(`${USER}.results.x.y`, SECRET)).toBeNull();
   });
 });
+
+describe("jeton « chat »", () => {
+  it("est valide pour sa catégorie et ne sert pas à une autre", () => {
+    const token = createUnsubscribeToken(USER, "chat", SECRET);
+    expect(verifyUnsubscribeToken(token, SECRET)).toEqual({ userId: USER, scope: "chat" });
+    expect(verifyUnsubscribeToken(token.replace(".chat.", ".results."), SECRET)).toBeNull();
+  });
+});

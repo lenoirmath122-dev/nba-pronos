@@ -9,6 +9,8 @@ import { trackFunnel } from "@/lib/funnel/track";
 import { dayTimeLabel } from "@/lib/publicHome/labels";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import styles from "@/components/auth/AuthScreen.module.css";
+import { SIGNUP_EMAIL_NOTICE } from "@/lib/email/preferences";
+
 
 // Écran ② « Enregistre tes pronos » (plan d'attractivité, §1.3 et §1.11). Le
 // panier vient de localStorage ; tout part en base à l'envoi. Après l'envoi, le
@@ -153,6 +155,7 @@ export function RegisterForm() {
         <button type="submit" disabled={pending} className={styles.submit}>
           {pending ? "Envoi…" : "Enregistrer mes pronos"}
         </button>
+        <p className={styles.hint}>{SIGNUP_EMAIL_NOTICE}</p>
       </form>
       <p className={styles.separator}>ou</p>
       <GoogleButton />

@@ -6,6 +6,8 @@ import { signup } from "@/lib/auth/actions";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth/passwordPolicy";
 import { GoogleButton } from "./GoogleButton";
 import styles from "./AuthScreen.module.css";
+import { SIGNUP_EMAIL_NOTICE } from "@/lib/email/preferences";
+
 
 export function SignupForm() {
   const [state, formAction, pending] = useActionState(signup, undefined);
@@ -116,6 +118,7 @@ export function SignupForm() {
         <button type="submit" disabled={pending} className={styles.submit}>
           {pending ? "Création…" : "Créer mon compte"}
         </button>
+        <p className={styles.hint}>{SIGNUP_EMAIL_NOTICE}</p>
       </form>
       <p className={styles.separator}>ou</p>
       <GoogleButton />

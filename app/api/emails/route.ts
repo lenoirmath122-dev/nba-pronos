@@ -4,33 +4,31 @@ import { runEmails, type EmailKind } from "@/lib/email/run";
 import { runNotifHelpWelcome } from "@/lib/email/notifHelp";
 import { runWeeklyPopupEmail } from "@/lib/weeklyPopup/email";
 
-// E-mails planifiés (1B). Crons Vercel (vercel.json) :
-//  - `?kind=morning` à 8h, 9h et 10h UTC : résultat du matin puis relance, à
-//    10h Paris (8h UTC en été, 9h en hiver, 10h UTC en rattrapage) ;
-//  - `?kind=evening` à 16h, 17h et 18h UTC : rappel du soir à partir de 18h Paris.
-// La déduplication (email_log, un e-mail par jour et par personne) rend les
-// passages multiples sans danger. Manuel : `kind=result|relance|reminder`,
-// `force=1` ignore la plage horaire, `dry_run=1` calcule sans envoyer ni
-// journaliser, `only_owner=1` limite au compte du propriétaire (OWNER_USER_ID,
-// jamais un identifiant passé en paramètre : le mode ne peut que restreindre).
-// `kind=popup` (aussi ajouté aux passages morning et evening) : finit l'e-mail
-// de la popup hebdo publiée, sans doublon (journal par popup et par joueur).
-// `kind=notifhelp` (aussi ajouté au passage morning) : mail « active tes
-// notifs » du lendemain de l'inscription, comptes sans push (journal à part).
+// E-mails planifiés. Planification : workflow GitHub `.github/workflows/emails.yml`,
+// toutes les 15 minutes, `POST /api/emails?kind=tick` (plus aucun cron Vercel :
+// ils ne passent qu'une fois par jour et par entrée). Un tick lance, dans cet
+// ordre, résultat du matin (9h-12h Paris, quand le calcul est fini), relance
+// (10h-13h), rappel du soir (cible 20h, ou 3h avant la deadline), la popup
+// hebdo et le mail « active tes notifs ». Chaque type décide seul s'il est dû ;
+// la déduplication (`email_log`, un envoi par joueur, type et clé) rend les
+// passages répétés sans danger.
+// Manuel : `kind=result|relance|reminder|popup|notifhelp`, `force=1` ignore les
+// horaires, `dry_run=1` calcule sans envoyer ni journaliser, `only_owner=1` limite
+// au compte du propriétaire (OWNER_USER_ID, jamais un identifiant passé en
+// paramètre : le mode ne peut que restreindre).
 // Garde d'authentification : Bearer SYNC_SECRET ou CRON_SECRET.
 export const maxDuration = 300;
 export const runtime = "nodejs";
 
 const KINDS: Record<string, EmailKind[]> = {
-  morning: ["RESULT", "RELANCE"],
-  evening: ["REMINDER"],
+  tick: ["RESULT", "RELANCE", "REMINDER"],
   result: ["RESULT"],
   relance: ["RELANCE"],
   reminder: ["REMINDER"],
 };
 
-const POPUP_KINDS = new Set(["morning", "evening", "popup"]);
-const NOTIF_HELP_KINDS = new Set(["morning", "notifhelp"]);
+const POPUP_KINDS = new Set(["tick", "popup"]);
+const NOTIF_HELP_KINDS = new Set(["tick", "notifhelp"]);
 
 async function handle(request: Request): Promise<Response> {
   if (!isAuthorizedCronRequest(request)) {

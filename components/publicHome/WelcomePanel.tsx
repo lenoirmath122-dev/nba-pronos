@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
-import { saveBasketForCurrentUser, updateEmailPreferences } from "@/lib/auth/guest";
+import { saveBasketForCurrentUser } from "@/lib/auth/guest";
 import { updateNotificationPreference } from "@/lib/actions/notifications";
 import { BASKET_KEY, parseBasket } from "@/lib/publicHome/basket";
 import { ensurePushSubscribed, isStandalone } from "@/lib/push/client";
@@ -20,14 +20,10 @@ function subscribeToNothing() {
 type Props = {
   pseudo: string;
   pronos: string[];
-  initialResults: boolean;
-  initialReminders: boolean;
 };
 
-export function WelcomePanel({ pseudo, pronos, initialResults, initialReminders }: Props) {
+export function WelcomePanel({ pseudo, pronos }: Props) {
   const router = useRouter();
-  const [results, setResults] = useState(initialResults);
-  const [reminders, setReminders] = useState(initialReminders);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   // Le bouton push n'a de sens que dans l'app installée (§1.3).
@@ -54,15 +50,6 @@ export function WelcomePanel({ pseudo, pronos, initialResults, initialReminders 
     void flush();
   }, [router]);
 
-  function save(nextResults: boolean, nextReminders: boolean) {
-    setResults(nextResults);
-    setReminders(nextReminders);
-    startTransition(async () => {
-      const result = await updateEmailPreferences({ results: nextResults, reminders: nextReminders });
-      setMessage(result.ok ? null : result.error);
-    });
-  }
-
   function preferPush() {
     startTransition(async () => {
       const push = await ensurePushSubscribed();
@@ -70,11 +57,9 @@ export function WelcomePanel({ pseudo, pronos, initialResults, initialReminders 
         setMessage(push.error);
         return;
       }
-      await updateNotificationPreference("PUSH");
-      const result = await updateEmailPreferences({ results: false, reminders: false });
-      setResults(false);
-      setReminders(false);
-      setMessage(result.ok ? "Notifications push activées." : result.error);
+      // Les e-mails de jeu ne sont pas coupés : le push actif les remplace tout seul.
+      const saved = await updateNotificationPreference("PUSH");
+      setMessage(saved.success ? "Notifications push activées." : saved.error);
     });
   }
 
@@ -95,32 +80,9 @@ export function WelcomePanel({ pseudo, pronos, initialResults, initialReminders 
       )}
 
       <div className={styles.form}>
-        <div className={styles.checkboxField}>
-          <input
-            id="pref-results"
-            type="checkbox"
-            checked={results}
-            disabled={pending}
-            onChange={(e) => save(e.target.checked, reminders)}
-            className={styles.checkbox}
-          />
-          <label htmlFor="pref-results" className={styles.checkboxLabel}>
-            Recevoir mes résultats par email
-          </label>
-        </div>
-        <div className={styles.checkboxField}>
-          <input
-            id="pref-reminders"
-            type="checkbox"
-            checked={reminders}
-            disabled={pending}
-            onChange={(e) => save(results, e.target.checked)}
-            className={styles.checkbox}
-          />
-          <label htmlFor="pref-reminders" className={styles.checkboxLabel}>
-            Recevoir un rappel avant les matchs
-          </label>
-        </div>
+        <p className={styles.hint}>
+          Tu recevras tes rappels de pronos et tes résultats par email. Tu peux les régler à tout moment dans Profil › Notifications.
+        </p>
         {standalone ? (
           <button type="button" onClick={preferPush} disabled={pending} className={styles.secondary}>
             Je préfère en push
