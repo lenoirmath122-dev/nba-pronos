@@ -48,6 +48,13 @@ describe("proxy — visiteur sans cookie de session", () => {
     expect(res.headers.get("location")).toBe("https://panierballon.fr/play");
   });
 
+  it("garde les paramètres publicitaires (utm, fbclid) en allant de / vers /play", async () => {
+    const res = await proxy(req("/?utm_source=facebook&utm_campaign=xmas&fbclid=abc"));
+    expect(res.headers.get("location")).toBe(
+      "https://panierballon.fr/play?utm_source=facebook&utm_campaign=xmas&fbclid=abc"
+    );
+  });
+
   it("laisse passer une Server Action sans rediriger", async () => {
     const r = new NextRequest(new URL("/play", "https://panierballon.fr"), {
       headers: { "next-action": "abc" },

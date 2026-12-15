@@ -108,8 +108,12 @@ function routeGuard(
   }
 
   // Accueil : l'invité ouvre la vraie appli (/play), le connecté son Actualité.
+  // Paramètres conservés (utm_*, fbclid des publicités) : `new URL("/play", …)`
+  // les perdait.
   if (pathname === "/") {
-    return NextResponse.redirect(new URL(user ? "/home" : "/play", request.url));
+    const target = request.nextUrl.clone();
+    target.pathname = user ? "/home" : "/play";
+    return NextResponse.redirect(target);
   }
 
   return response;

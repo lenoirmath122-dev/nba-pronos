@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 
 export const SITE_URL = "https://panierballon.fr";
 export const SITE_NAME = "Panier Ballon";
-export const TAGLINE = "Pronostics et paris NBA entre amis, sans argent réel.";
+// Vocabulaire (15/12/2026, trafic publicitaire) : « prono(s) », jamais « pari(s) »,
+// et la gratuité dite. Remplace la décision SEO du 05/10/2026 (« paris » voulu).
+// Mention Christmas Cup datée : à retirer après le 25/12/2026.
+export const TAGLINE = "Pronos NBA entre amis, jeu gratuit, sans argent réel.";
 export const DEFAULT_DESCRIPTION =
-  "Pronostics et paris gratuits entre amis sur la NBA : NBA Cup, playoffs, bracket et classement. Aucun argent réel, juste des points.";
-export const HOME_TITLE = `${SITE_NAME} — Pronostics et paris NBA entre amis`;
+  "Pronos NBA gratuits entre amis : Christmas Cup du 17 au 25/12, playoffs, bracket et classement. Jeu gratuit, sans argent réel, juste des points.";
+export const HOME_TITLE = `${SITE_NAME} — Pronos NBA entre amis, jeu gratuit`;
 
 // Image d'aperçu unique, partagée par le layout racine et pageMetadata() :
 // Next fusionne les métadonnées de façon SUPERFICIELLE (un `openGraph` défini

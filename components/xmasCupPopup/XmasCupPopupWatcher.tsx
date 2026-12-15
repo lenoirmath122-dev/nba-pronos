@@ -30,7 +30,9 @@ import styles from "./XmasCupPopup.module.css";
 // cliqué, jusqu'au coup d'envoi du dernier match du 25. Aucun lot à gagner.
 // Même cycle que NbaCupPopupWatcher ; « vu » côté client seulement (dismissal.ts).
 
-const INITIAL_DELAY_MS = 800;
+// Pas de délai (trafic publicitaire, 15/12/2026) : la lecture part dès le
+// montage, déjà après l'affichage de la page.
+const INITIAL_DELAY_MS = 0;
 
 // Valeurs du barème lues dans le code, jamais recopiées.
 const MAX_MARGIN_POINTS = Math.max(...MARGIN_BONUS_DISPLAY_TIERS.map((tier) => tier.points));
@@ -42,9 +44,9 @@ const COMBO_MULTIPLIERS = COMBO_TIERS_ASC.map((tier) => formatMultiplier(tier.mu
   .replace(/, ([^,]+)$/, " ou $1");
 
 const BULLETS: string[] = [
-  "Du 17 au 25/12 : un match NBA chaque soir, puis les 5 matchs de Noël (pas de match le 24).",
+  "Du 17 au 25/12 : un match NBA chaque soir, puis les 5 matchs du Christmas Day (pas de match le 24).",
   "Tous les matchs sont déjà ouverts : pronostique quand tu veux, jusqu'au coup d'envoi.",
-  `Vainqueur + écart (${POINTS_RANGE} pts) et un pari perso par match.`,
+  `Vainqueur + écart (${POINTS_RANGE} pts) et un prono perso par match.`,
   `Combo de Noël : ${COMBO_WINNERS} bons vainqueurs le 25 → points du jour ${COMBO_MULTIPLIERS}.`,
 ];
 
@@ -128,8 +130,10 @@ export function XmasCupPopupWatcher() {
     [pending, setProviderOpen]
   );
 
-  if (!pending || validatedDialogOpen || onboardingOpen || tourOpen) return null;
-  const isUser = pending.audience === "user";
+  const isUser = pending?.audience === "user";
+  // Visiteur : la popup passe AVANT la visite guidée (qui se met en pause tant
+  // qu'un dialogue est ouvert, GuidedTour.tsx). Connecté : elle l'attend.
+  if (!pending || validatedDialogOpen || onboardingOpen || (isUser && tourOpen)) return null;
 
   return (
     <ModalDialog title="Christmas Cup" hideTitle onClose={() => close("session")}>
@@ -158,11 +162,13 @@ export function XmasCupPopupWatcher() {
           ))}
         </ul>
 
-        <p className={styles.note}>Classement remis à zéro, inscriptions ouvertes jusqu&apos;au 25.</p>
+        <p className={styles.note}>
+          Classement remis à zéro, inscriptions ouvertes jusqu&apos;au 25. Jeu gratuit, sans argent.
+        </p>
 
         <div className={styles.actions}>
           <Link href={isUser ? "/play" : "/signup"} className={styles.primary} onClick={() => close("done")}>
-            {isUser ? "C'est parti" : "Créer mon compte"}
+            {isUser ? "C'est parti" : "Créer mon compte gratuitement"}
           </Link>
           <button type="button" className={styles.secondary} onClick={() => close("tomorrow")}>
             Plus tard
