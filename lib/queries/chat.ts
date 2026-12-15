@@ -258,3 +258,12 @@ export async function getDirectThreads(): Promise<DirectThread[]> {
   }
   return [...threads].map(([peerId, lastMessageAt]) => ({ peerId, lastMessageAt }));
 }
+
+/** « Lu » de l'autre côté d'un fil privé (RPC dm_peer_read_at, réservée aux
+ *  participants) : le joueur pour un admin, le max des admins pour le joueur.
+ *  null si jamais lu. */
+export async function getDirectPeerReadAt(peerId: string): Promise<string | null> {
+  const supabase = await getServerClient();
+  const { data } = await supabase.rpc("dm_peer_read_at", { p_peer: peerId });
+  return (data as string | null) ?? null;
+}

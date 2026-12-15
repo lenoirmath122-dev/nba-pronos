@@ -7,6 +7,7 @@ import { setChatReaction } from "@/lib/actions/chat";
 import type { ChatMessage, ChatReaction, ChatRosterEntry } from "@/lib/queries/chat";
 import { chatScopeKey, type ChatScope } from "@/lib/chat/channelKey";
 import { chatDayKey, chatDayLabel } from "@/lib/chat/dayLabel";
+import { laterReadAt, readReceiptFor } from "@/lib/chat/readReceipt";
 import { ChatMessageRow } from "./ChatMessageRow";
 import { ChatComposer } from "./ChatComposer";
 import { GuestChatComposer } from "./GuestChatComposer";
@@ -34,6 +35,8 @@ type RawChatRow = {
 
 type ChatSubscriberProps = {
   seed: ChatMessage[];
+  /** Fil privé : « lu » de l'autre côté au chargement (dm_peer_read_at). */
+  initialPeerReadAt?: string | null;
   roster: ChatRosterEntry[];
   scope: ChatScope;
   /** null = invité : lecture seule, pas de temps réel, écriture via la modale de compte. */
@@ -49,11 +52,14 @@ function withReaction(reactions: ChatReaction[], userId: string, emoji: string |
   return emoji === null ? others : [...others, { userId, emoji }];
 }
 
-export function ChatSubscriber({ seed, roster, scope, currentUserId, isCurrentUserAdmin, initialText }: ChatSubscriberProps) {
+export function ChatSubscriber({ seed, initialPeerReadAt = null, roster, scope, currentUserId, isCurrentUserAdmin, initialText }: ChatSubscriberProps) {
   const isGuest = currentUserId === null;
   const requireAuth = useRequireAuth();
   const [messages, setMessages] = useState<ChatMessage[]>(seed);
   const scopeKey = chatScopeKey(scope);
+  const isDirect = scope.type === "DIRECT";
+  const [peerReadAt, setPeerReadAt] = useState<string | null>(initialPeerReadAt);
+  const channelRef = useRef<ReturnType<ReturnType<typeof getBrowserClient>["channel"]> | null>(null);
 
   // Pas de resynchro `seed` -> état ici : le parent (app/(app)/chat/page.tsx)
   // pose `key={scopeKey}` sur ce composant, donc un changement de canal le
@@ -125,15 +131,32 @@ export function ChatSubscriber({ seed, roster, scope, currentUserId, isCurrentUs
       );
     }
 
+    // Accusés de lecture (MP) : la RLS empêche l'autre côté de voir mon repère,
+    // donc je préviens par Broadcast une fois mon « lu » enregistré ; le
+    // récepteur ne se fie pas au message et relit la valeur faisant foi via
+    // dm_peer_read_at (RPC réservée aux participants du fil).
+    function refreshPeerReadAt() {
+      if (scope.type !== "DIRECT") return;
+      void supabase.rpc("dm_peer_read_at", { p_peer: scope.peerId }).then(({ data, error }) => {
+        if (error) console.error("dm_peer_read_at", error.message);
+        else setPeerReadAt((prev) => laterReadAt(prev, (data as string | null) ?? null));
+      });
+    }
+
     const channel = supabase
       .channel(channelName)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages", filter }, applyInsert)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_message_reactions" }, applyReaction)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "chat_message_reactions" }, applyReaction)
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "chat_message_reactions" }, removeReaction)
-      .subscribe();
+      .on("broadcast", { event: "dm-read" }, refreshPeerReadAt)
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") refreshPeerReadAt();
+      });
+    channelRef.current = channel;
 
     return () => {
+      channelRef.current = null;
       supabase.removeChannel(channel);
     };
     // scopeKey résume déjà (type, leagueId) -- pas besoin des 2 séparément ;
@@ -146,8 +169,11 @@ export function ChatSubscriber({ seed, roster, scope, currentUserId, isCurrentUs
   // ceux reçus en direct pendant qu'elle reste à l'écran (pastilles p3-7).
   const latestAt = messages.at(-1)?.createdAt;
   useEffect(() => {
-    if (!isGuest && latestAt) markChatChannelSeen(scopeKey, latestAt);
-  }, [scopeKey, latestAt, isGuest]);
+    if (isGuest || !latestAt) return;
+    markChatChannelSeen(scopeKey, latestAt, () => {
+      if (isDirect) void channelRef.current?.send({ type: "broadcast", event: "dm-read", payload: {} });
+    });
+  }, [scopeKey, latestAt, isGuest, isDirect]);
 
   // Ouverture au dernier message (page-scroll, cf. ChatSubscriber.module.css) :
   // saut instantané en bas au montage, puis défilement doux à chaque nouveau
@@ -210,6 +236,13 @@ export function ChatSubscriber({ seed, roster, scope, currentUserId, isCurrentUs
               <ChatMessageRow
                 message={message}
                 isOwn={!isGuest && message.userId === currentUserId}
+                receipt={readReceiptFor({
+                  isDirect,
+                  isOwn: !isGuest && message.userId === currentUserId,
+                  isTeamMessage: isCurrentUserAdmin && message.isAdmin,
+                  createdAt: message.createdAt,
+                  peerReadAt,
+                })}
                 canDelete={isCurrentUserAdmin}
                 onDeleted={handleDeleted}
                 onReact={handleReact}

@@ -425,3 +425,42 @@ describe("Quota « 3 paris MATCH/série » -- aucun backstop DB (T-DATA-02, p1-4
     expect(inserted).toHaveLength(4);
   });
 });
+
+describe("RLS -- accusés de lecture des messages privés (dm_peer_read_at)", () => {
+  const readAtPlayer = "2026-12-15T10:00:00Z";
+  const readAtAdmin = "2026-12-15T11:00:00Z";
+  let channel: string;
+
+  beforeAll(async () => {
+    channel = `dm-${userA.id}`;
+    const { error } = await serviceClient.from("chat_read_status").upsert([
+      { user_id: userA.id, channel, last_read_at: readAtPlayer },
+      { user_id: userAdmin.id, channel, last_read_at: readAtAdmin },
+    ]);
+    if (error) throw new Error(`Préparation chat_read_status échouée: ${error.message}`);
+  });
+
+  afterAll(async () => {
+    await serviceClient.from("chat_read_status").delete().eq("channel", channel);
+  });
+
+  const asTime = (v: unknown) => Date.parse(v as string);
+
+  it("le joueur du fil lit le repère des admins", async () => {
+    const { data, error } = await userA.client.rpc("dm_peer_read_at", { p_peer: userA.id });
+    expect(error).toBeNull();
+    expect(asTime(data)).toBe(Date.parse(readAtAdmin));
+  });
+
+  it("un admin lit le repère du joueur", async () => {
+    const { data, error } = await userAdmin.client.rpc("dm_peer_read_at", { p_peer: userA.id });
+    expect(error).toBeNull();
+    expect(asTime(data)).toBe(Date.parse(readAtPlayer));
+  });
+
+  it("un joueur tiers n'obtient rien (null)", async () => {
+    const { data, error } = await userB.client.rpc("dm_peer_read_at", { p_peer: userA.id });
+    expect(error).toBeNull();
+    expect(data).toBeNull();
+  });
+});
