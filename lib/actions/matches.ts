@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { isMatchHiddenByPublication } from "@/lib/queries/dailyVisibility";
 import { getServerClient } from "@/lib/supabase/server";
+import { markFirstPronoIfFirst } from "@/lib/metaPixel/mark";
 
 // Server actions de l'écran Matchs (T6b §3.1, correctif post-validation
 // 23/07/2026 — SPEC_ECRAN_MATCHS §14/§18.1). Session utilisateur uniquement
@@ -136,6 +137,7 @@ export async function validateMatchPrediction(matchId: string): Promise<ActionRe
     .eq("user_id", user.id)
     .eq("match_id", matchId);
   if (error) return { success: false, error: "Impossible de valider ce prono." };
+  await markFirstPronoIfFirst(supabase, user.id, 1);
 
   revalidatePath("/play");
   revalidatePath("/home");
@@ -171,6 +173,7 @@ export async function validateAllCompleteMatchPredictions(): Promise<{ validated
     .select("match_id");
 
   if (error) return { validatedMatchIds: [] };
+  await markFirstPronoIfFirst(supabase, user.id, updated?.length ?? 0);
 
   revalidatePath("/play");
   revalidatePath("/home");

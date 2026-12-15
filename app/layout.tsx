@@ -11,6 +11,8 @@ import {
 } from "@/lib/seo";
 import { VisitTracker } from "@/components/funnel/VisitTracker";
 import { VercelAnalytics } from "@/components/funnel/VercelAnalytics";
+import { ConsentBanner } from "@/components/consent/ConsentBanner";
+import { MetaPixel } from "@/components/consent/MetaPixel";
 import "./globals.css";
 
 // Police unique pour tout le texte de lecture (--font-ui), auto-hébergée par
@@ -90,6 +92,9 @@ export default function RootLayout({
             bandeau de consentement. À activer aussi côté dashboard Vercel. Les
             navigateurs admins (cookie pb_internal) ne sont pas comptés. */}
         <VercelAnalytics />
+        {/* Meta Pixel : chargé seulement après « Accepter » sur le bandeau. */}
+        <ConsentBanner />
+        <MetaPixel />
       </body>
     </html>
   );

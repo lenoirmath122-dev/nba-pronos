@@ -39,7 +39,8 @@ const securityHeaders = [
       // composant loggait "eval() is not supported in this environment"
       // dans la console (constaté 09/09/2026), sans casser l'app (React
       // n'utilise jamais eval() en production, le message le dit lui-même).
-      `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV !== "production" ? " 'unsafe-eval'" : ""}`,
+      // connect.facebook.net : Meta Pixel (fbevents.js), chargé après consentement.
+      `script-src 'self' 'unsafe-inline' https://connect.facebook.net${process.env.NODE_ENV !== "production" ? " 'unsafe-eval'" : ""}`,
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: https:",
       "font-src 'self' data:",
@@ -51,7 +52,7 @@ const securityHeaders = [
       // était bloqué depuis son intégration (PR #50) -- jamais remarqué car
       // la vérification de bout en bout avait utilisé une route API (erreur
       // CÔTÉ SERVEUR, jamais soumise à la CSP du navigateur).
-      `connect-src 'self' ${supabaseOrigin} ${supabaseWsOrigin} https://api.anthropic.com https://*.sentry.io`,
+      `connect-src 'self' ${supabaseOrigin} ${supabaseWsOrigin} https://api.anthropic.com https://*.sentry.io https://connect.facebook.net https://www.facebook.com`,
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",

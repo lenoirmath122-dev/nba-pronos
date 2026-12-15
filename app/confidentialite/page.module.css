@@ -82,3 +82,9 @@
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
+
+/* « Gérer les cookies » dans le texte : bouton qui se lit comme un lien. */
+.inlineButton {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+}

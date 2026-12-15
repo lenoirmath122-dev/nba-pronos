@@ -11,6 +11,7 @@ import {
   type FunnelEvent,
   type Utm,
 } from "./events";
+import { markPixelEvent } from "@/lib/metaPixel/mark";
 
 // Écriture d'un événement d'entonnoir côté serveur. Aucun identifiant de compte :
 // seulement le visiteur (cookie), la source (UTM) et la famille de navigateur.
@@ -69,6 +70,8 @@ export async function insertFunnelEvent(row: FunnelRow): Promise<void> {
  * Ne lève jamais : la mesure ne doit pas bloquer une inscription.
  */
 export async function trackAccountCreated(): Promise<void> {
+  // Meta Pixel : CompleteRegistration, envoyé par le navigateur si consentement.
+  await markPixelEvent("CompleteRegistration");
   try {
     const store = await cookies();
     const visitor = store.get(VISITOR_COOKIE)?.value;
