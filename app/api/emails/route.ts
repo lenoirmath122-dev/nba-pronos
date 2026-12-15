@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAuthorizedCronRequest } from "@/lib/sync/auth";
 import { runEmails, type EmailKind } from "@/lib/email/run";
+import { runNotifHelpWelcome } from "@/lib/email/notifHelp";
 import { runWeeklyPopupEmail } from "@/lib/weeklyPopup/email";
 
 // E-mails planifiés (1B). Crons Vercel (vercel.json) :
@@ -14,6 +15,8 @@ import { runWeeklyPopupEmail } from "@/lib/weeklyPopup/email";
 // jamais un identifiant passé en paramètre : le mode ne peut que restreindre).
 // `kind=popup` (aussi ajouté aux passages morning et evening) : finit l'e-mail
 // de la popup hebdo publiée, sans doublon (journal par popup et par joueur).
+// `kind=notifhelp` (aussi ajouté au passage morning) : mail « active tes
+// notifs » du lendemain de l'inscription, comptes sans push (journal à part).
 // Garde d'authentification : Bearer SYNC_SECRET ou CRON_SECRET.
 export const maxDuration = 300;
 export const runtime = "nodejs";
@@ -27,6 +30,7 @@ const KINDS: Record<string, EmailKind[]> = {
 };
 
 const POPUP_KINDS = new Set(["morning", "evening", "popup"]);
+const NOTIF_HELP_KINDS = new Set(["morning", "notifhelp"]);
 
 async function handle(request: Request): Promise<Response> {
   if (!isAuthorizedCronRequest(request)) {
@@ -36,7 +40,8 @@ async function handle(request: Request): Promise<Response> {
   const kindParam = params.get("kind") ?? "";
   const kinds = KINDS[kindParam];
   const withPopup = POPUP_KINDS.has(kindParam);
-  if (!kinds && !withPopup) return NextResponse.json({ error: "kind inconnu." }, { status: 400 });
+  const withNotifHelp = NOTIF_HELP_KINDS.has(kindParam);
+  if (!kinds && !withPopup && !withNotifHelp) return NextResponse.json({ error: "kind inconnu." }, { status: 400 });
 
   let onlyUserId: string | undefined;
   if (params.get("only_owner") === "1") {
@@ -52,6 +57,11 @@ async function handle(request: Request): Promise<Response> {
   const results: Record<string, unknown> = {};
   for (const kind of kinds ?? []) {
     results[kind] = await runEmails(kind, Date.now(), options).catch((error: unknown) => ({
+      error: error instanceof Error ? error.message : "Erreur inconnue.",
+    }));
+  }
+  if (withNotifHelp) {
+    results.NOTIF_HELP = await runNotifHelpWelcome(Date.now(), options).catch((error: unknown) => ({
       error: error instanceof Error ? error.message : "Erreur inconnue.",
     }));
   }

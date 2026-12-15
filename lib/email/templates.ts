@@ -248,3 +248,72 @@ export function reminderEmail(input: ReminderEmailInput): EmailContent {
     text: plain(paragraphs, buttonLabel, input.playUrl, input.unsubscribeUrl, true),
   };
 }
+
+const IOS_STEPS =
+  "Sur iPhone : ouvre panierballon.fr dans Safari, touche Partager puis « Sur l'écran d'accueil ». Ouvre ensuite l'app depuis cette nouvelle icône et touche « Activer les notifications » en haut de l'Accueil.";
+const ANDROID_STEPS =
+  "Sur Android ou ordinateur : touche « Activer les notifications » en haut de l'Accueil, puis « Autoriser ».";
+const NOTIF_HELP_WHAT = "des e-mails de Panier Ballon";
+
+export type NotifHelpEmailInput = {
+  pseudo: string;
+  appUrl: string;
+  unsubscribeUrl: string;
+};
+
+/** Lendemain de l'inscription, joueur sans notification push. */
+export function notifHelpEmail(input: NotifHelpEmailInput): EmailContent {
+  const subject = "Ne rate plus un match sur Panier Ballon 🏀";
+  const paragraphs = [
+    `Salut ${input.pseudo} ! Les pronos ferment au début des matchs, et ça se joue souvent la nuit. Active les notifications pour recevoir le rappel avant la fermeture et tes résultats le matin.`,
+    IOS_STEPS,
+    ANDROID_STEPS,
+  ];
+  const buttonLabel = "Ouvrir Panier Ballon";
+  return {
+    subject,
+    html: layout({
+      preheader: "Active les notifications pour recevoir le rappel avant la fermeture des pronos.",
+      title: "Active tes notifications",
+      paragraphs,
+      buttonLabel,
+      buttonUrl: input.appUrl,
+      footer: footer(input.unsubscribeUrl, NOTIF_HELP_WHAT),
+    }),
+    text: plain(paragraphs, buttonLabel, input.appUrl, input.unsubscribeUrl),
+  };
+}
+
+export type ChatMessageEmailInput = {
+  pseudo: string;
+  authorPseudo: string;
+  /** Aperçu déjà tronqué du message. */
+  preview: string;
+  chatUrl: string;
+  unsubscribeUrl: string;
+};
+
+/** Message privé reçu par un joueur sans notification push. */
+export function chatMessageEmail(input: ChatMessageEmailInput): EmailContent {
+  const subject = "Tu as un message dans le chat Panier Ballon 💬";
+  const quote = `${input.authorPseudo} : « ${input.preview} »`;
+  const paragraphs = [
+    `${input.authorPseudo} t'a écrit en privé dans le chat Panier Ballon. Active les notifications pour ne plus louper un message, ni la fermeture des pronos.`,
+    quote,
+    IOS_STEPS,
+    ANDROID_STEPS,
+  ];
+  const buttonLabel = "Lire le message";
+  return {
+    subject,
+    html: layout({
+      preheader: quote,
+      title: "Un message t'attend",
+      paragraphs,
+      buttonLabel,
+      buttonUrl: input.chatUrl,
+      footer: footer(input.unsubscribeUrl, NOTIF_HELP_WHAT),
+    }),
+    text: plain(paragraphs, buttonLabel, input.chatUrl, input.unsubscribeUrl),
+  };
+}
