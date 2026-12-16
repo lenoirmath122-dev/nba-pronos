@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAuthorizedCronRequest } from "@/lib/sync/auth";
+import { notifyPendingResolution } from "@/lib/admin-alerts/notify";
 import { runResultsGuard } from "@/lib/sync/resultsGuard";
 
 // Garde « match sans score » (cron Vercel horaire de 4 h à 12 h UTC, voir
@@ -16,7 +17,10 @@ async function handle(request: Request): Promise<Response> {
   }
   const dryRun = new URL(request.url).searchParams.get("dry_run") === "1";
   try {
-    return NextResponse.json(await runResultsGuard(new Date(), { dryRun }));
+    const result = await runResultsGuard(new Date(), { dryRun });
+    // Paris à résoudre à la main : revérifié à chaque passage, match en retard ou non.
+    if (!dryRun) await notifyPendingResolution();
+    return NextResponse.json(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error("results-guard :", message);

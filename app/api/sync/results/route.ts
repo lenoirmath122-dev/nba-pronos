@@ -1,4 +1,5 @@
 import { after, NextResponse } from "next/server";
+import { notifyPendingResolution } from "@/lib/admin-alerts/notify";
 import { COMMON_TAGS, invalidateCommonData } from "@/lib/cache/commonData";
 import { getServiceClient } from "@/lib/supabase/service";
 import { isAuthorizedSyncRequest } from "@/lib/sync/auth";
@@ -61,6 +62,7 @@ async function handle(request: Request): Promise<Response> {
         } catch (error) {
           console.error("sync/results : résolution des paris échouée", error);
         }
+        await notifyPendingResolution();
       });
     }
     return NextResponse.json(result);

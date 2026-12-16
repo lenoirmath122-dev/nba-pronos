@@ -1,12 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { getServerClient } from "@/lib/supabase/server";
 import { DEFAULT_BET_CATEGORY, DEFAULT_BET_DIFFICULTY } from "@/lib/labels/bets";
 import { betDifficultyPoints } from "@/lib/scoring/engine";
 import { structureAndScoreBet } from "@/lib/ai/structureAndScoreBet";
 import { boundedText } from "@/lib/actions/validation";
 import { checkRateLimit } from "@/lib/actions/rateLimit";
+import { notifyPendingValidation } from "@/lib/admin-alerts/notify";
 
 // Server actions de l'écran Nouveau pari (SPEC_ECRAN_NOUVEAU_PARI_V0_1 §11) et
 // de Mes paris (suppression, §18/08/2026). AUCUNE écriture directe sur
@@ -136,6 +138,8 @@ export async function submitBet(input: SubmitBetInput): Promise<SubmitBetResult>
     revalidatePath("/home");
     if (!error && outcome.playerNotInMatch) return { success: true, betId: result.betId, playerNotInMatch: outcome.playerNotInMatch };
     if (!error && outcome.vagueBet) return { success: true, betId: result.betId, vagueBet: outcome.vagueBet };
+    // Retrait raté : le pari reste en file admin.
+    alertAdminsAfterSubmit(result.betId);
     return { success: true, betId: result.betId, outcome: "PENDING_ADMIN" };
   }
 
@@ -143,11 +147,23 @@ export async function submitBet(input: SubmitBetInput): Promise<SubmitBetResult>
   revalidatePath("/play/results");
   revalidatePath("/home");
 
+  alertAdminsAfterSubmit(result.betId);
+
   // Statut, proba et difficulté relus APRÈS la structuration : le client
   // affiche la popup « Pari validé » si l'IA a fait sauter la file admin,
   // sinon un toast « un admin va fixer la difficulté ». Une lecture ratée
   // retombe sur ce second cas, jamais sur un échec de la soumission.
   return { success: true, betId: result.betId, ...(await readSubmitOutcome(supabase, result.betId)) };
+}
+
+/** Push aux admins après la réponse au joueur, si le pari est resté SUBMITTED
+ *  (vérifié par notifyPendingValidation). Ne fait jamais échouer la soumission. */
+function alertAdminsAfterSubmit(betId: string): void {
+  try {
+    after(() => notifyPendingValidation(betId));
+  } catch (error) {
+    console.error("submitBet : alerte admin non planifiée", error instanceof Error ? error.message : error);
+  }
 }
 
 type SubmitOutcome =
