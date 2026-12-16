@@ -10,7 +10,7 @@ import type { getServerClient } from "@/lib/supabase/server";
 type SupabaseServerClient = Awaited<ReturnType<typeof getServerClient>>;
 
 /** Un pari brouillon, refusé ou annulé ne compte pas comme participation. */
-const COUNTED_BET_STATUSES = ["SUBMITTED", "VALIDATED", "WON", "LOST"];
+export const COUNTED_BET_STATUSES = ["SUBMITTED", "VALIDATED", "WON", "LOST"];
 
 export type MatchParticipation = {
   predictors: number;

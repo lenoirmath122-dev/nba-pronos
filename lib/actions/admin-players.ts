@@ -45,7 +45,7 @@ export async function setPlayerRole(input: { userId: string; role: "PLAYER" | "A
     after: { role: input.role },
   });
 
-  revalidatePath("/admin/players");
+  revalidatePath("/admin/players", "layout");
   return { success: true };
 }
 
@@ -79,7 +79,7 @@ export async function setPlayerStatus(input: { userId: string; status: "ACTIVE" 
     after: { status: input.status },
   });
 
-  revalidatePath("/admin/players");
+  revalidatePath("/admin/players", "layout");
   return { success: true };
 }
 
@@ -93,9 +93,9 @@ export async function setPlayerRoleFormAction(formData: FormData): Promise<void>
 
   const result = await setPlayerRole({ userId, role });
   if (!result.success) {
-    redirect(`/admin/players?playersError=${encodeURIComponent(result.error)}&userId=${userId}`);
+    redirect(`/admin/players/${userId}?playersError=${encodeURIComponent(result.error)}`);
   }
-  redirect("/admin/players");
+  redirect(`/admin/players/${userId}`);
 }
 
 export async function setPlayerStatusFormAction(formData: FormData): Promise<void> {
@@ -104,7 +104,7 @@ export async function setPlayerStatusFormAction(formData: FormData): Promise<voi
 
   const result = await setPlayerStatus({ userId, status });
   if (!result.success) {
-    redirect(`/admin/players?playersError=${encodeURIComponent(result.error)}&userId=${userId}`);
+    redirect(`/admin/players/${userId}?playersError=${encodeURIComponent(result.error)}`);
   }
-  redirect("/admin/players");
+  redirect(`/admin/players/${userId}`);
 }

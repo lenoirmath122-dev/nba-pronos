@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { PlayerLink } from "@/components/ui/PlayerLink";
 import { parisDateTimeLabel } from "@/lib/dates/paris";
 import type { TodayMatch, TodaySignups } from "@/lib/queries/admin-today";
 import { TestNotificationButton } from "./TestNotificationButton";
@@ -109,7 +108,7 @@ export function TodayCards({
         <ul className={styles.rows}>
           {signups.latest.map((player) => (
             <li key={player.userId}>
-              <PlayerLink userId={player.userId} pseudo={player.pseudo} />
+              <Link href={`/admin/players/${player.userId}`}>{player.pseudo}</Link>
               <span className={styles.meta}>{player.hasPush ? "notifs oui" : "notifs non"}</span>
             </li>
           ))}
