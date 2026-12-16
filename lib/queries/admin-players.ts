@@ -20,7 +20,6 @@ type UserRow = {
   status: "ACTIVE" | "DISABLED" | "PENDING";
   created_at: string;
   is_test?: boolean;
-  last_seen_at?: string | null;
   tutorial_seen_at?: string | null;
 };
 
@@ -31,10 +30,13 @@ export async function getPlayers(): Promise<PlayerRow[]> {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // "*" : l'écran reste utilisable tant que les colonnes is_test et
-  // last_seen_at ne sont pas poussées en base.
-  const [users, predictions, bets, nextMatch] = await Promise.all([
+  // "*" : l'écran reste utilisable même si une colonne récente manque en base.
+  const [users, lastSeenRows, predictions, bets, nextMatch] = await Promise.all([
     fetchAll<UserRow>((from, to) => supabase.from("users").select("*").order("id").range(from, to)),
+    // Dernière ouverture : table à part, lisible par l'admin seul (RLS).
+    fetchAll<{ user_id: string; last_seen_at: string }>((from, to) =>
+      supabase.from("user_last_seen").select("user_id, last_seen_at").order("user_id").range(from, to)
+    ),
     fetchAll<{ user_id: string; match_id: string; validated_at: string | null }>((from, to) =>
       supabase
         .from("match_predictions")
@@ -55,6 +57,7 @@ export async function getPlayers(): Promise<PlayerRow[]> {
       .maybeSingle<{ id: string }>(),
   ]);
   const nextMatchId = nextMatch.data?.id ?? null;
+  const lastSeenById = new Map(lastSeenRows.map((r) => [r.user_id, r.last_seen_at]));
   const activeAdminCount = users.filter((u) => u.role === "ADMIN" && u.status === "ACTIVE").length;
 
   // Contact + push : e-mail dans auth.users et abonnements push (RLS
@@ -96,7 +99,7 @@ export async function getPlayers(): Promise<PlayerRow[]> {
     isLastActiveAdmin: u.role === "ADMIN" && u.status === "ACTIVE" && activeAdminCount === 1,
     email: emailById.get(u.id) ?? null,
     createdAt: u.created_at,
-    lastSeenAt: u.last_seen_at ?? null,
+    lastSeenAt: lastSeenById.get(u.id) ?? null,
     tutorialSeenAt: u.tutorial_seen_at ?? null,
     lastPronoAt: pronoById.get(u.id)?.last ?? null,
     pronoCount: pronoById.get(u.id)?.count ?? 0,
