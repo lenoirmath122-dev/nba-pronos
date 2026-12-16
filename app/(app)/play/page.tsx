@@ -3,7 +3,7 @@ import { getRowShowcases } from "@/lib/queries/badges";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { HOME_TITLE, pageMetadata } from "@/lib/seo";
-import { getPlayUpcoming } from "@/lib/queries/play";
+import { competitionTagline, getPlayUpcoming } from "@/lib/queries/play";
 import { EmptyState } from "@/components/home/EmptyState";
 import { PlayTabs } from "@/components/play/PlayTabs";
 import { BracketEntry } from "@/components/play/BracketEntry";
@@ -78,15 +78,18 @@ export default async function PlayUpcomingPage() {
     <ShowcaseProvider showcases={showcases}>
     <div className={`${styles.page} photo-page`}>
       <div className={`${styles.header} glass-card`}>
-        <div className={styles.titleRow}>
-          <h1 className={styles.title}>Jouer</h1>
-          <RuleHelpButton
-            title="Barème par match"
-            label="Comment sont notés les pronos"
-            tourTarget={TOUR_TARGETS.matchBareme}
-          >
-            <MatchBaremeGrid />
-          </RuleHelpButton>
+        <div className={styles.heading}>
+          <div className={styles.titleRow}>
+            <h1 className={styles.title}>Jouer</h1>
+            <RuleHelpButton
+              title="Barème par match"
+              label="Comment sont notés les pronos"
+              tourTarget={TOUR_TARGETS.matchBareme}
+            >
+              <MatchBaremeGrid />
+            </RuleHelpButton>
+          </div>
+          <p className={styles.tagline}>{competitionTagline(data.competitionName, data.competitionSchedule)}</p>
         </div>
         <BracketEntry />
       </div>

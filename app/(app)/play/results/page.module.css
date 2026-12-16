@@ -27,6 +27,25 @@
   gap: var(--space-3);
 }
 
+/* Bouton de l'état vide avant le premier match. */
+.emptyAction {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target-min);
+  margin-top: var(--space-2);
+  padding: 0 var(--space-5);
+  font-weight: var(--font-weight-semibold);
+  color: #fff;
+  background: var(--color-accent);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+}
+
+.emptyAction:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .loadMore {
   align-self: center;
   display: inline-flex;

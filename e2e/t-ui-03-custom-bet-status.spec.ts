@@ -33,15 +33,15 @@ test("soumission d'un pari personnalisé -> statut SOUMIS", async ({ page }, tes
   // Zone « Mon pari » (MatchBetZone, 22/10/2026) : la saisie se fait
   // directement sur la carte, plus de popup -- tout reste scopé à `row`.
   const description = "Pari e2e -- un joueur marque 20+ points";
-  const textarea = row.getByLabel("Mon prono");
+  const textarea = row.getByLabel("ton prono perso");
   await expect(textarea).toBeVisible({ timeout: 10_000 });
   await textarea.fill(description);
-  await row.getByRole("button", { name: "Soumettre", exact: true }).click();
+  await row.getByRole("button", { name: "Envoyer mon prono bonus", exact: true }).click();
 
   // Succès -> la zone passe en lecture : énoncé affiché, plus de champ de
   // saisie, et PAS d'accès aux paris des autres (pari encore modifiable).
   await expect(row.getByText(description, { exact: true })).toBeVisible();
-  await expect(row.getByLabel("Mon prono")).toHaveCount(0);
+  await expect(row.getByLabel("ton prono perso")).toHaveCount(0);
   await expect(row.getByRole("button", { name: "Voir les pronos des autres" })).toHaveCount(0);
 
   // Statut réel : "En attente" (SUBMITTED, en attente d'un admin), jamais

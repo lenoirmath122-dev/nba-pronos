@@ -17,8 +17,16 @@ function leaderGapLabel(rank: number | null, behind: number): string {
 }
 
 export function HomeHeader({ header }: HomeHeaderProps) {
-  const { pseudo, competitionName, weekly, rank, totalPoints, pointsBehindLeader, recentFormPoints } =
-    header;
+  const {
+    pseudo,
+    competitionName,
+    weekly,
+    rank,
+    totalPoints,
+    pointsBehindLeader,
+    recentFormPoints,
+    kickoffNotice,
+  } = header;
 
   return (
     <section className={`${styles.card} glass-card`} aria-label="Ton classement">
@@ -29,29 +37,38 @@ export function HomeHeader({ header }: HomeHeaderProps) {
         <p className={styles.competition}>{competitionName.replace(" - ", " · ")}</p>
       </div>
 
-      {/* Rang et points au même poids (même police, même taille) : l'ancien
-          rang en 40px face à des points en 18px gris faisait lire le second
-          comme secondaire. */}
-      <div className={styles.stats}>
-        <div className={styles.stat}>
-          <span className={styles.statLabel}>{weekly ? "Rang semaine" : "Rang"}</span>
-          <span className={styles.statValue}>{rank === null ? "-" : ordinal(rank)}</span>
-        </div>
-        <div className={styles.stat}>
-          <span className={styles.statLabel}>{weekly ? "Points semaine" : "Points"}</span>
-          <span className={styles.statValue}>{pointsLabel(totalPoints)}</span>
-        </div>
-      </div>
-      {pointsBehindLeader !== null && (
-        <span className={styles.leaderChip}>{leaderGapLabel(rank, pointsBehindLeader)}</span>
-      )}
+      {kickoffNotice !== null ? (
+        <>
+          <p className={styles.notice}>{kickoffNotice}</p>
+          {rank === null && <p className={styles.hint}>Fais ton premier prono pour entrer au classement.</p>}
+        </>
+      ) : (
+        <>
+          {/* Rang et points au même poids (même police, même taille) : l'ancien
+              rang en 40px face à des points en 18px gris faisait lire le second
+              comme secondaire. */}
+          <div className={styles.stats}>
+            <div className={styles.stat}>
+              <span className={styles.statLabel}>{weekly ? "Rang semaine" : "Rang"}</span>
+              <span className={styles.statValue}>{rank === null ? "-" : ordinal(rank)}</span>
+            </div>
+            <div className={styles.stat}>
+              <span className={styles.statLabel}>{weekly ? "Points semaine" : "Points"}</span>
+              <span className={styles.statValue}>{pointsLabel(totalPoints)}</span>
+            </div>
+          </div>
+          {pointsBehindLeader !== null && (
+            <span className={styles.leaderChip}>{leaderGapLabel(rank, pointsBehindLeader)}</span>
+          )}
 
-      {rank === null ? (
-        <p className={styles.hint}>Fais ton premier prono pour entrer au classement.</p>
-      ) : weekly ? null : (
-        <p className={styles.form}>
-          {recentFormPoints > 0 ? `+${pointsLabel(recentFormPoints)}` : pointsLabel(recentFormPoints)} cette semaine
-        </p>
+          {rank === null ? (
+            <p className={styles.hint}>Fais ton premier prono pour entrer au classement.</p>
+          ) : weekly ? null : (
+            <p className={styles.form}>
+              {recentFormPoints > 0 ? `+${pointsLabel(recentFormPoints)}` : pointsLabel(recentFormPoints)} cette semaine
+            </p>
+          )}
+        </>
       )}
     </section>
   );

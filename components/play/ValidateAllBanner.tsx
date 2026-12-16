@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type MouseEvent } from "react";
 import { validateAllCompleteMatchPredictions } from "@/lib/actions/matches";
 import { FocusTrap } from "@/components/ui/FocusTrap";
 import { Backdrop } from "@/components/ui/Backdrop";
@@ -43,11 +43,23 @@ export function ValidateAllBanner({ readyMatches }: ValidateAllBannerProps) {
   }
 
   const count = readyMatches.length;
+  const firstCardId = `match-${readyMatches[0]?.matchId}`;
+
+  // Défilement doux vers la carte ; sans JS, le lien ancre suffit.
+  function scrollToCard(event: MouseEvent<HTMLAnchorElement>) {
+    const card = document.getElementById(firstCardId);
+    if (!card) return;
+    event.preventDefault();
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    card.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+  }
 
   return (
     <div className={styles.banner}>
       <p className={styles.text}>
-        {count} prono{count > 1 ? "s" : ""} prêt{count > 1 ? "s" : ""} à valider
+        <a className={styles.cardLink} href={`#${firstCardId}`} onClick={scrollToCard}>
+          {count} prono{count > 1 ? "s" : ""} prêt{count > 1 ? "s" : ""} à valider
+        </a>
       </p>
       <button type="button" className={styles.cta} onClick={() => setIsConfirmOpen(true)}>
         Tout valider

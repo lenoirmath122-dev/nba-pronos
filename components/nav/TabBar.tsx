@@ -146,6 +146,7 @@ export function TabBar({ navBadges }: TabBarProps) {
         const current = isOnTab(href);
         const active = isHighlighted(href);
         const count = href === "/play" ? navBadges.playPendingCount : href === "/chat" ? chatUnreadCount : 0;
+        const countLabel = count > 99 ? "99+" : String(count);
         const dot = href === "/home" && hasNewFeed;
         return (
           <Link
@@ -171,7 +172,7 @@ export function TabBar({ navBadges }: TabBarProps) {
               <Icon size={24} />
               {count > 0 && (
                 <span className={styles.badgeCount} aria-hidden="true">
-                  {count > 9 ? "9+" : count}
+                  {countLabel}
                 </span>
               )}
               {dot && <span className={styles.badgeDot} aria-hidden="true" />}
@@ -182,8 +183,8 @@ export function TabBar({ navBadges }: TabBarProps) {
                 <span className={styles.srOnly}>
                   {count > 0
                     ? href === "/chat"
-                      ? ` (${count} message${count > 1 ? "s" : ""} non lu${count > 1 ? "s" : ""})`
-                      : ` (${count} action${count > 1 ? "s" : ""} à faire)`
+                      ? ` (${countLabel} message${count > 1 ? "s" : ""} non lu${count > 1 ? "s" : ""})`
+                      : ` (${countLabel} action${count > 1 ? "s" : ""} à faire)`
                     : " (nouveau)"}
                 </span>
               )}

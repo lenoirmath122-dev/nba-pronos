@@ -16,6 +16,20 @@
   padding: var(--space-5) var(--space-4);
 }
 
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.tagline {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+
 .titleRow {
   display: flex;
   align-items: center;

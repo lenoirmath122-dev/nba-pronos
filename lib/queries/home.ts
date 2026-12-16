@@ -14,6 +14,7 @@ import {
   type ChatReadStatus,
 } from "@/lib/queries/chat";
 import { parisDateKey } from "@/lib/dates/paris";
+import { dailyKickoffLabel } from "@/lib/labels/dailyMatch";
 import { computeBetDeadlines } from "@/lib/scoring/bet-deadline";
 import { assignRanks } from "@/lib/scoring/ranking";
 import { getHomeRecap, getPastNightView, type HomeRecap, type RecapView } from "@/lib/recaps/home";
@@ -44,6 +45,10 @@ export type HomeHeader = {
   pointsBehindLeader: number | null;
   recentFormPoints: number;
   rankMovement: RankMovement | null; // TOUJOURS null en V1
+  /** Non null tant qu'aucun match n'est réglé et que tous les totaux sont à 0 :
+   *  phrase affichée à la place du rang et des points (« Rang 1er · 0 pt »
+   *  n'a aucun sens avant le premier résultat). */
+  kickoffNotice: string | null;
 };
 
 /** Une équipe du prochain match à pronostiquer — pastille (§16.1), pas du texte. */
@@ -278,6 +283,10 @@ async function getHeader(
       ? null
       : leaderPoints - totalPoints;
 
+  const kickoffNotice = rows.some((row) => row.total_points !== 0)
+    ? null
+    : await getKickoffNotice(supabase, competition);
+
   if (weekly?.state === "ok") {
     const weeklyRows = weekly.rows;
     const weeklyRank = weekly.currentUserRank;
@@ -293,6 +302,7 @@ async function getHeader(
         weeklyRank === null || weeklyRank === 1 || weeklyLeader === null ? null : weeklyLeader - weeklyPoints,
       recentFormPoints: form?.recent_form_points ?? 0,
       rankMovement: null,
+      kickoffNotice,
     };
   }
 
@@ -305,7 +315,85 @@ async function getHeader(
     pointsBehindLeader,
     recentFormPoints: form?.recent_form_points ?? 0,
     rankMovement: null, // TOUJOURS null en V1 (§3)
+    kickoffNotice,
   };
+}
+
+// ============================================================================
+// Avant le premier résultat : en-tête de l'Actualité et état vide de
+// /play/results (audit UX du 16/12/2026, P0.6 et P0.7).
+// ============================================================================
+
+/** « dans la nuit du 17 au 18 » si le coup d'envoi tombe après minuit à Paris
+ *  (même helper que les cartes de Jouer), sinon « le 25/12 à 18:00 ». */
+export function kickoffWhen(iso: string): string {
+  const { nightLabel, time } = dailyKickoffLabel(iso);
+  if (nightLabel) return nightLabel;
+  const [, month, day] = parisDateKey(Date.parse(iso)).split("-");
+  return `le ${day}/${month} à ${time}`;
+}
+
+export function kickoffNoticeText(
+  competition: { name: string; type: CompetitionType },
+  firstKickoff: string,
+  nowMs: number
+): string {
+  const article = competition.type === "PLAYOFFS" ? "Les" : "La";
+  const name = `${article} ${competition.name.replace(" - ", " ")}`;
+  if (Date.parse(firstKickoff) > nowMs) {
+    return `${name} ${article === "Les" ? "commencent" : "commence"} ${kickoffWhen(firstKickoff)}`;
+  }
+  return `${name} ${article === "Les" ? "ont" : "a"} commencé : le classement arrive après le premier résultat.`;
+}
+
+/** null dès qu'un match est réglé (ou sans calendrier connu). */
+async function getKickoffNotice(supabase: SupabaseServerClient, competition: CompetitionRow): Promise<string | null> {
+  const [{ data: finished }, { data: first }] = await Promise.all([
+    supabase.from("matches").select("id").eq("competition_id", competition.id).eq("status", "FINISHED").limit(1),
+    supabase
+      .from("matches")
+      .select("scheduled_at")
+      .eq("competition_id", competition.id)
+      .not("scheduled_at", "is", null)
+      .neq("status", "CANCELLED")
+      .order("scheduled_at", { ascending: true })
+      .limit(1),
+  ]);
+  if (finished?.length) return null;
+  const firstKickoff = first?.[0]?.scheduled_at as string | undefined;
+  return firstKickoff ? kickoffNoticeText(competition, firstKickoff, Date.now()) : null;
+}
+
+export type NextKickoff = { matchId: string; home: string; away: string; when: string };
+
+/** Prochain match à venir de la compétition active, pour l'état vide de
+ *  /play/results. null sans compétition, sans match à venir ou sans affiche. */
+export async function getNextKickoff(): Promise<NextKickoff | null> {
+  const supabase = await getServerClient();
+  const competition = await getActiveCompetition(supabase);
+  if (!competition) return null;
+
+  const [{ data }, teams] = await Promise.all([
+    supabase
+      .from("matches")
+      .select("id, scheduled_at, home_team_id, away_team_id")
+      .eq("competition_id", competition.id)
+      .gt("scheduled_at", new Date().toISOString())
+      .not("status", "in", "(CANCELLED,POSTPONED)")
+      .not("series_id", "in", await hiddenSeriesFilter(supabase))
+      .order("scheduled_at", { ascending: true })
+      .limit(1),
+    getAllTeams(),
+  ]);
+  const match = data?.[0];
+  if (!match) return null;
+
+  const abbreviation = (id: string | null) => teams.find((team) => team.id === id)?.abbreviation;
+  const home = abbreviation(match.home_team_id as string | null);
+  const away = abbreviation(match.away_team_id as string | null);
+  if (!home || !away) return null;
+
+  return { matchId: match.id as string, home, away, when: kickoffWhen(match.scheduled_at as string) };
 }
 
 // Récap de la nuit en classement hebdo : le rang affiché est celui de la

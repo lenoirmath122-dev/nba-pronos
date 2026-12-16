@@ -248,51 +248,54 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
             {participation}
           </div>
         ) : (
-          <div className={styles.topRow}>
-            {/* Grille à 2 colonnes (équipe / équipe) — 16/09/2026 : le stepper
-                de l'équipe sélectionnée vit sur sa propre rangée, sous les 2
-                boutons, centré entre eux. */}
-            <div className={styles.teams} data-tour={tourable ? TOUR_TARGETS.matchWinner : undefined}>
-              {[
-                { team: match.homeTeam, form: match.homeForm },
-                { team: match.awayTeam, form: match.awayForm },
-              ].map(({ team, form }) => (
-                <button
-                  key={team.id}
-                  type="button"
-                  className={
-                    winner === team.id ? `${styles.teamButton} ${styles.teamButtonSelected}` : styles.teamButton
-                  }
-                  onClick={() => {
-                    handleSelectTeam(team.id);
-                    emitTourEvent(TOUR_EVENTS.winnerPicked);
-                  }}
-                  disabled={isReadOnly}
-                  aria-pressed={winner === team.id}
-                  aria-label={form && form.last5.length > 0 ? `${team.name}, ${last5AriaLabel(form.last5)}` : team.name}
-                >
-                  <span className={styles.teamButtonMain}>
-                    <TeamLogo abbreviation={team.abbreviation} alt={team.name} size={32} />
-                    {team.abbreviation}
-                  </span>
-                  {form && <FormStrokes last5={form.last5} />}
-                </button>
-              ))}
-            </div>
-
-            <div className={styles.iconColumn}>{participation}</div>
-
-            {winner !== null && !isReadOnly && (
-              <div className={styles.stepperRow} data-tour={tourable ? TOUR_TARGETS.matchMargin : undefined}>
-                <MarginStepper
-                  value={margin}
-                  onChange={(next) => {
-                    setMargin(next);
-                    if (next !== null) emitTourEvent(TOUR_EVENTS.marginPicked);
-                  }}
-                />
+          <div className={styles.pickStep}>
+            {!isReadOnly && <p className={styles.stepLabel}>1 · Ton vainqueur</p>}
+            <div className={styles.topRow}>
+              {/* Grille à 2 colonnes (équipe / équipe) — 16/09/2026 : le stepper
+                  de l'équipe sélectionnée vit sur sa propre rangée, sous les 2
+                  boutons, centré entre eux. */}
+              <div className={styles.teams} data-tour={tourable ? TOUR_TARGETS.matchWinner : undefined}>
+                {[
+                  { team: match.homeTeam, form: match.homeForm },
+                  { team: match.awayTeam, form: match.awayForm },
+                ].map(({ team, form }) => (
+                  <button
+                    key={team.id}
+                    type="button"
+                    className={
+                      winner === team.id ? `${styles.teamButton} ${styles.teamButtonSelected}` : styles.teamButton
+                    }
+                    onClick={() => {
+                      handleSelectTeam(team.id);
+                      emitTourEvent(TOUR_EVENTS.winnerPicked);
+                    }}
+                    disabled={isReadOnly}
+                    aria-pressed={winner === team.id}
+                    aria-label={form && form.last5.length > 0 ? `${team.name}, ${last5AriaLabel(form.last5)}` : team.name}
+                  >
+                    <span className={styles.teamButtonMain}>
+                      <TeamLogo abbreviation={team.abbreviation} alt={team.name} size={32} />
+                      {team.abbreviation}
+                    </span>
+                    {form && <FormStrokes last5={form.last5} />}
+                  </button>
+                ))}
               </div>
-            )}
+
+              <div className={styles.iconColumn}>{participation}</div>
+
+              {winner !== null && !isReadOnly && (
+                <div className={styles.stepperRow} data-tour={tourable ? TOUR_TARGETS.matchMargin : undefined}>
+                  <MarginStepper
+                    value={margin}
+                    onChange={(next) => {
+                      setMargin(next);
+                      if (next !== null) emitTourEvent(TOUR_EVENTS.marginPicked);
+                    }}
+                  />
+                </div>
+              )}
+            </div>
           </div>
         )}
 

@@ -3,6 +3,7 @@ import { getRowShowcases } from "@/lib/queries/badges";
 import Link from "next/link";
 import { getPlayResults, DEFAULT_RESULTS_LIMIT } from "@/lib/queries/play";
 import { getMyLeagues } from "@/lib/queries/leagues";
+import { getNextKickoff } from "@/lib/queries/home";
 import { EmptyState } from "@/components/home/EmptyState";
 import { PlayTabs } from "@/components/play/PlayTabs";
 import { BracketEntry } from "@/components/play/BracketEntry";
@@ -64,6 +65,8 @@ export default async function PlayResultsPage({ searchParams }: { searchParams: 
 
   const filter = { date: sp.date ?? null, seriesId: sp.series ?? null };
   const hasFilter = Boolean(filter.date || filter.seriesId);
+  // Aucun match commencé : l'état vide renvoie vers le prochain prono.
+  const nextKickoff = data.rows.length === 0 && !hasFilter ? await getNextKickoff() : null;
 
   // Sert de redirection après le dépôt d'une requête de correction (prono ou
   // pari), réussie ou non — sans les paramètres d'erreur.
@@ -94,7 +97,17 @@ export default async function PlayResultsPage({ searchParams }: { searchParams: 
 
       {data.xmasCombo && <XmasComboLine combo={data.xmasCombo} />}
 
-      {data.rows.length === 0 ? (
+      {nextKickoff ? (
+        <EmptyState
+          title={`Premier match ${nextKickoff.home}–${nextKickoff.away} ${nextKickoff.when}`}
+          subtitle="Tes pronos apparaîtront ici après le coup d'envoi."
+          action={
+            <Link href={`/play#match-${nextKickoff.matchId}`} className={styles.emptyAction}>
+              Faire mon prono
+            </Link>
+          }
+        />
+      ) : data.rows.length === 0 ? (
         <EmptyState
           title={hasFilter ? "Aucun match pour ce filtre." : "Aucun match verrouillé pour l'instant."}
           subtitle={hasFilter ? "Retire le filtre pour voir tout l'historique." : "Tes pronos apparaîtront ici après le coup d'envoi."}

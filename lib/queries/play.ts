@@ -233,6 +233,10 @@ export type LiveScore = {
 export type PlayUpcomingData = {
   competitionId: string;
   competitionType: CompetitionType;
+  competitionName: string;
+  /** Étendue et taille de la compétition (ligne sous « Jouer ») : Match du
+   *  jour seulement, null sinon ou si aucun match n'est connu. */
+  competitionSchedule: CompetitionSchedule | null;
   /** Pas encore verrouillés, groupés par jour — ex-écran Matchs. */
   days: MatchDay[];
   /** Au-delà de la fenêtre de 3 jours (repli replié, jamais compté dans
@@ -405,8 +409,12 @@ export async function getPlayUpcoming(): Promise<PlayUpcomingData | null> {
   // Mes pronos = `scheduled_at > now()` uniquement. Tout match commencé
   // (réglé ou non) vit dans Résultats ; seul le ticker garde un oeil sur les
   // matchs EN DIRECT, via une requête légère.
+  // Toutes les journées de la compétition (passées comprises) : « Jour N » ne
+  // doit pas dépendre de la fenêtre affichée.
+  const matchDays = competition.type === "DAILY_MATCH" ? await fetchCompetitionMatchDays(supabase, competition.id) : [];
+
   const [{ days, daysBeyondWindow, readyCount }, liveScores, quotas] = await Promise.all([
-    fetchUpcomingWindow(supabase, userId, competition, windowEndMs, nowMs),
+    fetchUpcomingWindow(supabase, userId, competition, windowEndMs, nowMs, matchDays),
     fetchLiveScores(supabase, competition.id),
     userId ? getQuotas(supabase, userId, competition) : Promise.resolve([] as QuotaSummary[]),
   ]);
@@ -414,6 +422,8 @@ export async function getPlayUpcoming(): Promise<PlayUpcomingData | null> {
   return {
     competitionId: competition.id,
     competitionType: competition.type,
+    competitionName: competition.name,
+    competitionSchedule: competitionSchedule(matchDays),
     days,
     daysBeyondWindow,
     liveScores,
@@ -441,7 +451,8 @@ async function fetchUpcomingWindow(
   userId: string | null,
   competition: CompetitionRow,
   windowEndMs: number,
-  nowMs: number
+  nowMs: number,
+  matchDays: string[]
 ): Promise<{ days: MatchDay[]; daysBeyondWindow: MatchDay[]; readyCount: number }> {
   // Fenêtre sur scheduled_at UNIQUEMENT, jamais sur matches.status (T4/A8) —
   // le planificateur (30-60 min) laisse un match commencé en SCHEDULED en
@@ -640,10 +651,10 @@ async function fetchUpcomingWindow(
 
   const nearCards = cards.filter((c) => Date.parse(c.scheduledAt) <= windowEndMs);
   const farCards = cards.filter((c) => Date.parse(c.scheduledAt) > windowEndMs);
-  const days = groupByDay(nearCards, nowMs, isDailyMatch);
+  const days = groupByDay(nearCards, nowMs, isDailyMatch, matchDays);
   // daysBeyondWindow volontairement exclu du décompte "prêt" : le bandeau
   // "Tout valider" ne doit agir que sur ce qui est déjà visible sans dépli.
-  const daysBeyondWindow = groupByDay(farCards, nowMs, isDailyMatch);
+  const daysBeyondWindow = groupByDay(farCards, nowMs, isDailyMatch, matchDays);
   const readyCount = nearCards.filter((c) => c.viewStatus === "READY").length;
   return { days, daysBeyondWindow, readyCount };
 }
@@ -725,7 +736,50 @@ async function getRevealedContent(
   return { others, absentees };
 }
 
-function groupByDay(cards: UpcomingMatchRow[], nowMs: number, byNyDay = false): MatchDay[] {
+/** Jour NY de chaque match de la compétition (un par match, triés). Vide en
+ *  cas d'erreur : libellés sans numéro et ligne réduite au nom. */
+async function fetchCompetitionMatchDays(supabase: SupabaseServerClient, competitionId: string): Promise<string[]> {
+  const { data } = await supabase
+    .from("matches")
+    .select("scheduled_at")
+    .eq("competition_id", competitionId)
+    .neq("status", "CANCELLED");
+  return ((data ?? []) as { scheduled_at: string }[]).map((m) => nyDateString(new Date(m.scheduled_at))).sort();
+}
+
+export type CompetitionSchedule = { firstDay: string; lastDay: string; matchCount: number };
+
+export function competitionSchedule(matchDays: string[]): CompetitionSchedule | null {
+  if (matchDays.length === 0) return null;
+  return { firstDay: matchDays[0], lastDay: matchDays[matchDays.length - 1], matchCount: matchDays.length };
+}
+
+/** « Christmas Cup · 17–25 déc. · 12 matchs · gratuit » ; sans calendrier, le nom seul. */
+export function competitionTagline(name: string, schedule: CompetitionSchedule | null): string {
+  if (!schedule) return name;
+  const { firstDay, lastDay, matchCount } = schedule;
+  const format = (day: string, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", ...options }).format(new Date(`${day}T12:00:00Z`));
+  const full = (day: string) => format(day, { day: "numeric", month: "short" });
+  const range =
+    firstDay === lastDay
+      ? full(lastDay)
+      : firstDay.slice(0, 7) === lastDay.slice(0, 7)
+        ? `${format(firstDay, { day: "numeric" })}–${full(lastDay)}`
+        : `${full(firstDay)} – ${full(lastDay)}`;
+  return `${name} · ${range} · ${matchCount} match${matchCount > 1 ? "s" : ""} · gratuit`;
+}
+
+/** Titre d'une journée de Match du jour : « Jour 4 · Match du 20/12 »,
+ *  « Christmas Day · Match du 25/12 ». `key` = jour NY. */
+export function dailyDayLabel(key: string, matchDays: string[]): string {
+  const base = `Match du ${key.slice(8)}/${key.slice(5, 7)}`;
+  if (key.endsWith("-12-25")) return `Christmas Day · ${base}`;
+  const index = [...new Set(matchDays)].sort().indexOf(key);
+  return index < 0 ? base : `Jour ${index + 1} · ${base}`;
+}
+
+function groupByDay(cards: UpcomingMatchRow[], nowMs: number, byNyDay = false, matchDays: string[] = []): MatchDay[] {
   const todayKey = parisDateKey(nowMs);
   const tomorrowKey = parisDateKey(nowMs + DAY_MS);
 
@@ -738,7 +792,7 @@ function groupByDay(cards: UpcomingMatchRow[], nowMs: number, byNyDay = false): 
     const key = byNyDay ? nyDateString(new Date(cardMs)) : parisDateKey(cardMs);
     let group = groups.get(key);
     if (!group) {
-      group = { key, label: byNyDay ? `Match du ${key.slice(8)}/${key.slice(5, 7)}` : dayLabel(key, todayKey, tomorrowKey, cardMs), matches: [] };
+      group = { key, label: byNyDay ? dailyDayLabel(key, matchDays) : dayLabel(key, todayKey, tomorrowKey, cardMs), matches: [] };
       groups.set(key, group);
     }
     group.matches.push(card);

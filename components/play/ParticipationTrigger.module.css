@@ -1,17 +1,24 @@
-/* Rectangulaire, fond accent, hauteur sous --tap-target-min (16/09/2026,
-   même exception assumée que .triggerIcon dans InlineBetForm.module.css —
-   les 2 boutons de la colonne doivent tenir empilés dans la hauteur de la
-   rangée équipes). */
+/* Icône au-dessus d'un texte court (« 12 ont joué ») : colonne étroite, pour
+   laisser leur largeur aux deux boutons d'équipe en 375 px. */
 .trigger {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 24px;
+  gap: 2px;
+  width: 60px;
+  flex-shrink: 0;
+  min-height: var(--tap-target-min);
+  padding: 4px;
   border-radius: var(--radius-md);
   border: none;
   background: var(--color-accent);
   color: var(--color-text-on-accent);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.15;
+  text-align: center;
   cursor: pointer;
 }
 

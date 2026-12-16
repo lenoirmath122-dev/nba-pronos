@@ -52,6 +52,23 @@
   color: var(--color-text-secondary);
 }
 
+/* Étape 1 (vainqueur) : libellé au-dessus des équipes, au moins aussi fort que
+   celui du prono bonus (MatchBetZone .label). */
+.pickStep {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.stepLabel {
+  margin: 0;
+  font-size: 12px;
+  font-weight: var(--font-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--color-text-primary);
+}
+
 /* Rangée équipes + colonne icônes pari/participation (14/09/2026, remplace
    la colonne qui vivait en bas de la carte dépliée — plus de dépliage). */
 .topRow {
