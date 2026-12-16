@@ -2,7 +2,8 @@
 
 Plan global réécrit le 16/12/2026 (session Opus) à partir du plan de Muse
 (Drive, `plan-refonte-admin-panier-ballon-claude-code.md`), confronté au code (Lot 0).
-Statut : **proposé, à valider**. Chaque lot = une branche + une PR, exécutée en session Sonnet.
+Statut (16/12/2026) : Lot 1 dans sa propre PR ; **Lots 2 à 6 codés** (une branche, une PR), non vérifiés à l'écran,
+migrations `2026122109*` à pousser après le merge.
 
 ## But
 
@@ -105,3 +106,25 @@ participation (doublon des rappels automatiques), source par joueur, rôles, CRM
 4. Lot 4 : `users.last_seen_at` validé.
 5. Fusion : Claude merge chaque PR dès que la CI est verte (accord du 16/12/2026), puis
    `npx supabase db push --remote` et `migration list`.
+
+## Choix faits en route (lots 2 à 6)
+
+- Les files « à traiter » comptent aussi les paris des comptes de test (ce sont de vraies tâches) ; les chiffres
+  de participation et de joueurs les excluent, admins compris (« Qui manque à l'appel » aussi).
+- Santé de l'accueil : dernière synchro de chaque type sur 7 jours, quota lu le jour même, dépense IA > 80 %.
+- Prochain match = le premier à venir ; la participation ignore les paris brouillons, refusés et annulés.
+- File de validation : une carte, plus de pagination ; les auto-validés sont repliés dessous.
+- Joueurs : les filtres se cumulent et ne portent que sur les joueurs actifs (la recherche seule porte sur tous).
+  « Jamais ouvert » = ni visite enregistrée, ni tutoriel vu, ni action (estimation). « Inactif 7 j » = ni visite
+  ni prono depuis 7 jours.
+- `users.last_seen_at` est écrit à l'ouverture de l'appli (chargement complet), une fois par jour. Comme les
+  autres colonnes de `users`, un joueur connecté peut la lire ; un visiteur anonyme non.
+- Actions sensibles (rôle, activation) : déplacées sur la fiche `/admin/players/[userId]`.
+- Stats : « compétition » part de la création de la compétition active ; entonnoir et sources sont par
+  navigateur, comptes de test non retirables. Effet des rappels : un envoi automatique = un type et un jour.
+- Ligues : fermeture = `leagues.closed_at` + refus des nouvelles inscriptions ; rien n'est supprimé, les membres
+  actuels (comptes de test) la voient encore.
+- Popups des anciennes compétitions : liste repliée en lecture seule sur `/admin/popup`.
+- Navigation basse mobile : **non faite**, le besoin n'est pas confirmé (à juger après usage des lots 2 à 5).
+- Avant `db push` : les nouveaux écrans s'affichent, mais les chiffres qui dépendent de `is_test` restent à zéro.
+

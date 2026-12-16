@@ -233,6 +233,34 @@ export async function getAdminWeeklyPopupPage(requestedWeek?: string): Promise<A
   };
 }
 
+// --- Archives des anciennes compétitions ---------------------------------------
+
+export type ArchivedPopup = PopupHistoryItem & { competitionName: string };
+
+/** Popups des compétitions qui ne sont plus actives, en lecture seule. */
+export async function getArchivedWeeklyPopups(): Promise<ArchivedPopup[]> {
+  const supabase = await getServerClient();
+  // weekly_popups n'a pas de clé étrangère directe vers competitions (elle
+  // passe par weekly_rankings) : deux lectures plutôt qu'une jointure.
+  const { data: competitions } = await supabase.from("competitions").select("id, name").neq("status", "ACTIVE");
+  const names = new Map((competitions ?? []).map((c) => [c.id as string, c.name as string]));
+  if (names.size === 0) return [];
+  const { data, error } = await supabase
+    .from("weekly_popups")
+    .select("id, competition_id, week_end_date, status, kind")
+    .in("competition_id", [...names.keys()])
+    .order("week_end_date", { ascending: false })
+    .limit(30);
+  if (error || !data) return [];
+  return data.map((r) => ({
+    id: String(r.id),
+    weekEnd: String(r.week_end_date),
+    status: r.status as WeeklyPopupStatus,
+    kind: r.kind as WeeklyPopupKind,
+    competitionName: names.get(String(r.competition_id)) ?? "",
+  }));
+}
+
 // --- Pastille du tableau de bord ------------------------------------------------
 
 export type PopupPendingCounts = { pending: number; doubtful: number };
