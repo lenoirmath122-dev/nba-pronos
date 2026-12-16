@@ -35,6 +35,8 @@ export type PushPayload = {
   title: string;
   body: string;
   url?: string;
+  /** Jeton d'accusé de réception (envois admin) : sw.js le renvoie à /api/push/ack. */
+  deliveryId?: string;
 };
 
 // Durée de vie par défaut d'un push non délivré (téléphone éteint/hors

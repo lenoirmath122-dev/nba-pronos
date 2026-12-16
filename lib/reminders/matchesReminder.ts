@@ -1,6 +1,6 @@
 import { getServiceClient } from "@/lib/supabase/service";
 import { sendPushToSubscriptions, ttlUntil, type PushSubscriptionRow } from "@/lib/push/send";
-import { unpublishedDailySeriesIds } from "@/lib/queries/dailyVisibility";
+import { listOpenMatches, type OpenMatch } from "@/lib/reminders/openMatches";
 import { composeMatchesReminderMessage, type ReminderKind } from "@/lib/push/matchList";
 
 // Rappel "match du soir non pronostiqué" (backlog "Rappels ciblés", PRIORITÉ).
@@ -17,55 +17,14 @@ const WINDOW_HOURS = 4;
 // (moins de 4 h) ne reçoit que le rappel « ce soir ».
 const EARLY_WINDOW_HOURS = 8;
 
-type MatchRow = {
-  id: string;
-  home_team_id: string;
-  away_team_id: string;
-  scheduled_at: string;
-  series_id: string;
-};
-
 type TeamRow = { id: string; abbreviation: string };
 
 export async function runMatchesReminder(): Promise<{ notified: number; matchesChecked: number }> {
   const supabase = getServiceClient();
 
-  // Seuls comptent les matchs encore à pronostiquer (SCHEDULED, équipes connues)
-  // d'une compétition ACTIVE : un match reporté/annulé non resynchronisé, ou
-  // d'une compétition archivée (tests), ne doit jamais déclencher de push.
-  const { data: activeCompetitions } = await supabase.from("competitions").select("id").eq("status", "ACTIVE");
-  const competitionIds = (activeCompetitions ?? []).map((c) => c.id as string);
-  if (competitionIds.length === 0) return { notified: 0, matchesChecked: 0 };
-
   const nowMs = Date.now();
   const tonightLimitMs = nowMs + WINDOW_HOURS * 60 * 60 * 1000;
-  const windowEnd = new Date(nowMs + EARLY_WINDOW_HOURS * 60 * 60 * 1000).toISOString();
-  const { data: matchesData } = await supabase
-    .from("matches")
-    .select("id, home_team_id, away_team_id, scheduled_at, series_id")
-    .in("competition_id", competitionIds)
-    .eq("status", "SCHEDULED")
-    .not("home_team_id", "is", null)
-    .not("away_team_id", "is", null)
-    .gt("scheduled_at", new Date(nowMs).toISOString())
-    .lte("scheduled_at", windowEnd);
-
-  const candidates = (matchesData ?? []) as MatchRow[];
-  if (candidates.length === 0) return { notified: 0, matchesChecked: 0 };
-
-  // Matchs « Match du jour » dont le jour n'est pas encore publié : ce job lit
-  // en service_role, donc sans le filtre des écrans joueur.
-  const seriesIds = [...new Set(candidates.map((m) => m.series_id))];
-  const { data: seriesData } = await supabase.from("series").select("id, round, slot_index").in("id", seriesIds);
-  const hiddenSeries = new Set(
-    unpublishedDailySeriesIds(
-      ((seriesData ?? []) as { id: string; round: string; slot_index: number }[])
-        .filter((s) => s.round === "DAILY")
-        .map((s) => ({ id: s.id, slot_index: s.slot_index })),
-      nowMs
-    )
-  );
-  const matches = candidates.filter((m) => !hiddenSeries.has(m.series_id));
+  const matches = await listOpenMatches(supabase, EARLY_WINDOW_HOURS, nowMs);
   if (matches.length === 0) return { notified: 0, matchesChecked: 0 };
 
   const matchIds = matches.map((m) => m.id);
@@ -103,7 +62,7 @@ export async function runMatchesReminder(): Promise<{ notified: number; matchesC
 
   // Un seul push par joueur et par fenêtre, listant tous ses matchs non
   // pronostiqués (au lieu d'un push par match : jusqu'à 10 notifs un soir chargé).
-  const toNotify = new Map<string, { userId: string; kind: ReminderKind; matches: MatchRow[] }>();
+  const toNotify = new Map<string, { userId: string; kind: ReminderKind; matches: OpenMatch[] }>();
   for (const match of matches) {
     const kind: ReminderKind = new Date(match.scheduled_at).getTime() <= tonightLimitMs ? "MATCH_TONIGHT" : "MATCH_8H";
     const committed = committedByMatch.get(match.id) ?? new Set<string>();

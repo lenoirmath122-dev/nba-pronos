@@ -1,4 +1,8 @@
-import { savePushSubscription, updateNotificationPreference } from "@/lib/actions/notifications";
+import {
+  savePushSubscription,
+  touchPushSubscription,
+  updateNotificationPreference,
+} from "@/lib/actions/notifications";
 import type { InstallPlatform } from "./onboarding";
 
 // Logique CLIENT du Push (permission navigateur + ServiceWorker + PushManager),
@@ -127,4 +131,38 @@ export async function ensurePushSubscribed(): Promise<EnsurePushResult> {
   if (!prefResult.success) return { ok: false, error: prefResult.error };
 
   return { ok: true };
+}
+
+const TOUCH_KEY = "push-touched-at";
+const TOUCH_EVERY_MS = 24 * 60 * 60 * 1000;
+
+/** Version du service worker actif ; null s'il ne répond pas (ancienne version). */
+function activeSwVersion(worker: ServiceWorker | null): Promise<string | null> {
+  if (!worker) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => resolve(null), 1500);
+    channel.port1.onmessage = (event) => {
+      clearTimeout(timer);
+      resolve(typeof event.data === "string" ? event.data : null);
+    };
+    worker.postMessage("sw-version", [channel.port2]);
+  });
+}
+
+/** Signale que l'abonnement push de CET appareil est toujours vivant (au plus
+ *  une fois par jour), et demande au navigateur de mettre sw.js à jour.
+ *  Silencieux : ne demande aucune permission, n'affiche rien. */
+export async function touchCurrentSubscription(): Promise<void> {
+  if (!pushSupported()) return;
+  const last = Number(window.localStorage.getItem(TOUCH_KEY) ?? 0);
+  if (Date.now() - last < TOUCH_EVERY_MS) return;
+
+  const registration = await navigator.serviceWorker.getRegistration("/sw.js");
+  const subscription = await registration?.pushManager.getSubscription();
+  if (!registration || !subscription) return;
+  await registration.update().catch(() => {});
+
+  const result = await touchPushSubscription(subscription.endpoint, await activeSwVersion(registration.active));
+  if (result.success) window.localStorage.setItem(TOUCH_KEY, String(Date.now()));
 }

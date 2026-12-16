@@ -135,3 +135,22 @@ export async function deletePushSubscription(endpoint: string): Promise<ActionRe
   if (error) return { success: false, error: toClientError("deletePushSubscription", error) };
   return { success: true };
 }
+
+/** L'app s'est ouverte sur un appareil dont l'abonnement est toujours le même :
+ *  il est « frais » (chantier NOTIFS_ADMIN). La RLS limite aux lignes du joueur. */
+export async function touchPushSubscription(endpoint: string, swVersion: string | null): Promise<ActionResult> {
+  const supabase = await getServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: "Session expirée." };
+
+  const { error } = await supabase
+    .from("push_subscriptions")
+    .update({ last_seen_at: new Date().toISOString(), sw_version: swVersion?.slice(0, 20) ?? null })
+    .eq("user_id", user.id)
+    .eq("endpoint", endpoint);
+
+  if (error) return { success: false, error: toClientError("touchPushSubscription", error) };
+  return { success: true };
+}

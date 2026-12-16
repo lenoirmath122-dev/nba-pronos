@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { getServerClient } from "@/lib/supabase/server";
 import { getServiceClient } from "@/lib/supabase/service";
 import { logAdminAction } from "@/lib/actions/audit";
+import { isFailure, requireAdmin } from "@/lib/admin/requireAdmin";
 import { weekEndFor } from "@/lib/weekly/standings";
 import { deadlineFrom } from "@/lib/weeklyPopup/config";
 import { runWeeklyPopupEmail } from "@/lib/weeklyPopup/email";
@@ -57,22 +57,8 @@ export type PopupTrial = {
 export type PopupTrialResult = { success: true; message: string; trial: PopupTrial } | { success: false; error: string };
 
 type Client = ReturnType<typeof getServiceClient>;
-type AdminSession = { supabase: Awaited<ReturnType<typeof getServerClient>>; userId: string };
 
 const MIGRATION_HINT = "migration 20261013090000 poussée ?";
-
-async function requireAdmin(): Promise<AdminSession | { error: string }> {
-  const supabase = await getServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "Tu dois être connecté." };
-  const { data: isAdmin } = await supabase.rpc("is_admin");
-  if (!isAdmin) return { error: "Réservé aux admins." };
-  return { supabase, userId: user.id };
-}
-
-const isFailure = (value: AdminSession | { error: string }): value is { error: string } => "error" in value;
 
 async function readPopup(client: Client, popupId: string): Promise<WeeklyPopupRow | null> {
   const { data, error } = await client.from("weekly_popups").select("*").eq("id", popupId).maybeSingle();

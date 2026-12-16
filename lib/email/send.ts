@@ -60,3 +60,42 @@ export async function sendEmail(
   const { id } = (await response.json()) as { id: string };
   return id;
 }
+
+export type BatchItem = {
+  email: OutgoingEmail;
+  unsubscribe: { userId: string; scope: UnsubscribeScope } | null;
+};
+
+/** Jusqu'à 100 e-mails en un appel (limite de débit Resend). Renvoie les index
+ *  refusés ; lève si tout le lot échoue. */
+export async function sendEmailBatch(items: BatchItem[]): Promise<number[]> {
+  const response = await fetch(`${RESEND_URL}/batch`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${requiredEnv("RESEND_API_KEY")}`,
+      "Content-Type": "application/json",
+      // Une adresse invalide ne doit pas faire échouer les 99 autres.
+      "x-batch-validation": "permissive",
+    },
+    body: JSON.stringify(
+      items.map(({ email, unsubscribe }) => {
+        const link = unsubscribe ? unsubscribeUrl(unsubscribe.userId, unsubscribe.scope) : null;
+        return {
+          from: requiredEnv("EMAIL_FROM"),
+          to: [email.to],
+          subject: email.subject,
+          html: email.html,
+          text: email.text,
+          ...(link
+            ? { headers: { "List-Unsubscribe": `<${link}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }
+            : {}),
+        };
+      })
+    ),
+  });
+  if (!response.ok) {
+    throw new Error(`Resend ${response.status} : ${(await response.text()).slice(0, 200)}`);
+  }
+  const { errors } = (await response.json()) as { errors?: { index: number }[] };
+  return (errors ?? []).map((e) => e.index);
+}
