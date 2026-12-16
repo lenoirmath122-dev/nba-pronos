@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { notifyPendingResolution } from "@/lib/admin-alerts/notify";
 import { getServerClient } from "@/lib/supabase/server";
+import { parsePos, queueUrl } from "@/lib/admin/queue";
 import { logAdminAction } from "@/lib/actions/audit";
 import { recomputeBet } from "@/lib/scoring/recompute";
 import { toClientError } from "@/lib/actions/errors";
@@ -89,9 +90,10 @@ export async function resolveBetFormAction(formData: FormData): Promise<void> {
   const resolutionReason = String(formData.get("resolutionReason") ?? "");
 
   const result = await resolveBet({ betId, outcome, resolutionReason });
+  const pos = parsePos(formData.get("pos"));
 
   if (!result.success) {
-    redirect(`/admin/resolution?resolutionError=${encodeURIComponent(result.error)}&betId=${betId}`);
+    redirect(queueUrl("/admin/resolution", { pos, resolutionError: result.error, betId }));
   }
-  redirect("/admin/resolution");
+  redirect(queueUrl("/admin/resolution", { pos }));
 }

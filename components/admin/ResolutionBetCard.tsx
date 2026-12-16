@@ -1,6 +1,7 @@
 import type { PendingResolutionBet } from "@/lib/queries/admin-resolution";
 import { BET_CATEGORY_OPTIONS, BET_DIFFICULTY_LABELS } from "@/lib/labels/bets";
 import { resolveBetFormAction } from "@/lib/actions/admin-resolution";
+import { notCalculableReasonLabel } from "@/lib/labels/notCalculableReason";
 import { PlayerLink } from "@/components/ui/PlayerLink";
 import styles from "./ResolutionBetCard.module.css";
 
@@ -16,9 +17,11 @@ const CATEGORY_LABEL = Object.fromEntries(BET_CATEGORY_OPTIONS.map((o) => [o.val
 type ResolutionBetCardProps = {
   bet: PendingResolutionBet;
   error?: string;
+  /** Rang de la carte dans la file, repris après l'action. */
+  pos?: number;
 };
 
-export function ResolutionBetCard({ bet, error }: ResolutionBetCardProps) {
+export function ResolutionBetCard({ bet, error, pos = 0 }: ResolutionBetCardProps) {
   return (
     <li className={styles.card}>
       <div className={styles.header}>
@@ -34,11 +37,15 @@ export function ResolutionBetCard({ bet, error }: ResolutionBetCardProps) {
         {CATEGORY_LABEL[bet.validatedCategory]} · {BET_DIFFICULTY_LABELS[bet.validatedDifficulty]}
       </p>
       <p className={styles.pointsAtStake}>{bet.pointsAtStake} points en jeu</p>
+      {bet.notCalculableReason && (
+        <p className={styles.meta}>Motif IA : {notCalculableReasonLabel(bet.notCalculableReason)}</p>
+      )}
 
       {error && <p className={styles.error}>{error}</p>}
 
       <form action={resolveBetFormAction} className={styles.form}>
         <input type="hidden" name="betId" value={bet.betId} />
+        <input type="hidden" name="pos" value={pos} />
 
         <label className={styles.field}>
           Motif{bet.isContested ? " (obligatoire, pari contesté)" : " (recommandé)"}

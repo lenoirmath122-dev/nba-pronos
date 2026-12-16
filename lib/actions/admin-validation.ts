@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getServerClient } from "@/lib/supabase/server";
+import { parsePos, queueUrl } from "@/lib/admin/queue";
 import { logAdminAction } from "@/lib/actions/audit";
 import { recomputeBet } from "@/lib/scoring/recompute";
 import type { BetCategory, BetDifficulty } from "@/lib/labels/bets";
@@ -120,6 +121,11 @@ export async function rejectBet(input: { betId: string; refusalReason: string })
   return { success: true };
 }
 
+/** Retour à la file de validation, au même rang (`pos`) : la carte suivante s'affiche. */
+function validationUrl(formData: FormData, params: Record<string, string> = {}): string {
+  return queueUrl("/admin/validation", { pos: parsePos(formData.get("pos")), ...params });
+}
+
 /**
  * Variantes `<form action={...}>` NATIVES (aucun JS) : FormData brut, appel
  * de l'action, puis REDIRECTION — l'erreur est portée par l'URL, rendue par
@@ -134,9 +140,9 @@ export async function validateBetFormAction(formData: FormData): Promise<void> {
   const result = await validateBet({ betId, validatedDifficulty, validatedCategory });
 
   if (!result.success) {
-    redirect(`/admin/validation?validationError=${encodeURIComponent(result.error)}&betId=${betId}`);
+    redirect(validationUrl(formData, { validationError: result.error, betId }));
   }
-  redirect("/admin/validation");
+  redirect(validationUrl(formData));
 }
 
 /**
@@ -210,9 +216,9 @@ export async function rejectBetFormAction(formData: FormData): Promise<void> {
   const result = await rejectBet({ betId, refusalReason });
 
   if (!result.success) {
-    redirect(`/admin/validation?validationError=${encodeURIComponent(result.error)}&betId=${betId}`);
+    redirect(validationUrl(formData, { validationError: result.error, betId }));
   }
-  redirect("/admin/validation");
+  redirect(validationUrl(formData));
 }
 
 export type RestructureResult =
@@ -303,7 +309,7 @@ export async function restructureBetFormAction(formData: FormData): Promise<void
   const result = await restructureBet(betId);
 
   if (!result.success) {
-    redirect(`/admin/validation?validationError=${encodeURIComponent(result.error)}&betId=${betId}`);
+    redirect(validationUrl(formData, { validationError: result.error, betId }));
   }
   // Succès : le pari quitte la file, le message s'affiche en haut de page.
   if (result.validated) {
@@ -313,10 +319,10 @@ export async function restructureBetFormAction(formData: FormData): Promise<void
       result.proba !== null ? `proba ${Math.round(result.proba * 100)} %` : null,
     ].filter(Boolean);
     const notice = `« ${short} » calculé par l'IA et validé${details.length ? ` (${details.join(", ")})` : ""}.`;
-    redirect(`/admin/validation?validationNotice=${encodeURIComponent(notice)}&noticeKind=success`);
+    redirect(validationUrl(formData, { validationNotice: notice, noticeKind: "success" }));
   }
   // Échec : le pari reste dans la file, le message s'affiche sur sa carte.
   const reason = notCalculableReasonLabel(result.reason);
   const notice = `L'IA n'a pas pu calculer ce pari${reason ? ` : ${reason}` : ""}. À valider à la main.`;
-  redirect(`/admin/validation?validationNotice=${encodeURIComponent(notice)}&noticeKind=failure&betId=${betId}`);
+  redirect(validationUrl(formData, { validationNotice: notice, noticeKind: "failure", betId }));
 }
