@@ -8,14 +8,9 @@ import { RevealPanelUpcoming } from "./RevealPanelUpcoming";
 import styles from "./ParticipationTrigger.module.css";
 
 // Déclencheur compact du bandeau participation (14/09/2026, remplace
-// l'ancien bandeau texte toujours visible en bas de carte) : une icône
-// sociale seule, dans la même colonne étroite que l'icône pari — le
-// contenu (compteur X/Y, liste des autres/absents) ne s'affiche plus qu'en
-// popup, à la demande explicite de l'utilisateur (garder la colonne étroite
-// SANS texte, plutôt qu'un bandeau pleine largeur toujours visible).
-// RevealPanelUpcoming lui-même n'est PAS modifié : seule sa présentation
-// (toujours visible -> sur demande) change, sa logique (isRevealed,
-// others/absentees) reste intacte.
+// l'ancien bandeau texte toujours visible en bas de carte) : icône sociale et
+// texte court sur deux lignes (audit UX du 16/12/2026), dans une colonne
+// étroite à droite des équipes — le détail ne s'affiche qu'en popup.
 type ParticipationTriggerProps = {
   isRevealed: boolean;
   predictedCount: number;
@@ -32,12 +27,14 @@ export function ParticipationTrigger({
   absentees,
 }: ParticipationTriggerProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const label = `Participation : ${predictedCount}/${eligibleCount} ont pronostiqué`;
+  const label =
+    predictedCount === 0 ? "Voir qui a joué" : `${predictedCount} ${predictedCount === 1 ? "a" : "ont"} joué`;
 
   return (
     <>
       <button type="button" className={styles.trigger} onClick={() => setIsOpen(true)} aria-label={label}>
         <PeopleIcon size={14} aria-hidden="true" />
+        <span>{label}</span>
       </button>
       {isOpen && (
         <ModalDialog title="Participation" onClose={() => setIsOpen(false)}>

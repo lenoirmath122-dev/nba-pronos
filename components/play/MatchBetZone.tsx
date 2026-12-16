@@ -196,7 +196,7 @@ export function MatchBetZone({
       <div className={styles.zone}>
         <div className={styles.head}>
           <label htmlFor={fieldId} className={styles.label}>
-            Mon prono
+            2 · Bonus facultatif : ton prono perso
           </label>
           <span className={styles.meta}>jusqu&rsquo;à {maxPoints} pts</span>
         </div>
@@ -211,7 +211,9 @@ export function MatchBetZone({
           disabled={isPending}
         />
         <p className={styles.hint}>
-          Un joueur, une stat, un seuil. Les pronos des autres restent cachés tant que le tien est modifiable.
+          Un joueur, une stat, un seuil. Évalué par l&rsquo;IA : 0 point si c&rsquo;est raté, jamais de pénalité.
+          {/* Modification unique : plus vraie une fois le prono rouvert. */}
+          {!reopened && " Tu pourras le modifier une fois avant le coup d’envoi."}
         </p>
         {error && (
           <p className={styles.error} role="alert">
@@ -248,7 +250,7 @@ export function MatchBetZone({
                 Analyse du prono…
               </>
             ) : (
-              "Soumettre"
+              "Envoyer mon prono bonus"
             )}
           </button>
         )}
@@ -323,7 +325,8 @@ export function MatchBetZone({
         )}
         {stillModifiable && (
           <p className={styles.hint}>
-            Les pronos des autres se dévoilent au coup d&rsquo;envoi, ou dès que tu as utilisé ta modification.
+            Vainqueurs des autres visibles dès ton prono de match validé ; leurs pronos perso au coup d&rsquo;envoi, ou
+            après ta modification.
           </p>
         )}
         {(!stillModifiable || (reopenBetId && closedMessage === null)) && (

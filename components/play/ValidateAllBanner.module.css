@@ -17,6 +17,20 @@
   color: var(--color-text-primary);
 }
 
+.cardLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target-min);
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cardLink:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .cta {
   min-height: var(--tap-target-min);
   padding: 0 var(--space-4);

@@ -79,7 +79,9 @@ export function LiveTicker({ liveScores, days }: LiveTickerProps) {
     .filter((match) => match.viewStatus !== "VALIDATED")
     .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt))[0];
 
-  const deadlineItem: TickerItem[] = nextToPredict
+  // P0.7 (audit 16/12/2026) : quand c'est le match de la 1re carte, déjà sous
+  // les yeux, pas de rappel en double.
+  const deadlineItem: TickerItem[] = nextToPredict && nextToPredict.matchId !== days[0]?.matches[0]?.matchId
     ? [
         {
           kind: "deadline",

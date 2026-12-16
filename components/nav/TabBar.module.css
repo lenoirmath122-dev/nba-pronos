@@ -89,7 +89,10 @@
 .badgeCount {
   position: absolute;
   top: -4px;
-  right: -6px;
+  /* Ancrée à gauche : « 12 » ou « 99+ » s'étendent vers l'extérieur de
+     l'icône au lieu de la recouvrir. */
+  left: calc(100% - 10px);
+  white-space: nowrap;
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
