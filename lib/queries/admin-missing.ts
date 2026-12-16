@@ -1,3 +1,4 @@
+import { ELIGIBLE_PLAYER } from "@/lib/admin/eligiblePlayers";
 import { getServerClient } from "@/lib/supabase/server";
 import type { TeamRef } from "@/lib/queries/matches";
 
@@ -12,7 +13,7 @@ import type { TeamRef } from "@/lib/queries/matches";
 // Périmètre confirmé AVEC l'utilisateur (30/07/2026) : matchs à venir (même
 // fenêtre 3 jours que l'écran Matchs, §2/§18.2 — jamais sur matches.status)
 // ET la deadline du bracket, présentés PAR MATCH (un bloc par match, liste
-// nominative des joueurs ACTIVE n'ayant pas encore validé CE match précis) —
+// nominative des joueurs éligibles (ni admins, ni comptes de test) n'ayant pas encore validé CE match précis) —
 // pas une liste agrégée par joueur.
 
 const WINDOW_DAYS = 3;
@@ -26,7 +27,7 @@ export type MissingMatchBlock = {
   scheduledAt: string;
   homeTeam: TeamRef;
   awayTeam: TeamRef;
-  missingPlayers: MissingPlayer[]; // ACTIVE, triés alphabétiquement
+  missingPlayers: MissingPlayer[]; // éligibles, triés alphabétiquement
 };
 
 export type MissingBracketBlock = {
@@ -72,7 +73,7 @@ export async function getAdminMissingData(): Promise<AdminMissingData> {
       .gt("scheduled_at", nowIso)
       .lte("scheduled_at", windowEndIso)
       .order("scheduled_at", { ascending: true }),
-    supabase.from("users").select("id, pseudo").eq("status", "ACTIVE"),
+    supabase.from("users").select("id, pseudo").match(ELIGIBLE_PLAYER),
     supabase.from("teams").select("id, name, abbreviation"),
   ]);
 

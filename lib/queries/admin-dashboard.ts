@@ -1,5 +1,6 @@
+import { ELIGIBLE_PLAYER } from "@/lib/admin/eligiblePlayers";
 import { getServerClient } from "@/lib/supabase/server";
-import { computeBetDeadlinesPassed } from "@/lib/scoring/bet-deadline";
+import { computeBetDeadlines } from "@/lib/scoring/bet-deadline";
 import { isUnidentifiedPlayerBet } from "@/lib/queries/admin-resolution";
 import { getWeeklyPopupPendingCounts } from "@/lib/queries/admin-weekly-popup";
 
@@ -17,6 +18,8 @@ export type AdminDashboardData = {
   pendingResolutionCount: number;
   /** p3-14 : parmi les paris à résoudre, ceux dont le joueur n'a jamais été identifié. */
   unidentifiedPlayerCount: number;
+  /** Échéance la plus ancienne parmi les paris à résoudre. */
+  oldestResolutionAt: string | null;
   pendingRequestsCount: number;
   /** Popup hebdo (lot 5) : brouillons READY ou DOUBTFUL à relire. */
   weeklyPopupPendingCount: number;
@@ -37,6 +40,7 @@ const EMPTY_COUNTS = {
   pendingValidationCount: 0,
   pendingResolutionCount: 0,
   unidentifiedPlayerCount: 0,
+  oldestResolutionAt: null,
   pendingRequestsCount: 0,
   weeklyPopupPendingCount: 0,
   weeklyPopupDoubtful: 0,
@@ -86,7 +90,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
 
   const [
     pendingValidationCount,
-    { pendingResolutionCount, unidentifiedPlayerCount },
+    { pendingResolutionCount, unidentifiedPlayerCount, oldestResolutionAt },
     pendingRequestsCount,
     popupCounts,
   ] = await Promise.all([
@@ -102,6 +106,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     pendingValidationCount,
     pendingResolutionCount,
     unidentifiedPlayerCount,
+    oldestResolutionAt,
     pendingRequestsCount,
     weeklyPopupPendingCount: popupCounts.pending,
     weeklyPopupDoubtful: popupCounts.doubtful,
@@ -113,10 +118,10 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
   };
 }
 
-// Total d'inscrits (§ vue d'ensemble) : users_select est ouverte à tous
-// (using (true), migration #3) -- aucune policy admin dédiée nécessaire.
+// Total d'inscrits (§ vue d'ensemble) : joueurs éligibles seulement (ni
+// admins, ni comptes de test).
 async function getTotalPlayers(supabase: SupabaseServerClient): Promise<number> {
-  const { count } = await supabase.from("users").select("id", { count: "exact", head: true });
+  const { count } = await supabase.from("users").select("id", { count: "exact", head: true }).match(ELIGIBLE_PLAYER);
   return count ?? 0;
 }
 
@@ -175,22 +180,28 @@ type ValidatedBetRow = {
 async function getPendingResolutionCount(
   supabase: SupabaseServerClient,
   competitionId: string
-): Promise<{ pendingResolutionCount: number; unidentifiedPlayerCount: number }> {
+): Promise<{ pendingResolutionCount: number; unidentifiedPlayerCount: number; oldestResolutionAt: string | null }> {
   const { data } = await supabase
     .from("bets")
     .select("id, scope, series_id, match_id, is_calculable, structured_player_id, structured_player_name")
     .eq("competition_id", competitionId)
     .eq("status", "VALIDATED");
   const bets = (data ?? []) as ValidatedBetRow[];
-  if (bets.length === 0) return { pendingResolutionCount: 0, unidentifiedPlayerCount: 0 };
+  if (bets.length === 0) return { pendingResolutionCount: 0, unidentifiedPlayerCount: 0, oldestResolutionAt: null };
 
-  const passedIds = await computeBetDeadlinesPassed(
+  const deadlines = await computeBetDeadlines(
     supabase,
     bets.map((bet) => ({ id: bet.id, scope: bet.scope, seriesId: bet.series_id, matchId: bet.match_id }))
   );
+  const nowMs = Date.now();
+  const passed = bets.filter((bet) => {
+    const deadline = deadlines.get(bet.id) ?? null;
+    return deadline !== null && Date.parse(deadline) <= nowMs;
+  });
   return {
-    pendingResolutionCount: passedIds.size,
-    unidentifiedPlayerCount: bets.filter((bet) => passedIds.has(bet.id) && isUnidentifiedPlayerBet(bet)).length,
+    pendingResolutionCount: passed.length,
+    unidentifiedPlayerCount: passed.filter(isUnidentifiedPlayerBet).length,
+    oldestResolutionAt: passed.map((bet) => deadlines.get(bet.id) as string).sort()[0] ?? null,
   };
 }
 
