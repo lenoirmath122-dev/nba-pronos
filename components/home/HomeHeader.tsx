@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { HomeHeader as HomeHeaderData } from "@/lib/queries/home";
 import { ordinal, pointsLabel } from "@/lib/recaps/text";
 import styles from "./HomeHeader.module.css";
@@ -26,6 +27,7 @@ export function HomeHeader({ header }: HomeHeaderProps) {
     pointsBehindLeader,
     recentFormPoints,
     kickoffNotice,
+    hasValidatedPrediction,
   } = header;
 
   return (
@@ -40,7 +42,6 @@ export function HomeHeader({ header }: HomeHeaderProps) {
       {kickoffNotice !== null ? (
         <>
           <p className={styles.notice}>{kickoffNotice}</p>
-          {rank === null && <p className={styles.hint}>Fais ton premier prono pour entrer au classement.</p>}
         </>
       ) : (
         <>
@@ -62,13 +63,21 @@ export function HomeHeader({ header }: HomeHeaderProps) {
           )}
 
           {rank === null ? (
-            <p className={styles.hint}>Fais ton premier prono pour entrer au classement.</p>
+            hasValidatedPrediction && <p className={styles.hint}>Fais ton premier prono pour entrer au classement.</p>
           ) : weekly ? null : (
             <p className={styles.form}>
               {recentFormPoints > 0 ? `+${pointsLabel(recentFormPoints)}` : pointsLabel(recentFormPoints)} cette semaine
             </p>
           )}
         </>
+      )}
+
+      {/* Audit UX du 16/12/2026 : tant qu'aucun prono de match n'est validé,
+          l'action principale de l'Actualité est d'aller pronostiquer. */}
+      {!hasValidatedPrediction && (
+        <Link href="/play" className={styles.cta}>
+          Faire mon premier prono
+        </Link>
       )}
     </section>
   );

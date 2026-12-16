@@ -49,6 +49,9 @@ export type HomeHeader = {
    *  phrase affichée à la place du rang et des points (« Rang 1er · 0 pt »
    *  n'a aucun sens avant le premier résultat). */
   kickoffNotice: string | null;
+  /** false tant que le joueur n'a validé aucun prono de match dans la
+   *  compétition : l'en-tête affiche alors « Faire mon premier prono ». */
+  hasValidatedPrediction: boolean;
 };
 
 /** Une équipe du prochain match à pronostiquer — pastille (§16.1), pas du texte. */
@@ -249,7 +252,7 @@ async function getHeader(
   userId: string,
   weekly: WeeklyLeaderboardData | null
 ): Promise<HomeHeader> {
-  const [{ data: profile }, { data: scores }, { data: form }] = await Promise.all([
+  const [{ data: profile }, { data: scores }, { data: form }, { count: validatedCount }] = await Promise.all([
     supabase.from("users").select("pseudo").eq("id", userId).single(),
     supabase
       .from("user_scores")
@@ -266,7 +269,15 @@ async function getHeader(
       .eq("competition_id", competition.id)
       .eq("user_id", userId)
       .maybeSingle(),
+    supabase
+      .from("match_predictions")
+      .select("match_id", { count: "exact", head: true })
+      .eq("competition_id", competition.id)
+      .eq("user_id", userId)
+      .eq("status", "VALIDATED"),
   ]);
+  // En cas d'erreur (count null), on ne pousse pas le bouton à tort.
+  const hasValidatedPrediction = validatedCount === null || validatedCount > 0;
 
   const rows = scores ?? [];
   // Même règle de rang que le classement, les stats et le panneau Profil
@@ -303,6 +314,7 @@ async function getHeader(
       recentFormPoints: form?.recent_form_points ?? 0,
       rankMovement: null,
       kickoffNotice,
+      hasValidatedPrediction,
     };
   }
 
@@ -316,6 +328,7 @@ async function getHeader(
     recentFormPoints: form?.recent_form_points ?? 0,
     rankMovement: null, // TOUJOURS null en V1 (§3)
     kickoffNotice,
+    hasValidatedPrediction,
   };
 }
 
