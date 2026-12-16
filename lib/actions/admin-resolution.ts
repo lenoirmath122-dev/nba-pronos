@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { notifyPendingResolution } from "@/lib/admin-alerts/notify";
 import { getServerClient } from "@/lib/supabase/server";
 import { logAdminAction } from "@/lib/actions/audit";
 import { recomputeBet } from "@/lib/scoring/recompute";
@@ -63,6 +65,14 @@ export async function resolveBet(input: {
     reason: reason.length > 0 ? reason : undefined,
     after: { outcome: input.outcome },
   });
+
+  // Remet à jour le dernier total notifié (il vient de baisser), sinon le
+  // prochain pari à résoudre passerait sous silence.
+  try {
+    after(() => notifyPendingResolution());
+  } catch (error) {
+    console.error("resolveBet : mise à jour de l'alerte non planifiée", error instanceof Error ? error.message : error);
+  }
 
   revalidatePath("/admin/resolution");
   revalidatePath("/admin");

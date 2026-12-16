@@ -25,6 +25,8 @@ self.addEventListener("push", (event) => {
     body: payload.body,
     icon: "/favicon.ico",
     data: { url: payload.url || "/" },
+    // Même tag : remplace la précédente, en re-signalant (renotify exige un tag).
+    ...(payload.tag ? { tag: payload.tag, renotify: true } : {}),
   });
   // Accusé de réception : un échec réseau ne doit jamais empêcher l'affichage.
   const ack = payload.deliveryId

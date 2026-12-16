@@ -34,11 +34,12 @@ type ValidationBetCardProps = {
   error?: string;
   notice?: string;
   noticeKind?: "success" | "failure";
+  highlighted?: boolean;
 };
 
-export function ValidationBetCard({ bet, error, notice, noticeKind }: ValidationBetCardProps) {
+export function ValidationBetCard({ bet, error, notice, noticeKind, highlighted }: ValidationBetCardProps) {
   return (
-    <li className={styles.card}>
+    <li className={highlighted ? `${styles.card} ${styles.highlighted}` : styles.card} aria-current={highlighted ? "true" : undefined}>
       <p className={styles.player}>
         <PlayerLink userId={bet.playerUserId} pseudo={bet.playerPseudo} />
       </p>

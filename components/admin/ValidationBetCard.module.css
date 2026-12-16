@@ -10,6 +10,11 @@
   list-style: none;
 }
 
+.highlighted {
+  outline: 2px solid var(--color-trend);
+  outline-offset: 2px;
+}
+
 .player {
   margin: 0;
   font-size: var(--font-size-sm);

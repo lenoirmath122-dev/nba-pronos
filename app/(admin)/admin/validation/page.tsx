@@ -32,6 +32,10 @@ export default async function AdminValidationPage({
     getAutoValidatedBets(pavPage),
   ]);
 
+  // Pari visé par le lien de la notification (?betId=) : remonté en tête de
+  // file et surligné, sans JS.
+  const orderedBets = [...bets].sort((a, b) => Number(b.betId === sp.betId) - Number(a.betId === sp.betId));
+
   const pvLink = (targetPage: number) => {
     const params = new URLSearchParams();
     if (targetPage > 1) params.set("pv", String(targetPage));
@@ -62,10 +66,11 @@ export default async function AdminValidationPage({
       ) : (
         <>
           <ul className={styles.list}>
-            {bets.map((bet) => (
+            {orderedBets.map((bet) => (
               <ValidationBetCard
                 key={bet.betId}
                 bet={bet}
+                highlighted={sp.betId === bet.betId}
                 error={sp.betId === bet.betId ? sp.validationError : undefined}
                 notice={sp.betId === bet.betId ? sp.validationNotice : undefined}
                 noticeKind={sp.noticeKind === "success" ? "success" : "failure"}

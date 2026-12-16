@@ -35,6 +35,8 @@ export type PushPayload = {
   title: string;
   body: string;
   url?: string;
+  /** Même tag = la nouvelle notification remplace la précédente (sw.js). */
+  tag?: string;
   /** Jeton d'accusé de réception (envois admin) : sw.js le renvoie à /api/push/ack. */
   deliveryId?: string;
 };
