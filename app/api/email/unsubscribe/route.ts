@@ -11,11 +11,13 @@ const COLUMN = {
   results: "email_results_enabled",
   reminders: "email_reminders_enabled",
   chat: "email_chat_enabled",
+  news: "email_news_enabled",
 } as const;
 const LABEL = {
   results: "les e-mails de résultats et le récap hebdo",
   reminders: "les rappels de pronos",
   chat: "les récaps du chat par e-mail",
+  news: "les e-mails d'annonces",
 } as const;
 
 function page(body: string, status = 200): Response {

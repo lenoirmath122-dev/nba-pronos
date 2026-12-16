@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { AdminLinkList } from "@/components/admin/AdminLinkList";
+import { screenLabel } from "@/lib/admin/navigation";
 import { getAdminDashboardData } from "@/lib/queries/admin-dashboard";
 import { getVisitorCounts } from "@/lib/queries/admin-visitors";
 import styles from "@/components/admin/AdminHub.module.css";
@@ -30,6 +32,8 @@ export default async function AdminCommunityPage() {
           </Link>
         </li>
       </ul>
+
+      <AdminLinkList entries={[{ href: "/admin/notifications", label: screenLabel("/admin/notifications") }]} />
 
       <div className={styles.overview}>
         <h3 className={styles.sectionTitle}>Visiteurs uniques</h3>

@@ -4,6 +4,7 @@ import { getServiceClient } from "@/lib/supabase/service";
 import { getNavBadgeData } from "@/lib/queries/home";
 import { getRecentAdminValidatedBets } from "@/lib/queries/bets";
 import { TabBar } from "@/components/nav/TabBar";
+import { PushHeartbeat } from "@/components/push/PushHeartbeat";
 import { GuestTabBar } from "@/components/nav/GuestTabBar";
 import { GuestPhotoTheme } from "@/components/theme/GuestPhotoTheme";
 import { AuthGateProvider } from "@/components/auth/AuthGateProvider";
@@ -97,6 +98,8 @@ export default async function AppLayout({
           <ValidatedDialogProvider>
             <main className={styles.content}>{children}</main>
             <TabBar navBadges={navBadges} />
+            {/* Marque l'abonnement push de cet appareil comme encore vivant. */}
+            <PushHeartbeat />
             {/* Thème lu ici (même requête que le statut) depuis que le layout
                 racine ne lit plus la session -- voir lib/theme/cookie.ts. */}
             <ThemeSync

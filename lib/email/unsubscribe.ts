@@ -4,9 +4,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 // Format `<userId>.<scope>.<signature>` ; la signature couvre userId et scope,
 // donc un jeton « rappels » ne peut pas servir à couper les résultats.
 // Le scope « validate » sert au bouton de la relance (jeton lié au compte, pas à une préférence).
-export type UnsubscribeScope = "results" | "reminders" | "chat" | "validate";
+export type UnsubscribeScope = "results" | "reminders" | "chat" | "news" | "validate";
 
-const SCOPES: readonly UnsubscribeScope[] = ["results", "reminders", "chat", "validate"];
+const SCOPES: readonly UnsubscribeScope[] = ["results", "reminders", "chat", "news", "validate"];
 
 function sign(userId: string, scope: UnsubscribeScope, secret: string): string {
   return createHmac("sha256", secret).update(`${userId}:${scope}`).digest("base64url");

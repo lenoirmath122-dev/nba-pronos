@@ -380,3 +380,42 @@ export function launchEmail(input: LaunchEmailInput): EmailContent {
     text: plain(paragraphs, buttonLabel, input.playUrl, footerOptions),
   };
 }
+
+export type AdminBroadcastEmailInput = {
+  pseudo: string;
+  title: string;
+  body: string;
+  /** Texte plus long pour l'e-mail ; à défaut, le texte du push. */
+  emailBody: string | null;
+  url: string;
+  /** null = message important : aucune désinscription. */
+  unsubscribeUrl: string | null;
+  manageUrl?: string;
+};
+
+/** Message envoyé depuis l'admin (chantier NOTIFS_ADMIN). */
+export function adminBroadcastEmail(input: AdminBroadcastEmailInput): EmailContent {
+  const text = input.emailBody?.trim() || input.body;
+  const paragraphs = [
+    `Salut ${input.pseudo},`,
+    ...text
+      .split(/\n+/)
+      .map((p) => p.trim())
+      .filter(Boolean),
+  ];
+  const buttonLabel = "Ouvrir Panier Ballon";
+  // Pas de bloc « passer au push » : ces messages peuvent arriver sur les deux canaux.
+  const footerOptions = { unsubscribeUrl: input.unsubscribeUrl, manageUrl: input.manageUrl, pushHelp: false };
+  return {
+    subject: input.title,
+    html: layout({
+      preheader: input.body,
+      title: input.title,
+      paragraphs,
+      buttonLabel,
+      buttonUrl: input.url,
+      footer: footer(footerOptions),
+    }),
+    text: plain(paragraphs, buttonLabel, input.url, footerOptions),
+  };
+}
