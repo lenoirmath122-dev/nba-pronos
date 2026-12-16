@@ -33,7 +33,9 @@ export default async function AdminCommunityPage() {
         </li>
       </ul>
 
-      <AdminLinkList entries={[{ href: "/admin/notifications", label: screenLabel("/admin/notifications") }]} />
+      <AdminLinkList
+        entries={["/admin/stats", "/admin/notifications"].map((href) => ({ href, label: screenLabel(href) }))}
+      />
 
       <div className={styles.overview}>
         <h3 className={styles.sectionTitle}>Visiteurs uniques</h3>

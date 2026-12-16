@@ -113,6 +113,7 @@ export function TodayCards({
             </li>
           ))}
         </ul>
+        <Link href="/admin/stats">Toutes les statistiques →</Link>
       </section>
 
       <section className={styles.card} aria-labelledby="today-health">
