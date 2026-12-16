@@ -34,6 +34,8 @@ export default async function AdminSyncLogsPage({
   // La lecture de la popup échoue fermée (Infinity) : afficher l'échec, pas « Infinity $ ».
   const popupSpendUnknown = !Number.isFinite(popupSpendUsd);
   const popupSpendHigh = popupSpendUnknown || popupSpendUsd >= POPUP_DAILY_COST_CAP_USD;
+  const failures = logs.filter((log) => !log.success);
+  const successes = logs.filter((log) => log.success);
 
   return (
     <div className={styles.page}>
@@ -88,11 +90,28 @@ export default async function AdminSyncLogsPage({
           {hasActiveFilters ? "Aucun résultat pour ces filtres." : "Aucune synchronisation journalisée pour l'instant."}
         </p>
       ) : (
-        <ul className={styles.list}>
-          {logs.map((log) => (
-            <SyncLogRow key={log.id} log={log} />
-          ))}
-        </ul>
+        <>
+          <h2 className={styles.title}>Échecs ({failures.length})</h2>
+          {failures.length === 0 ? (
+            <p className={styles.empty}>Aucun échec dans les événements affichés.</p>
+          ) : (
+            <ul className={styles.list}>
+              {failures.map((log) => (
+                <SyncLogRow key={log.id} log={log} />
+              ))}
+            </ul>
+          )}
+          {successes.length > 0 && (
+            <details>
+              <summary className={styles.intro}>Réussites ({successes.length})</summary>
+              <ul className={styles.list}>
+                {successes.map((log) => (
+                  <SyncLogRow key={log.id} log={log} />
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
       )}
     </div>
   );

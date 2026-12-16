@@ -1,22 +1,28 @@
+import { fetchAll } from "@/lib/admin/fetchAll";
+import type { FilterablePlayer } from "@/lib/admin/playerFilters";
+import { COUNTED_BET_STATUSES } from "@/lib/queries/admin-participation";
 import { getServerClient } from "@/lib/supabase/server";
 import { getServiceClient } from "@/lib/supabase/service";
 
-// Lecture de l'écran Gestion des joueurs (SPEC_ECRAN_ADMIN_PLAYERS_V0_1
-// §1/§2). Tous les joueurs, ADMIN d'abord puis PLAYER, alphabétique par
-// pseudo dans chaque groupe.
+// Lecture de Gestion des joueurs (SPEC_ECRAN_ADMIN_PLAYERS_V0_1 §1/§2,
+// enrichie par CHANTIER_REFONTE_ADMIN lot 4).
 
-export type PlayerRow = {
+export type PlayerRow = FilterablePlayer & {
   userId: string;
-  pseudo: string;
-  role: "PLAYER" | "ADMIN";
-  status: "ACTIVE" | "DISABLED";
   isSelf: boolean;
   isLastActiveAdmin: boolean;
-  email: string | null;
-  pushDevices: number;
 };
 
-type UserRow = { id: string; pseudo: string; role: "PLAYER" | "ADMIN"; status: "ACTIVE" | "DISABLED" };
+type UserRow = {
+  id: string;
+  pseudo: string;
+  role: "PLAYER" | "ADMIN";
+  status: "ACTIVE" | "DISABLED" | "PENDING";
+  created_at: string;
+  is_test?: boolean;
+  last_seen_at?: string | null;
+  tutorial_seen_at?: string | null;
+};
 
 export async function getPlayers(): Promise<PlayerRow[]> {
   const supabase = await getServerClient();
@@ -25,12 +31,30 @@ export async function getPlayers(): Promise<PlayerRow[]> {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { data } = await supabase
-    .from("users")
-    .select("id, pseudo, role, status")
-    .order("pseudo", { ascending: true });
-
-  const users = (data ?? []) as UserRow[];
+  // "*" : l'écran reste utilisable tant que les colonnes is_test et
+  // last_seen_at ne sont pas poussées en base.
+  const [users, predictions, bets, nextMatch] = await Promise.all([
+    fetchAll<UserRow>((from, to) => supabase.from("users").select("*").order("id").range(from, to)),
+    fetchAll<{ user_id: string; match_id: string; validated_at: string | null }>((from, to) =>
+      supabase
+        .from("match_predictions")
+        .select("user_id, match_id, validated_at")
+        .neq("status", "DRAFT")
+        .order("id")
+        .range(from, to)
+    ),
+    fetchAll<{ user_id: string }>((from, to) =>
+      supabase.from("bets").select("user_id").in("status", COUNTED_BET_STATUSES).order("id").range(from, to)
+    ),
+    supabase
+      .from("matches")
+      .select("id")
+      .gt("scheduled_at", new Date().toISOString())
+      .order("scheduled_at", { ascending: true })
+      .limit(1)
+      .maybeSingle<{ id: string }>(),
+  ]);
+  const nextMatchId = nextMatch.data?.id ?? null;
   const activeAdminCount = users.filter((u) => u.role === "ADMIN" && u.status === "ACTIVE").length;
 
   // Contact + push : e-mail dans auth.users et abonnements push (RLS
@@ -44,24 +68,40 @@ export async function getPlayers(): Promise<PlayerRow[]> {
     for (const au of batch) if (au.email) emailById.set(au.id, au.email);
     if (batch.length < 1000) break;
   }
-  const { data: subs } = await service.from("push_subscriptions").select("user_id");
+  const subs = await fetchAll<{ user_id: string }>((from, to) =>
+    service.from("push_subscriptions").select("user_id").order("id").range(from, to)
+  );
   const devicesById = new Map<string, number>();
-  for (const s of (subs ?? []) as { user_id: string }[]) {
-    devicesById.set(s.user_id, (devicesById.get(s.user_id) ?? 0) + 1);
-  }
+  for (const s of subs) devicesById.set(s.user_id, (devicesById.get(s.user_id) ?? 0) + 1);
 
-  const rows: PlayerRow[] = users.map((u) => ({
+  const pronoById = new Map<string, { count: number; last: string | null }>();
+  const onNextMatch = new Set<string>();
+  for (const p of predictions) {
+    const entry = pronoById.get(p.user_id) ?? { count: 0, last: null };
+    entry.count++;
+    if (p.validated_at && (!entry.last || p.validated_at > entry.last)) entry.last = p.validated_at;
+    pronoById.set(p.user_id, entry);
+    if (p.match_id === nextMatchId) onNextMatch.add(p.user_id);
+  }
+  const betsById = new Map<string, number>();
+  for (const b of bets) betsById.set(b.user_id, (betsById.get(b.user_id) ?? 0) + 1);
+
+  return users.map((u) => ({
     userId: u.id,
     pseudo: u.pseudo,
     role: u.role,
     status: u.status,
+    isTest: u.is_test ?? false,
     isSelf: u.id === user?.id,
     isLastActiveAdmin: u.role === "ADMIN" && u.status === "ACTIVE" && activeAdminCount === 1,
     email: emailById.get(u.id) ?? null,
+    createdAt: u.created_at,
+    lastSeenAt: u.last_seen_at ?? null,
+    tutorialSeenAt: u.tutorial_seen_at ?? null,
+    lastPronoAt: pronoById.get(u.id)?.last ?? null,
+    pronoCount: pronoById.get(u.id)?.count ?? 0,
+    betCount: betsById.get(u.id) ?? 0,
     pushDevices: devicesById.get(u.id) ?? 0,
+    onNextMatch: nextMatchId ? onNextMatch.has(u.id) : null,
   }));
-
-  // ADMIN d'abord, puis PLAYER — alphabétique déjà garanti par l'ORDER BY
-  // dans chaque groupe (tri stable).
-  return rows.sort((a, b) => (a.role === b.role ? 0 : a.role === "ADMIN" ? -1 : 1));
 }

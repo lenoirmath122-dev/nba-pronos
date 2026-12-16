@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getAdminWeeklyPopupPage } from "@/lib/queries/admin-weekly-popup";
+import { getAdminWeeklyPopupPage, getArchivedWeeklyPopups } from "@/lib/queries/admin-weekly-popup";
 import { WeeklyPopupCard } from "@/components/weeklyPopup/WeeklyPopupCard";
 import { WeeklyPopupEditor } from "@/components/admin/WeeklyPopupEditor";
 import { WeeklyPopupMissingControls, WeeklyPopupTrial } from "@/components/admin/WeeklyPopupControls";
@@ -42,7 +42,7 @@ function describeWarning(w: WeeklyPopupWarning): string {
 
 export default async function AdminPopupPage({ searchParams }: { searchParams: Promise<{ semaine?: string }> }) {
   const sp = await searchParams;
-  const data = await getAdminWeeklyPopupPage(sp.semaine);
+  const [data, archived] = await Promise.all([getAdminWeeklyPopupPage(sp.semaine), getArchivedWeeklyPopups()]);
   const { competition, popup } = data;
 
   return (
@@ -245,6 +245,23 @@ export default async function AdminPopupPage({ searchParams }: { searchParams: P
             </section>
           )}
         </>
+      )}
+
+      {archived.length > 0 && (
+        <details className={styles.card}>
+          <summary className={styles.sectionTitle}>Anciennes compétitions ({archived.length})</summary>
+          <ul className={styles.list}>
+            {archived.map((item) => (
+              <li key={item.id}>
+                {item.competitionName} · semaine du {frenchDate(item.weekEnd)}{" "}
+                <span className={styles.meta}>
+                  — {STATUS_LABEL[item.status]}
+                  {item.kind === "FALLBACK" ? " (repli)" : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

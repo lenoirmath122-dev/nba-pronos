@@ -75,3 +75,16 @@
 .noticeFailure {
   border-left-color: var(--color-loss);
 }
+
+.autoSummary {
+  display: list-item;
+  min-height: var(--tap-target-min);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  cursor: pointer;
+}
+
+.autoDetails[open] .autoSummary {
+  margin-bottom: var(--space-3);
+}

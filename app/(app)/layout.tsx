@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { touchLastSeen } from "@/lib/admin/lastSeen";
 import { getServerClient } from "@/lib/supabase/server";
 import { getServiceClient } from "@/lib/supabase/service";
 import { getNavBadgeData } from "@/lib/queries/home";
@@ -79,6 +81,9 @@ export default async function AppLayout({
   if (profile?.status === "PENDING") {
     redirect(profile.age_confirmed_at === null ? "/choisir-pseudo" : "/login");
   }
+
+  // Dernière ouverture (admin : « activé », « inactif »), après la réponse.
+  after(() => touchLastSeen(user.id));
 
   // Pastilles TabBar (18/09/2026, demandé par l'utilisateur) : lues UNE FOIS
   // à l'entrée dans la zone (app), pas à chaque navigation cliente (les

@@ -35,6 +35,8 @@ export type PendingResolutionBet = {
    *  (structured_player_id vide) -- la résolution automatique ne le
    *  tranchera pas (ou pas encore), l'admin doit le faire. */
   unidentifiedPlayer: boolean;
+  /** Motif de non-calcul (bets.calculability_diagnosis.reason). */
+  notCalculableReason: string | null;
 };
 
 function matchLabel(gameNumber: number, scheduledAt: string | null): string {
@@ -63,6 +65,7 @@ type BetRow = {
   is_calculable: boolean | null;
   structured_player_id: number | null;
   structured_player_name: string | null;
+  calculability_diagnosis: { reason?: string } | null;
 };
 
 /** p3-14 : partagé avec le compteur du tableau de bord (admin-dashboard.ts). */
@@ -137,6 +140,7 @@ async function hydrateResolutionBets(
       pointsAtStake: BET_DIFFICULTY_POINTS[validatedDifficulty],
       isContested: contestedBetIds.has(b.id),
       unidentifiedPlayer: isUnidentifiedPlayerBet(b),
+      notCalculableReason: b.calculability_diagnosis?.reason ?? null,
     };
   });
 }
@@ -155,7 +159,7 @@ export async function getResolutionQueues(): Promise<ResolutionQueues> {
     .from("bets")
     .select(
       "id, user_id, scope, series_id, match_id, description, validated_category, validated_difficulty, " +
-        "is_calculable, structured_player_id, structured_player_name"
+        "is_calculable, structured_player_id, structured_player_name, calculability_diagnosis"
     )
     .eq("competition_id", competition.id)
     .eq("status", "VALIDATED");
@@ -174,6 +178,9 @@ export async function getResolutionQueues(): Promise<ResolutionQueues> {
     if (deadline === null) orphanBets.push(b);
     else if (Date.parse(deadline) <= nowMs) dueBets.push(b);
   }
+
+  // Le plus ancien d'abord : la file se traite une carte à la fois.
+  dueBets.sort((a, b) => Date.parse(deadlines.get(a.id)!) - Date.parse(deadlines.get(b.id)!));
 
   const [due, orphan] = await Promise.all([
     hydrateResolutionBets(supabase, dueBets),

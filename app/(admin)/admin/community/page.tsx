@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { AdminLinkList } from "@/components/admin/AdminLinkList";
+import { LeagueRow } from "@/components/admin/LeagueRow";
+import { getAdminLeagues } from "@/lib/queries/admin-leagues";
 import { screenLabel } from "@/lib/admin/navigation";
 import { getAdminDashboardData } from "@/lib/queries/admin-dashboard";
 import { getVisitorCounts } from "@/lib/queries/admin-visitors";
 import styles from "@/components/admin/AdminHub.module.css";
 
 // Rubrique « Joueurs » : total d'inscrits (lien vers la gestion des joueurs)
-// et membres par ligue -- RLS admin dédiée, voir lib/queries/admin-dashboard.ts.
+// et membres par ligue -- RLS admin dédiée, voir lib/queries/admin-leagues.ts.
 // Visiteurs uniques : mesure interne (lib/queries/admin-visitors.ts).
 
 const plural = (n: number) => (n > 1 ? `${n} visiteurs` : `${n} visiteur`);
@@ -14,8 +16,17 @@ const plural = (n: number) => (n > 1 ? `${n} visiteurs` : `${n} visiteur`);
 const formatDay = (iso: string) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long" }).format(new Date(iso));
 
-export default async function AdminCommunityPage() {
-  const [data, visitors] = await Promise.all([getAdminDashboardData(), getVisitorCounts()]);
+export default async function AdminCommunityPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ leagueError?: string }>;
+}) {
+  const [{ leagueError }, data, visitors, leagues] = await Promise.all([
+    searchParams,
+    getAdminDashboardData(),
+    getVisitorCounts(),
+    getAdminLeagues(),
+  ]);
 
   return (
     <div className={styles.page}>
@@ -33,7 +44,9 @@ export default async function AdminCommunityPage() {
         </li>
       </ul>
 
-      <AdminLinkList entries={[{ href: "/admin/notifications", label: screenLabel("/admin/notifications") }]} />
+      <AdminLinkList
+        entries={["/admin/stats", "/admin/notifications"].map((href) => ({ href, label: screenLabel(href) }))}
+      />
 
       <div className={styles.overview}>
         <h3 className={styles.sectionTitle}>Visiteurs uniques</h3>
@@ -63,15 +76,11 @@ export default async function AdminCommunityPage() {
 
       <div className={styles.overview}>
         <h3 className={styles.sectionTitle}>Ligues</h3>
-        {data.leagues.length > 0 ? (
+        {leagueError && <p className={styles.notice}>{leagueError}</p>}
+        {leagues.length > 0 ? (
           <ul className={styles.leagueList}>
-            {data.leagues.map((league) => (
-              <li key={league.id} className={styles.leagueRow}>
-                <span>{league.name}</span>
-                <span className={styles.leagueMemberCount}>
-                  {league.memberCount > 1 ? `${league.memberCount} membres` : `${league.memberCount} membre`}
-                </span>
-              </li>
+            {leagues.map((league) => (
+              <LeagueRow key={league.id} league={league} />
             ))}
           </ul>
         ) : (

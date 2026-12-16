@@ -1,11 +1,14 @@
 import { getResolutionQueues } from "@/lib/queries/admin-resolution";
 import { ResolutionBetCard } from "@/components/admin/ResolutionBetCard";
+import { QueueNav } from "@/components/admin/QueueNav";
+import { parsePos, pickQueueIndex, queueUrl } from "@/lib/admin/queue";
 import styles from "./page.module.css";
 
 // File de résolution admin (SPEC_ECRAN_ADMIN_RESOLUTION_V0_1, VALIDÉ) —
-// lot 4b du câblage admin. Composant serveur, aucun "use client".
+// lot 4b du câblage admin. Composant serveur, aucun "use client". Une carte à
+// la fois (CHANTIER_REFONTE_ADMIN, lot 3).
 
-type SearchParams = { resolutionError?: string; betId?: string };
+type SearchParams = { resolutionError?: string; betId?: string; pos?: string };
 
 export default async function AdminResolutionPage({
   searchParams,
@@ -14,23 +17,28 @@ export default async function AdminResolutionPage({
 }) {
   const sp = await searchParams;
   const { due, orphan } = await getResolutionQueues();
+  const index = pickQueueIndex(due.map((bet) => bet.betId), sp.betId, parsePos(sp.pos));
+  const current = due[index];
 
   return (
     <div className={styles.page}>
       <h1 className={styles.title}>Résolution des paris</h1>
 
-      {due.length === 0 ? (
+      {!current ? (
         <p className={styles.empty}>Rien à résoudre pour le moment.</p>
       ) : (
-        <ul className={styles.list}>
-          {due.map((bet) => (
+        <>
+          <QueueNav index={index} total={due.length} nextHref={queueUrl("/admin/resolution", { pos: index + 1 })} />
+          <ul className={styles.list}>
+            {/* key : les champs saisis ne suivent pas d'un pari au suivant. */}
             <ResolutionBetCard
-              key={bet.betId}
-              bet={bet}
-              error={sp.betId === bet.betId ? sp.resolutionError : undefined}
+              key={current.betId}
+              bet={current}
+              pos={index}
+              error={sp.betId === current.betId ? sp.resolutionError : undefined}
             />
-          ))}
-        </ul>
+          </ul>
+        </>
       )}
 
       {/* Paris sans échéance connue (p1-15, feuille de route Phase 1) --

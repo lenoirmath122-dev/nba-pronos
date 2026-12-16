@@ -35,9 +35,11 @@ type ValidationBetCardProps = {
   notice?: string;
   noticeKind?: "success" | "failure";
   highlighted?: boolean;
+  /** Rang de la carte dans la file, repris après l'action. */
+  pos: number;
 };
 
-export function ValidationBetCard({ bet, error, notice, noticeKind, highlighted }: ValidationBetCardProps) {
+export function ValidationBetCard({ bet, error, notice, noticeKind, highlighted, pos }: ValidationBetCardProps) {
   return (
     <li className={highlighted ? `${styles.card} ${styles.highlighted}` : styles.card} aria-current={highlighted ? "true" : undefined}>
       <p className={styles.player}>
@@ -70,11 +72,13 @@ export function ValidationBetCard({ bet, error, notice, noticeKind, highlighted 
           automatiquement si l'IA calcule une proba. */}
       <form action={restructureBetFormAction} className={styles.restructureForm}>
         <input type="hidden" name="betId" value={bet.betId} />
+        <input type="hidden" name="pos" value={pos} />
         <RestructureBetButton />
       </form>
 
       <form action={validateBetFormAction} className={styles.validateForm}>
         <input type="hidden" name="betId" value={bet.betId} />
+        <input type="hidden" name="pos" value={pos} />
 
         <label className={styles.field}>
           Catégorie
@@ -107,6 +111,7 @@ export function ValidationBetCard({ bet, error, notice, noticeKind, highlighted 
         <summary className={styles.summary}>Refuser</summary>
         <form action={rejectBetFormAction} className={styles.rejectForm}>
           <input type="hidden" name="betId" value={bet.betId} />
+        <input type="hidden" name="pos" value={pos} />
           <label className={styles.field}>
             Motif du refus
             <textarea name="refusalReason" required rows={2} className={styles.textarea} />

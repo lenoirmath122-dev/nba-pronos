@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getPendingValidationBets, getAutoValidatedBets } from "@/lib/queries/admin-validation";
 import { ValidationBetCard } from "@/components/admin/ValidationBetCard";
 import { AutoValidatedBetCard } from "@/components/admin/AutoValidatedBetCard";
+import { QueueNav } from "@/components/admin/QueueNav";
+import { parsePos, pickQueueIndex, queueUrl } from "@/lib/admin/queue";
 import styles from "./page.module.css";
 
 // File de validation admin (SPEC_ECRAN_ADMIN_VALIDATION_V0_1, VALIDÉ) —
@@ -13,11 +15,18 @@ import styles from "./page.module.css";
 // update_bet_structuration) -- listés séparément, seule action possible :
 // corriger la difficulté après coup.
 //
-// p1-22 (feuille de route Phase 1) : 2 files sur ce même écran, donc 2
-// paramètres de page indépendants (pv/pav) -- paginer l'une ne doit pas
-// affecter la position de l'autre.
+// Une carte à la fois (CHANTIER_REFONTE_ADMIN, lot 3) : après une décision, le
+// pari suivant prend la place. La liste auto-validée, repliée, garde sa
+// pagination (`pav`, p1-22).
 
-type SearchParams = { validationError?: string; validationNotice?: string; noticeKind?: string; betId?: string; pv?: string; pav?: string };
+type SearchParams = {
+  validationError?: string;
+  validationNotice?: string;
+  noticeKind?: string;
+  betId?: string;
+  pos?: string;
+  pav?: string;
+};
 
 export default async function AdminValidationPage({
   searchParams,
@@ -25,31 +34,18 @@ export default async function AdminValidationPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await searchParams;
-  const pvPage = Math.max(1, Number(sp.pv) || 1);
   const pavPage = Math.max(1, Number(sp.pav) || 1);
   const [{ bets, hasMore }, { bets: autoValidatedBets, hasMore: autoHasMore }] = await Promise.all([
-    getPendingValidationBets(pvPage),
+    getPendingValidationBets(),
     getAutoValidatedBets(pavPage),
   ]);
 
-  // Pari visé par le lien de la notification (?betId=) : remonté en tête de
-  // file et surligné, sans JS.
-  const orderedBets = [...bets].sort((a, b) => Number(b.betId === sp.betId) - Number(a.betId === sp.betId));
-
-  const pvLink = (targetPage: number) => {
-    const params = new URLSearchParams();
-    if (targetPage > 1) params.set("pv", String(targetPage));
-    if (pavPage > 1) params.set("pav", String(pavPage));
-    const qs = params.toString();
-    return qs ? `/admin/validation?${qs}` : "/admin/validation";
-  };
-  const pavLink = (targetPage: number) => {
-    const params = new URLSearchParams();
-    if (pvPage > 1) params.set("pv", String(pvPage));
-    if (targetPage > 1) params.set("pav", String(targetPage));
-    const qs = params.toString();
-    return qs ? `/admin/validation?${qs}` : "/admin/validation";
-  };
+  const index = pickQueueIndex(bets.map((bet) => bet.betId), sp.betId, parsePos(sp.pos));
+  const current = bets[index];
+  const onCurrent = current !== undefined && sp.betId === current.betId;
+  const pavLink = (targetPage: number) =>
+    queueUrl("/admin/validation", { pos: index, pav: targetPage > 1 ? targetPage : undefined });
+  const autoOpen = pavPage > 1 || autoValidatedBets.some((bet) => bet.betId === sp.betId);
 
   return (
     <div className={styles.page}>
@@ -61,48 +57,30 @@ export default async function AdminValidationPage({
         </p>
       )}
 
-      {bets.length === 0 ? (
+      {!current ? (
         <p className={styles.empty}>Rien à valider pour le moment.</p>
       ) : (
         <>
+          <QueueNav index={index} total={bets.length} nextHref={queueUrl("/admin/validation", { pos: index + 1 })} />
+          {hasMore && <p className={styles.empty}>D&apos;autres paris attendent après ceux-ci.</p>}
           <ul className={styles.list}>
-            {orderedBets.map((bet) => (
-              <ValidationBetCard
-                key={bet.betId}
-                bet={bet}
-                highlighted={sp.betId === bet.betId}
-                error={sp.betId === bet.betId ? sp.validationError : undefined}
-                notice={sp.betId === bet.betId ? sp.validationNotice : undefined}
-                noticeKind={sp.noticeKind === "success" ? "success" : "failure"}
-              />
-            ))}
+            {/* key : les champs saisis ne suivent pas d'un pari au suivant. */}
+            <ValidationBetCard
+              key={current.betId}
+              bet={current}
+              pos={index}
+              highlighted={onCurrent}
+              error={onCurrent ? sp.validationError : undefined}
+              notice={onCurrent ? sp.validationNotice : undefined}
+              noticeKind={sp.noticeKind === "success" ? "success" : "failure"}
+            />
           </ul>
-
-          {(pvPage > 1 || hasMore) && (
-            <nav className={styles.pagination} aria-label="Pagination de la file de validation">
-              {pvPage > 1 ? (
-                <Link href={pvLink(pvPage - 1)} className={styles.pageLink}>
-                  ← Précédent
-                </Link>
-              ) : (
-                <span />
-              )}
-              <span className={styles.pageNum}>Page {pvPage}</span>
-              {hasMore ? (
-                <Link href={pvLink(pvPage + 1)} className={styles.pageLink}>
-                  Suivant →
-                </Link>
-              ) : (
-                <span />
-              )}
-            </nav>
-          )}
         </>
       )}
 
       {autoValidatedBets.length > 0 && (
-        <>
-          <h2 className={styles.title}>Auto-validés par l&apos;IA</h2>
+        <details className={styles.autoDetails} open={autoOpen}>
+          <summary className={styles.autoSummary}>Auto-validés par l&apos;IA</summary>
           <ul className={styles.list}>
             {autoValidatedBets.map((bet) => (
               <AutoValidatedBetCard
@@ -132,7 +110,7 @@ export default async function AdminValidationPage({
               )}
             </nav>
           )}
-        </>
+        </details>
       )}
     </div>
   );
