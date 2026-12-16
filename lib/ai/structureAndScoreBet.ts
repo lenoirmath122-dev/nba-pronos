@@ -41,9 +41,9 @@ import { probaToDifficulty } from "./difficultyTiers";
 import { NO_THRESHOLD_STATS, type StatCode } from "./statCodes";
 import { NO_THRESHOLD_MATCH_STATS, type MatchStatCode } from "./matchStatCodes";
 import {
-  NO_THRESHOLD_PERIOD_OUTCOMES,
   TEAM_TARGETED_PERIOD_OUTCOMES,
   estimateLeadsPeriodResultProba,
+  periodTeamFieldsComplete,
   type PeriodCode,
   type PeriodOutcomeKind,
 } from "./periodStatCodes";
@@ -631,9 +631,9 @@ export async function structureAndScoreBet(
     // comparison="OVER") tombait donc à tort sur markNotCalculable() ici.
     // 3 catégories, pas 2 : QUARTER_WINNER/HALF_WINNER (ni l'un ni l'autre),
     // LEADS_HALF_RESULT (comparison seul), le reste (les deux).
-    const needsComparison = !NO_THRESHOLD_PERIOD_OUTCOMES.has(outcomeKind);
-    const needsThreshold = needsComparison && outcomeKind !== "LEADS_HALF_RESULT";
-    if ((needsComparison && !periodBet.comparison) || (needsThreshold && periodBet.threshold === null)) {
+    // Règle détaillée dans periodTeamFieldsComplete() (dont l'exception
+    // QUARTERS_WON_COUNT "exactement N", sans comparison).
+    if (!periodTeamFieldsComplete(outcomeKind, periodBet.exact_count, periodBet.threshold, periodBet.comparison)) {
       await markNotCalculable("AI_INCOMPLETE", structuration);
       return;
     }

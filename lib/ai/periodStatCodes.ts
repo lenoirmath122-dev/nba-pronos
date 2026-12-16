@@ -109,3 +109,22 @@ export function estimateLeadsPeriodResultProba(period: PeriodCode, comparison: "
   if (!rates) return null;
   return comparison === "UNDER" ? rates.losesRate : rates.winsRate;
 }
+
+/** Champs requis pour un pari période ÉQUIPE, selon l'outcome_kind. 3 cas :
+ *  QUARTER_WINNER/HALF_WINNER (ni seuil ni comparison), LEADS_HALF_RESULT
+ *  (comparison seul), le reste (les deux). Exception QUARTERS_WON_COUNT
+ *  "exactement N" (exact_count=true) : seuil seul, comparison=null -- le
+ *  service stats et la résolution lisent exact_count sans comparison. Bug
+ *  réel (16/12/2026, "Min mene 3 quart temps sur 4") : ce cas tombait en
+ *  AI_INCOMPLETE parce que comparison était exigée. */
+export function periodTeamFieldsComplete(
+  outcomeKind: PeriodOutcomeKind,
+  exactCount: boolean | null,
+  threshold: number | null,
+  comparison: string | null,
+): boolean {
+  if (NO_THRESHOLD_PERIOD_OUTCOMES.has(outcomeKind)) return true;
+  if (outcomeKind === "LEADS_HALF_RESULT") return comparison !== null;
+  if (outcomeKind === "QUARTERS_WON_COUNT" && exactCount === true) return threshold !== null;
+  return comparison !== null && threshold !== null;
+}
