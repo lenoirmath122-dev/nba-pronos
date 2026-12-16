@@ -27,9 +27,9 @@ export const LINK_OPTIONS = [
   { label: "Jouer (/play)", url: "/play" },
   { label: "Classement", url: "/leaderboard" },
   { label: "Bracket de la compétition", url: "/play/bracket" },
-  { label: "Règles", url: "/regles" },
+  { label: "Aide", url: "/profile/aide" },
+  { label: "Profil : réglages des notifications", url: "/profile/notifications" },
   { label: "Accueil", url: "/home" },
-  { label: "Réglages de notifications", url: "/profile/notifications" },
 ] as const;
 
 export const targetSchema = z.discriminatedUnion("type", [
