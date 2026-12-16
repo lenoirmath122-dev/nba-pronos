@@ -137,7 +137,8 @@ export async function deletePushSubscription(endpoint: string): Promise<ActionRe
 }
 
 /** L'app s'est ouverte sur un appareil dont l'abonnement est toujours le même :
- *  il est « frais » (chantier NOTIFS_ADMIN). La RLS limite aux lignes du joueur. */
+ *  on note la date et la version du service worker (mesure d'adoption,
+ *  chantier NOTIFS_ADMIN). La RLS limite aux lignes du joueur. */
 export async function touchPushSubscription(endpoint: string, swVersion: string | null): Promise<ActionResult> {
   const supabase = await getServerClient();
   const {
