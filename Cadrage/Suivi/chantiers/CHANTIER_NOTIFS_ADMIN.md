@@ -127,7 +127,8 @@ c'est acceptable puisque les deux lots partent dans la même PR.
 
 ## État (16/12/2026)
 
-- Lots 1 et 2 codés (PR #359) ; migration à pousser après merge.
+- Lots 1 et 2 mergés (PR #359, 16/12) ; migration `20261219090000` appliquée en prod et déploiement en ligne le 16/12.
+- Reste : test « M'envoyer un test » en prod (push puis e-mail) ; activer `ADMIN_PUSH_EMAIL_FALLBACK` à 80 % d'appareils à jour.
 - Cible « compétition » **retirée** (demande de l'utilisateur, 16/12) : pour l'instant « Tous » vise tous les inscrits.
   À réintroduire plus tard (pas de table d'inscrits : il faudra définir qui participe).
 - Validés par l'utilisateur : segment « sans prono ce soir » sur 18 h, pas de nouvel essai après un échec,
