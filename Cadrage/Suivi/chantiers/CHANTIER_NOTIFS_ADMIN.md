@@ -8,7 +8,7 @@ Cadré le 16/12/2026 (session Opus). Exécution prévue en session Sonnet, **une
 Depuis l'admin, envoyer un message à des joueurs :
 - **Usages** : annonces générales, relances, message à un joueur, incident / maintenance.
 - **Ciblage** : tous, joueurs choisis (pseudo), segment « sans prono ce soir ».
-- **Canal** : push si le joueur a un appareil *frais*, sinon e-mail (gabarit maison).
+- **Canal** : push si le joueur a au moins un appareil abonné (préférence « Push »), sinon e-mail (gabarit maison).
 - **Garde-fous** : envoi test à soi, confirmation avec compteur, historique, envoi programmé (±15 min).
 
 ## Décisions prises
@@ -16,7 +16,7 @@ Depuis l'admin, envoyer un message à des joueurs :
 1. **Consentement push** : tout abonné push reçoit les messages admin (pas de case « Annonces » en plus).
 2. **Abonnement « frais »** : `push_subscriptions.last_seen_at`, mis à jour quand l'app s'ouvre
    sur l'appareil et que `pushManager.getSubscription()` renvoie toujours le même endpoint.
-   Frais = vu depuis 30 jours ou moins. Les abonnements périmés ne sont pas supprimés, ils ne comptent juste plus.
+   **Modifié le 16/12/2026** : plus de délai de 30 jours, tout appareil abonné reçoit le push (les abonnements morts sont purgés au premier envoi, 404/410). `last_seen_at` ne sert plus qu'à mesurer l'adoption du nouveau `sw.js`.
 3. **Accusé de réception** : à la réception d'un push, `sw.js` appelle `POST /api/push/ack`
    (id de livraison signé, sans session). Un joueur ciblé en push **sans accusé après 15 min**
    reçoit l'e-mail (rattrapage par le cron des 15 min). Couvre le cas d'Apple qui garde un
@@ -29,7 +29,7 @@ Depuis l'admin, envoyer un message à des joueurs :
    - `important` (incident / compte) → **passe outre** les préférences (case explicite + avertissement).
    Lien de désinscription + `List-Unsubscribe` sur tout sauf `important`.
    Ajouter le scope `news` à `UnsubscribeScope` (absent aujourd'hui).
-5. **Choix du canal** (sélecteur à 3 options) : « Automatique » (push si appareil frais, sinon e-mail), « Push + e-mail » (les deux, par ex. pour un incident), « E-mail seulement » (par ex. inciter ceux sans push à l'activer). Dans tous les cas, les préférences e-mail sont respectées ; seul le type `important` passe outre les désinscriptions (RGPD + délivrabilité, décidé le 16/12/2026).
+5. **Choix du canal** (sélecteur à 3 options) : « Automatique » (push si appareil abonné, sinon e-mail), « Push + e-mail » (les deux, par ex. pour un incident), « E-mail seulement » (par ex. inciter ceux sans push à l'activer). Dans tous les cas, les préférences e-mail sont respectées ; seul le type `important` passe outre les désinscriptions (RGPD + délivrabilité, décidé le 16/12/2026).
 6. **E-mail** : gabarit maison (`lib/email/templates.ts::layout`) avec titre, texte, bouton vers le lien,
    et un **texte e-mail libre facultatif** plus long que le texte du push.
 7. **Programmation** : cron **GitHub Actions** toutes les 15 min (comme les autres : `curl` + `SYNC_SECRET`).
@@ -120,7 +120,7 @@ c'est acceptable puisque les deux lots partent dans la même PR.
 
 ## Critère de fin
 
-- Un admin envoie un test à lui-même et le reçoit en push (appareil frais), ou par e-mail sinon.
+- Un admin envoie un test à lui-même et le reçoit en push (appareil abonné), ou par e-mail sinon.
 - Un envoi ciblé affiche avant validation le détail push / e-mail / opt-out / injoignables, puis apparaît dans l'historique avec ses compteurs.
 - Un envoi programmé part dans les 15 min ; un push non accusé déclenche un e-mail unique.
 - Tests unitaires verts, lint et typecheck propres, PR ouverte (non mergée).

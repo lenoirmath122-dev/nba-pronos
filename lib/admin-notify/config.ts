@@ -15,9 +15,6 @@ export const FALLBACK_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 /** Doit rester égal à `SW_VERSION` de public/sw.js (vérifié par un test). */
 export const SW_VERSION = "2";
 
-/** Abonnement « frais » : appareil vu depuis 30 jours ou moins. */
-export const FRESH_DAYS = 30;
-
 export const TITLE_MAX = 60;
 export const BODY_MAX = 180;
 export const EMAIL_BODY_MAX = 4000;

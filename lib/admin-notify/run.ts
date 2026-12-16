@@ -174,7 +174,7 @@ export async function resolveAudience(
   const byId = new Map(users.map((u) => [u.id, u]));
   return ids.map((id) => {
     const user = byId.get(id)!;
-    return { user, choice: pickChannel(user, subscriptions.get(id) ?? [], nowMs, kind, channels) };
+    return { user, choice: pickChannel(user, subscriptions.get(id) ?? [], kind, channels) };
   });
 }
 

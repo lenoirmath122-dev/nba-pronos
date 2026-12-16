@@ -7,7 +7,6 @@ import {
   buildPushPayload,
   countChoices,
   emailCategory,
-  isFresh,
   needsDoubleConfirmation,
   normalizeInternalUrl,
   pickChannel,
@@ -35,50 +34,42 @@ const sub = (ageDays: number, id = "s1"): DeviceSubscription => ({
   last_seen_at: new Date(NOW - ageDays * DAY).toISOString(),
 });
 
-describe("fraîcheur", () => {
-  it("30 jours inclus, au-delà périmé", () => {
-    expect(isFresh(sub(30), NOW)).toBe(true);
-    expect(isFresh(sub(30.01), NOW)).toBe(false);
-    expect(isFresh({ last_seen_at: "n'importe quoi" }, NOW)).toBe(false);
-  });
-});
-
 describe("pickChannel", () => {
-  it("auto : push seul si un appareil est frais, sans les périmés", () => {
-    const choice = pickChannel(user(), [sub(1, "frais"), sub(90, "vieux")], NOW, "relance", "auto");
-    expect(choice.push.map((s) => s.id)).toEqual(["frais"]);
+  it("auto : push à tous les appareils abonnés, même anciens, sans e-mail", () => {
+    const choice = pickChannel(user(), [sub(1, "récent"), sub(90, "vieux")], "relance", "auto");
+    expect(choice.push.map((s) => s.id)).toEqual(["récent", "vieux"]);
     expect(choice.email).toBe(false);
   });
 
-  it("auto : e-mail quand tous les appareils sont périmés ou le push coupé", () => {
-    expect(pickChannel(user(), [sub(45)], NOW, "relance", "auto")).toMatchObject({ push: [], email: true });
-    expect(pickChannel(user({ notification_preference: "NONE" }), [sub(1)], NOW, "relance", "auto")).toMatchObject({
+  it("auto : e-mail quand aucun appareil n'est abonné ou que le push est coupé", () => {
+    expect(pickChannel(user(), [], "relance", "auto")).toMatchObject({ push: [], email: true });
+    expect(pickChannel(user({ notification_preference: "NONE" }), [sub(1)], "relance", "auto")).toMatchObject({
       push: [],
       email: true,
     });
   });
 
   it("les préférences e-mail sont respectées selon le type, même en « both » ou « email »", () => {
-    expect(pickChannel(user(), [], NOW, "annonce", "auto")).toMatchObject({ email: false, optedOut: true });
-    expect(pickChannel(user({ email_news_enabled: true }), [], NOW, "annonce", "auto").email).toBe(true);
+    expect(pickChannel(user(), [], "annonce", "auto")).toMatchObject({ email: false, optedOut: true });
+    expect(pickChannel(user({ email_news_enabled: true }), [], "annonce", "auto").email).toBe(true);
     const off = user({ email_reminders_enabled: false });
-    expect(pickChannel(off, [sub(1)], NOW, "relance", "both")).toMatchObject({ email: false, optedOut: true });
-    expect(pickChannel(off, [], NOW, "relance", "email")).toMatchObject({ email: false, optedOut: true });
+    expect(pickChannel(off, [sub(1)], "relance", "both")).toMatchObject({ email: false, optedOut: true });
+    expect(pickChannel(off, [], "relance", "email")).toMatchObject({ email: false, optedOut: true });
   });
 
   it("important passe outre les désinscriptions", () => {
     const off = user({ email_news_enabled: false, email_reminders_enabled: false });
-    expect(pickChannel(off, [], NOW, "important", "auto").email).toBe(true);
+    expect(pickChannel(off, [], "important", "auto").email).toBe(true);
     expect(emailCategory("important")).toBeNull();
     expect(emailCategory("annonce")).toBe("news");
     expect(emailCategory("relance")).toBe("reminders");
   });
 
   it("both : les deux ; email : jamais de push", () => {
-    const both = pickChannel(user(), [sub(1)], NOW, "relance", "both");
+    const both = pickChannel(user(), [sub(1)], "relance", "both");
     expect(both.push).toHaveLength(1);
     expect(both.email).toBe(true);
-    expect(pickChannel(user(), [sub(1)], NOW, "relance", "email").push).toEqual([]);
+    expect(pickChannel(user(), [sub(1)], "relance", "email").push).toEqual([]);
   });
 });
 

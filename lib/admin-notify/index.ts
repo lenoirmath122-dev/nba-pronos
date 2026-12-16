@@ -3,7 +3,7 @@
 
 import { z } from "zod";
 import type { EmailCategory } from "@/lib/email/preferences";
-import { BODY_MAX, EMAIL_BODY_MAX, FRESH_DAYS, TITLE_MAX } from "./config";
+import { BODY_MAX, EMAIL_BODY_MAX, TITLE_MAX } from "./config";
 
 export const KINDS = ["annonce", "relance", "important"] as const;
 export type BroadcastKind = (typeof KINDS)[number];
@@ -92,11 +92,6 @@ export type DeviceSubscription = {
   last_seen_at: string;
 };
 
-export function isFresh(subscription: { last_seen_at: string }, nowMs: number): boolean {
-  const seen = Date.parse(subscription.last_seen_at);
-  return Number.isFinite(seen) && nowMs - seen <= FRESH_DAYS * 24 * 60 * 60 * 1000;
-}
-
 export function emailAllowed(user: Recipient, kind: BroadcastKind): boolean {
   const category = emailCategory(kind);
   if (category === null) return true;
@@ -104,7 +99,9 @@ export function emailAllowed(user: Recipient, kind: BroadcastKind): boolean {
 }
 
 export type ChannelChoice = {
-  /** Appareils frais à notifier (vide = pas de push). */
+  /** Appareils à notifier (vide = pas de push). Tout appareil abonné compte,
+   *  sans délai d'inactivité (décision du 16/12/2026) : un abonnement mort est
+   *  purgé au premier envoi (404/410). */
   push: DeviceSubscription[];
   email: boolean;
   /** L'e-mail était voulu mais le joueur l'a refusé. */
@@ -114,12 +111,10 @@ export type ChannelChoice = {
 export function pickChannel(
   user: Recipient,
   subscriptions: DeviceSubscription[],
-  nowMs: number,
   kind: BroadcastKind,
   channels: BroadcastChannels
 ): ChannelChoice {
-  const push =
-    channels !== "email" && user.notification_preference === "PUSH" ? subscriptions.filter((s) => isFresh(s, nowMs)) : [];
+  const push = channels !== "email" && user.notification_preference === "PUSH" ? subscriptions : [];
   const wantsEmail = channels !== "auto" || push.length === 0;
   const allowed = emailAllowed(user, kind);
   return { push, email: wantsEmail && allowed, optedOut: wantsEmail && !allowed };

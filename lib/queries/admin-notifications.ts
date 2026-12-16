@@ -1,6 +1,10 @@
 import { deliveryCounts, type BroadcastCounts } from "@/lib/admin-notify/run";
-import { isFresh, type BroadcastChannels, type BroadcastKind, type BroadcastTarget } from "@/lib/admin-notify";
+import { type BroadcastChannels, type BroadcastKind, type BroadcastTarget } from "@/lib/admin-notify";
 import { SW_VERSION } from "@/lib/admin-notify/config";
+
+/** Mesure d'adoption du nouveau sw.js seulement : appareils ouverts depuis
+ *  30 jours ou moins. N'influe PAS sur qui reçoit le push. */
+const ACTIVE_DEVICE_MS = 30 * 24 * 60 * 60 * 1000;
 import { requireAdmin, isFailure } from "@/lib/admin/requireAdmin";
 import { getServiceClient } from "@/lib/supabase/service";
 
@@ -39,7 +43,7 @@ export type AdminNotificationsData = {
   players: { id: string; pseudo: string }[];
   history: HistoryItem[];
   templates: TemplateItem[];
-  /** Appareils frais, dont ceux qui ont le service worker à jour. */
+  /** Appareils ouverts depuis 30 jours ou moins, dont ceux qui ont le service worker à jour. */
   devices: { fresh: number; upToDate: number };
 };
 
@@ -84,7 +88,7 @@ export async function getAdminNotificationsData(): Promise<AdminNotificationsDat
   );
 
   const now = Date.now();
-  const fresh = ((devices.data ?? []) as { last_seen_at: string; sw_version: string | null }[]).filter((d) => isFresh(d, now));
+  const fresh = ((devices.data ?? []) as { last_seen_at: string; sw_version: string | null }[]).filter((d) => now - Date.parse(d.last_seen_at) <= ACTIVE_DEVICE_MS);
 
   return {
     available: true,

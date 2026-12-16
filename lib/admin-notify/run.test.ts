@@ -26,7 +26,7 @@ const user = (id: string, reminders = true) => ({
   email_reminders_enabled: reminders,
 });
 
-// a : appareil frais ; b : sans appareil ; c : sans appareil, e-mails coupés.
+// a : appareil abonné ; b : sans appareil ; c : sans appareil, e-mails coupés.
 function handler(alreadyReserved: boolean) {
   return (call: Call) => {
     if (call.table === "users") return { data: [user("a"), user("b"), user("c", false)] };
@@ -56,7 +56,7 @@ beforeEach(() => {
 });
 
 describe("executeBroadcast", () => {
-  it("push à l'appareil frais, e-mail aux autres, désinscrit ignoré", async () => {
+  it("push à l'appareil abonné, e-mail aux autres, désinscrit ignoré", async () => {
     const { deps, push, emailBatch } = setup();
     const counts = await executeBroadcast(deps, BROADCAST);
     expect(push).toHaveBeenCalledTimes(1);
