@@ -36,7 +36,6 @@ type TargetType = BroadcastTarget["type"];
 const TARGET_LABEL: Record<TargetType, string> = {
   all: "Tous les joueurs",
   users: "Joueurs choisis",
-  competition: "Une compétition",
   segment: "Sans prono ce soir",
 };
 
@@ -44,18 +43,14 @@ const CUSTOM = "__custom";
 
 type Props = {
   players: { id: string; pseudo: string }[];
-  competitions: { id: string; name: string; status: string }[];
   templates: TemplateItem[];
 };
 
-export function NotificationComposer({ players, competitions, templates }: Props) {
+export function NotificationComposer({ players, templates }: Props) {
   const [kind, setKind] = useState<BroadcastKind>("annonce");
   const [targetType, setTargetType] = useState<TargetType>("all");
   const [playerIds, setPlayerIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
-  const [competitionId, setCompetitionId] = useState(
-    competitions.find((c) => c.status === "ACTIVE")?.id ?? competitions[0]?.id ?? ""
-  );
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [emailBody, setEmailBody] = useState("");
@@ -74,9 +69,7 @@ export function NotificationComposer({ players, competitions, templates }: Props
   const target: BroadcastTarget =
     targetType === "users"
       ? { type: "users", ids: playerIds }
-      : targetType === "competition"
-        ? { type: "competition", ids: competitionId ? [competitionId] : [] }
-        : targetType === "segment"
+      : targetType === "segment"
           ? { type: "segment", segment: "no_prediction_tonight" }
           : { type: "all" };
   const form: BroadcastForm = { kind, title, body, emailBody, url, target, channels, scheduledLocal };
@@ -195,20 +188,6 @@ export function NotificationComposer({ players, competitions, templates }: Props
               </ul>
               <span className={styles.hint}>{playerIds.length} joueur(s) choisi(s)</span>
             </div>
-          )}
-
-          {targetType === "competition" && (
-            <label className={styles.field}>
-              <span className={styles.label}>Compétition</span>
-              <select className={styles.input} value={competitionId} onChange={(e) => setCompetitionId(e.target.value)}>
-                {competitions.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <span className={styles.hint}>Les joueurs qui y ont au moins un prono, un pari ou un bracket.</span>
-            </label>
           )}
 
           <label className={styles.field}>

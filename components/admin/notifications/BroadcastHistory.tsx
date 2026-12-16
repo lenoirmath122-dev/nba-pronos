@@ -19,17 +19,15 @@ const STATUS_LABEL: Record<string, string> = {
 type Props = {
   items: HistoryItem[];
   players: { id: string; pseudo: string }[];
-  competitions: { id: string; name: string }[];
 };
 
-export function BroadcastHistory({ items, players, competitions }: Props) {
+export function BroadcastHistory({ items, players }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function describe(target: BroadcastTarget): string {
     if (target.type === "all") return "tous";
     if (target.type === "segment") return "sans prono ce soir";
-    if (target.type === "competition") return competitions.find((c) => c.id === target.ids[0])?.name ?? "une compétition";
     if (target.ids.length > 3) return `${target.ids.length} joueurs`;
     return target.ids.map((id) => players.find((p) => p.id === id)?.pseudo ?? "?").join(", ");
   }

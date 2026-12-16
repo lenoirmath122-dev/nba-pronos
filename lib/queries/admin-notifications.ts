@@ -37,7 +37,6 @@ export type AdminNotificationsData = {
   /** false : la migration n'est pas encore poussée. */
   available: boolean;
   players: { id: string; pseudo: string }[];
-  competitions: { id: string; name: string; status: string }[];
   history: HistoryItem[];
   templates: TemplateItem[];
   /** Appareils frais, dont ceux qui ont le service worker à jour. */
@@ -48,7 +47,6 @@ export async function getAdminNotificationsData(): Promise<AdminNotificationsDat
   const empty: AdminNotificationsData = {
     available: false,
     players: [],
-    competitions: [],
     history: [],
     templates: [],
     devices: { fresh: 0, upToDate: 0 },
@@ -56,9 +54,8 @@ export async function getAdminNotificationsData(): Promise<AdminNotificationsDat
   if (isFailure(await requireAdmin())) return empty;
   const client = getServiceClient();
 
-  const [players, competitions, broadcasts, templates, devices] = await Promise.all([
+  const [players, broadcasts, templates, devices] = await Promise.all([
     client.from("users").select("id, pseudo").eq("status", "ACTIVE").order("pseudo"),
-    client.from("competitions").select("id, name, status").order("created_at", { ascending: false }),
     client.from("admin_broadcasts").select("*").order("created_at", { ascending: false }).limit(HISTORY_SIZE),
     client.from("admin_broadcast_templates").select("*").order("name"),
     client.from("push_subscriptions").select("last_seen_at, sw_version"),
@@ -92,7 +89,6 @@ export async function getAdminNotificationsData(): Promise<AdminNotificationsDat
   return {
     available: true,
     players: (players.data ?? []) as { id: string; pseudo: string }[],
-    competitions: (competitions.data ?? []) as { id: string; name: string; status: string }[],
     history,
     templates: (templates.data ?? []).map((t) => ({
       id: t.id as string,

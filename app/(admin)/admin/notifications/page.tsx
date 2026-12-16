@@ -21,7 +21,7 @@ export default async function AdminNotificationsPage() {
         <p className={styles.notice}>Indisponible : la migration 20261219090000 n&apos;est pas encore poussée.</p>
       ) : (
         <>
-          <NotificationComposer players={data.players} competitions={data.competitions} templates={data.templates} />
+          <NotificationComposer players={data.players} templates={data.templates} />
 
           <section className={styles.card}>
             <h3 className={styles.sectionTitle}>Historique</h3>
@@ -29,7 +29,7 @@ export default async function AdminNotificationsPage() {
               Appareils actifs à jour (accusés de réception) : {upToDate} / {fresh} ({adoption} %). Rattrapage e-mail des
               push non reçus : {ADMIN_PUSH_EMAIL_FALLBACK ? "activé" : `désactivé, à activer à partir de ${FALLBACK_ADOPTION_TARGET} %`}.
             </p>
-            <BroadcastHistory items={data.history} players={data.players} competitions={data.competitions} />
+            <BroadcastHistory items={data.history} players={data.players} />
           </section>
         </>
       )}

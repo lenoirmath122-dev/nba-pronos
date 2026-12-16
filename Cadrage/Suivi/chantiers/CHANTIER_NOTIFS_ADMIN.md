@@ -7,7 +7,7 @@ Cadré le 16/12/2026 (session Opus). Exécution prévue en session Sonnet, **une
 
 Depuis l'admin, envoyer un message à des joueurs :
 - **Usages** : annonces générales, relances, message à un joueur, incident / maintenance.
-- **Ciblage** : tous, joueurs choisis (pseudo), une compétition, segment « sans prono ce soir ».
+- **Ciblage** : tous, joueurs choisis (pseudo), segment « sans prono ce soir ».
 - **Canal** : push si le joueur a un appareil *frais*, sinon e-mail (gabarit maison).
 - **Garde-fous** : envoi test à soi, confirmation avec compteur, historique, envoi programmé (±15 min).
 
@@ -77,8 +77,7 @@ Depuis l'admin, envoyer un message à des joueurs :
 - `lib/admin/navigation.ts` + page d'accueil admin : entrée « Notifications ».
 - `lib/email/unsubscribe.ts` / `send.ts` / page de désinscription : scope `news`.
 - `lib/email/templates.ts` : `adminBroadcastEmail(...)`.
-- Ciblage par compétition : identifier la table des inscrits (probablement `league_memberships`
-  ou les participants d'une compétition : vérifier dans les migrations avant de coder).
+- Ciblage par compétition : reporté (voir « État »).
 
 **Lot 2**
 - `app/api/cron/admin-broadcasts/route.ts` (Bearer `SYNC_SECRET`) : envoie les messages `scheduled` dus,
@@ -125,3 +124,11 @@ c'est acceptable puisque les deux lots partent dans la même PR.
 - Un envoi ciblé affiche avant validation le détail push / e-mail / opt-out / injoignables, puis apparaît dans l'historique avec ses compteurs.
 - Un envoi programmé part dans les 15 min ; un push non accusé déclenche un e-mail unique.
 - Tests unitaires verts, lint et typecheck propres, PR ouverte (non mergée).
+
+## État (16/12/2026)
+
+- Lots 1 et 2 codés (PR #359) ; migration à pousser après merge.
+- Cible « compétition » **retirée** (demande de l'utilisateur, 16/12) : pour l'instant « Tous » vise tous les inscrits.
+  À réintroduire plus tard (pas de table d'inscrits : il faudra définir qui participe).
+- Validés par l'utilisateur : segment « sans prono ce soir » sur 18 h, pas de nouvel essai après un échec,
+  push réservé aux joueurs dont la préférence est « Push ».

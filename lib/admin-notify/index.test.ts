@@ -83,11 +83,10 @@ describe("pickChannel", () => {
 });
 
 describe("resolveRecipients", () => {
-  const audience = { activeIds: ["a", "b", "c"], competitionParticipantIds: ["b", "b", "banni"], segmentIds: ["c"] };
+  const audience = { activeIds: ["a", "b", "c"], segmentIds: ["c", "c", "banni"] };
   it("ne vise que des joueurs actifs, sans doublon", () => {
     expect(resolveRecipients({ type: "all" }, audience)).toEqual(["a", "b", "c"]);
     expect(resolveRecipients({ type: "users", ids: ["a", "a", "banni"] }, audience)).toEqual(["a"]);
-    expect(resolveRecipients({ type: "competition", ids: ["x"] }, audience)).toEqual(["b"]);
     expect(resolveRecipients({ type: "segment", segment: "no_prediction_tonight" }, audience)).toEqual(["c"]);
   });
 });

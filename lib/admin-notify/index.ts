@@ -35,7 +35,6 @@ export const LINK_OPTIONS = [
 export const targetSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("all") }),
   z.object({ type: z.literal("users"), ids: z.array(z.uuid()).min(1, "Choisis au moins un joueur.").max(500) }),
-  z.object({ type: z.literal("competition"), ids: z.array(z.uuid()).length(1, "Choisis une compétition.") }),
   z.object({ type: z.literal("segment"), segment: z.literal("no_prediction_tonight") }),
 ]);
 export type BroadcastTarget = z.infer<typeof targetSchema>;
@@ -129,7 +128,6 @@ export function pickChannel(
 export type Audience = {
   /** Tous les joueurs ACTIVE. */
   activeIds: string[];
-  competitionParticipantIds?: string[];
   segmentIds?: string[];
 };
 
@@ -141,9 +139,7 @@ export function resolveRecipients(target: BroadcastTarget, audience: Audience): 
       ? audience.activeIds
       : target.type === "users"
         ? target.ids
-        : target.type === "competition"
-          ? (audience.competitionParticipantIds ?? [])
-          : (audience.segmentIds ?? []);
+        : (audience.segmentIds ?? []);
   return [...new Set(wanted)].filter((id) => active.has(id));
 }
 

@@ -115,16 +115,6 @@ async function authAddresses(client: SupabaseClient, userIds: string[]): Promise
 
 const USER_COLUMNS = "id, pseudo, notification_preference, email_news_enabled, email_reminders_enabled";
 
-async function competitionParticipants(client: SupabaseClient, competitionId: string): Promise<string[]> {
-  // Pas de table d'inscrits : participe qui a un prono, un pari ou un bracket
-  // dans la compétition (vue user_scores).
-  const rows = await readAll<{ user_id: string }>(
-    (from, to) => client.from("user_scores").select("user_id").eq("competition_id", competitionId).order("user_id").range(from, to),
-    "Lecture des participants"
-  );
-  return rows.map((row) => row.user_id);
-}
-
 /** Joueurs ACTIVE à qui il manque au moins un prono sur les matchs de ce soir. */
 async function missingTonight(client: SupabaseClient, activeIds: string[], nowMs: number): Promise<string[]> {
   const matches = await listOpenMatches(client, TONIGHT_WINDOW_HOURS, nowMs);
@@ -163,8 +153,6 @@ export async function resolveAudience(
   const activeIds = users.map((u) => u.id);
   const ids = resolveRecipients(target, {
     activeIds,
-    competitionParticipantIds:
-      target.type === "competition" ? await competitionParticipants(client, target.ids[0]) : undefined,
     segmentIds: target.type === "segment" ? await missingTonight(client, activeIds, nowMs) : undefined,
   });
 
