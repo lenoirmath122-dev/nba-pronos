@@ -332,8 +332,9 @@ export function NotificationComposer({ players, templates }: Props) {
             <p className={styles.meta}>{body}</p>
             <ul className={styles.counts}>
               <li>{confirmation.recipients} destinataire(s)</li>
-              <li>{confirmation.push} par push</li>
-              <li>{confirmation.email} par e-mail</li>
+              <li>{confirmation.both} par push et e-mail</li>
+              <li>{confirmation.push - confirmation.both} par push seul</li>
+              <li>{confirmation.email - confirmation.both} par e-mail seul</li>
               <li>{confirmation.optout} sans envoi : désinscrits des e-mails</li>
               <li>{confirmation.unreachable} injoignable(s)</li>
             </ul>
