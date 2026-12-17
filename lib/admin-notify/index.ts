@@ -151,6 +151,8 @@ export type PreviewCounts = {
   recipients: number;
   push: number;
   email: number;
+  /** Compté à la fois dans `push` et dans `email` (canal « Push et e-mail »). */
+  both: number;
   /** Aucun envoi : e-mails refusés et pas d'appareil. */
   optout: number;
   /** Aucun envoi : ni appareil, ni adresse e-mail. */
@@ -159,12 +161,13 @@ export type PreviewCounts = {
 
 /** Compteurs affichés avant confirmation. `hasAddress` : adresse e-mail connue. */
 export function countChoices(choices: { choice: ChannelChoice; hasAddress: boolean }[]): PreviewCounts {
-  const counts: PreviewCounts = { recipients: choices.length, push: 0, email: 0, optout: 0, unreachable: 0 };
+  const counts: PreviewCounts = { recipients: choices.length, push: 0, email: 0, both: 0, optout: 0, unreachable: 0 };
   for (const { choice, hasAddress } of choices) {
     const hasPush = choice.push.length > 0;
     const hasEmail = choice.email && hasAddress;
     if (hasPush) counts.push += 1;
     if (hasEmail) counts.email += 1;
+    if (hasPush && hasEmail) counts.both += 1;
     if (!hasPush && !hasEmail) {
       if (choice.optedOut) counts.optout += 1;
       else counts.unreachable += 1;

@@ -131,8 +131,9 @@ describe("formulaire et contenu", () => {
         { choice: { push: [], email: true, optedOut: false }, hasAddress: true },
         { choice: { push: [], email: false, optedOut: true }, hasAddress: false },
         { choice: { push: [], email: true, optedOut: false }, hasAddress: false },
+        { choice: { push: [sub(2)], email: true, optedOut: false }, hasAddress: true },
       ])
-    ).toEqual({ recipients: 4, push: 1, email: 1, optout: 1, unreachable: 1 });
+    ).toEqual({ recipients: 5, push: 2, email: 2, both: 1, optout: 1, unreachable: 1 });
   });
 
   it("sw.js annonce la même version que l'application", () => {
