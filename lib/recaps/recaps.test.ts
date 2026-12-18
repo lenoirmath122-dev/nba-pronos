@@ -9,9 +9,9 @@ import { dailyPushText, kickoffHour, personalDetail, weeklyChampionPushText, wee
 import { articleForMatch, parseRssArticles, teamKeywords } from "./trashtalk";
 
 describe("fenêtres des récaps", () => {
-  it("10h Paris tombe à 8h UTC en été et 9h UTC en hiver", () => {
-    expect(recapBoundaryIso("2026-10-06")).toBe("2026-10-06T08:00:00.000Z");
-    expect(recapBoundaryIso("2026-12-01")).toBe("2026-12-01T09:00:00.000Z");
+  it("9h Paris tombe à 7h UTC en été et 8h UTC en hiver", () => {
+    expect(recapBoundaryIso("2026-10-06")).toBe("2026-10-06T07:00:00.000Z");
+    expect(recapBoundaryIso("2026-12-01")).toBe("2026-12-01T08:00:00.000Z");
   });
 
   it("le hebdo part le lundi, le journalier les autres jours", () => {
@@ -27,47 +27,47 @@ describe("fenêtres des récaps", () => {
     expect(recapKindFor("2026-10-06", { weeklyAutoSend: false })).toBe("DAILY");
   });
 
-  it("une nuit passée couvre toute la fenêtre de la veille 10h au jour 10h", () => {
+  it("une nuit passée couvre toute la fenêtre de la veille 9h au jour 9h", () => {
     expect(pastDailyPeriod("2026-10-06")).toMatchObject({
       kind: "DAILY",
       recapDate: "2026-10-06",
-      startIso: "2026-10-05T08:00:00.000Z",
-      endIso: "2026-10-06T08:00:00.000Z",
+      startIso: "2026-10-05T07:00:00.000Z",
+      endIso: "2026-10-06T07:00:00.000Z",
       inProgress: false,
       baselineBefore: "2026-10-06",
     });
   });
 
-  it("avant 10h, le journalier couvre la nuit en cours jusqu'à maintenant", () => {
+  it("avant 9h, le journalier couvre la nuit en cours jusqu'à maintenant", () => {
     const now = Date.parse("2026-10-06T05:00:00.000Z"); // 7h Paris
     const period = dailyPeriod(now);
     expect(period).toMatchObject({
       recapDate: "2026-10-06",
-      startIso: "2026-10-05T08:00:00.000Z",
+      startIso: "2026-10-05T07:00:00.000Z",
       endIso: "2026-10-06T05:00:00.000Z",
       inProgress: true,
       baselineBefore: "2026-10-06",
     });
   });
 
-  it("après 10h, le journalier est figé sur la nuit passée", () => {
+  it("après 9h, le journalier est figé sur la nuit passée", () => {
     const period = dailyPeriod(Date.parse("2026-10-06T15:00:00.000Z"));
-    expect(period.endIso).toBe("2026-10-06T08:00:00.000Z");
+    expect(period.endIso).toBe("2026-10-06T07:00:00.000Z");
     expect(period.inProgress).toBe(false);
   });
 
-  it("le hebdo couvre lundi 10h -> lundi 10h, comparé au snapshot du lundi précédent", () => {
+  it("le hebdo couvre lundi 9h -> lundi 9h, comparé au snapshot du lundi précédent", () => {
     expect(weeklyPeriod("2026-10-12")).toMatchObject({
-      startIso: "2026-10-05T08:00:00.000Z",
-      endIso: "2026-10-12T08:00:00.000Z",
+      startIso: "2026-10-05T07:00:00.000Z",
+      endIso: "2026-10-12T07:00:00.000Z",
       baselineBefore: "2026-10-06",
     });
   });
 
-  it("le hebdo reste visible sur l'Accueil du lundi 10h au mardi 10h", () => {
-    expect(visibleWeeklyPeriod(Date.parse("2026-10-12T07:00:00.000Z"))).toBeNull(); // lundi 9h
-    expect(visibleWeeklyPeriod(Date.parse("2026-10-12T09:00:00.000Z"))?.recapDate).toBe("2026-10-12");
-    expect(visibleWeeklyPeriod(Date.parse("2026-10-13T07:00:00.000Z"))?.recapDate).toBe("2026-10-12"); // mardi 9h
+  it("le hebdo reste visible sur l'Accueil du lundi 9h au mardi 9h", () => {
+    expect(visibleWeeklyPeriod(Date.parse("2026-10-12T06:00:00.000Z"))).toBeNull(); // lundi 8h
+    expect(visibleWeeklyPeriod(Date.parse("2026-10-12T08:00:00.000Z"))?.recapDate).toBe("2026-10-12");
+    expect(visibleWeeklyPeriod(Date.parse("2026-10-13T06:00:00.000Z"))?.recapDate).toBe("2026-10-12"); // mardi 8h
     expect(visibleWeeklyPeriod(Date.parse("2026-10-13T09:00:00.000Z"))).toBeNull();
   });
 });

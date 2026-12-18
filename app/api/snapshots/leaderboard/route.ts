@@ -9,7 +9,7 @@ import { runLeaderboardSnapshot } from "@/lib/snapshots/leaderboardSnapshot";
 // SYNC_SECRET ou CRON_SECRET, service_role.
 //
 // Un jour déjà figé n'est jamais réécrit. `?force=1` ne lève que la garde des
-// 10h Paris : forcer AVANT 10h fige le jour trop tôt, sans retour possible
+// 9h Paris : forcer AVANT 9h fige le jour trop tôt, sans retour possible
 // (sauf DELETE à la main sur leaderboard_snapshots).
 export const runtime = "nodejs";
 

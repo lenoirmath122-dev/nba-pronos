@@ -1,7 +1,7 @@
 import "server-only";
 import { getServiceClient } from "@/lib/supabase/service";
 import { sendPushToSubscriptions, type PushSubscriptionRow } from "@/lib/push/send";
-import { parisDateKey } from "@/lib/dates/paris";
+import { DAILY_PUBLISH_HOUR_PARIS, parisDateKey, parisLocalToUtcIso } from "@/lib/dates/paris";
 import { getAllTeams } from "@/lib/queries/teams";
 import { canReceiveRecap } from "./access";
 import { personalRecap } from "./build";
@@ -13,9 +13,9 @@ import { loadJournalNotice, type JournalNotice } from "@/lib/nightJournal/notice
 import { journalPath, journalPushText } from "@/lib/nightJournal/notifyText";
 
 // Envoi des récaps du matin (p3-10), appelé par /api/recaps (cron Vercel
-// à 8h, 9h, 10h et 11h UTC ; GitHub Actions en secours). Ne fait rien avant
-// 11h Paris (RECAP_SEND_HOUR, depuis le 18/12/2026 ; la fenêtre du récap reste
-// bornée à 10h) : en hiver le passage de 10h UTC envoie, en été celui de 9h UTC ;
+// à 7h, 8h, 9h, 10h et 11h UTC ; GitHub Actions en secours). Ne fait rien avant
+// 10h Paris (RECAP_SEND_HOUR, depuis le 18/12/2026 ; la fenêtre du récap est
+// bornée à 9h) : en hiver le passage de 9h UTC envoie, en été celui de 8h UTC ;
 // les suivants ne retrouvent que des joueurs déjà servis (recap_log). Au-delà de 3h de retard (cron GitHub très en retard), on
 // renonce plutôt que d'envoyer un « récap du matin » l'après-midi.
 const MAX_DELAY_MS = 3 * 60 * 60 * 1000;
@@ -40,7 +40,7 @@ export async function runRecaps(
   const boundaryMs = Date.parse(recapBoundaryIso(recapDate));
   const sendMs = Date.parse(recapSendIso(recapDate));
   if (!options.force) {
-    if (nowMs < sendMs) return { skipped: "avant 11h (Paris)", notified: 0, candidates: 0 };
+    if (nowMs < sendMs) return { skipped: "avant 10h (Paris)", notified: 0, candidates: 0 };
     if (nowMs > sendMs + MAX_DELAY_MS) return { skipped: "trop tard dans la journée", notified: 0, candidates: 0 };
   }
 
@@ -55,9 +55,11 @@ export async function runRecaps(
   if (competitionError) throw new Error(`Lecture de la compétition : ${competitionError.message}`);
   if (!competition) return { skipped: "aucune compétition active", notified: 0, candidates: 0 };
   const isDaily = competition.type === "DAILY_MATCH";
-  // Un lancement forcé avant 10h écrirait recap_log sans annoncer le match du
-  // jour (pas encore publié) et priverait le vrai passage de 10h.
-  if (isDaily && nowMs < boundaryMs) {
+  // Un lancement forcé avant la publication du match du jour (10h Paris,
+  // indépendante de RECAP_HOUR) écrirait recap_log sans l'annoncer et priverait
+  // le vrai passage.
+  const publishMs = Date.parse(parisLocalToUtcIso(`${recapDate}T${String(DAILY_PUBLISH_HOUR_PARIS).padStart(2, "0")}:00`));
+  if (isDaily && nowMs < publishMs) {
     return { skipped: "match du jour pas encore publié (avant 10h Paris)", notified: 0, candidates: 0 };
   }
 

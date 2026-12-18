@@ -33,10 +33,10 @@ vi.mock("@/lib/supabase/service", () => ({
 
 import { runLeaderboardSnapshot } from "./leaderboardSnapshot";
 
-const SUMMER_BEFORE = Date.parse("2026-10-20T07:59:00Z"); // 09:59 Paris
-const SUMMER_AT = Date.parse("2026-10-20T08:00:00Z"); // 10:00 Paris
-const WINTER_BEFORE = Date.parse("2026-10-26T08:30:00Z"); // 09:30 Paris
-const WINTER_AT = Date.parse("2026-10-26T09:00:00Z"); // 10:00 Paris
+const SUMMER_BEFORE = Date.parse("2026-10-20T06:59:00Z"); // 08:59 Paris
+const SUMMER_AT = Date.parse("2026-10-20T07:00:00Z"); // 09:00 Paris
+const WINTER_BEFORE = Date.parse("2026-10-26T07:30:00Z"); // 08:30 Paris
+const WINTER_AT = Date.parse("2026-10-26T08:00:00Z"); // 09:00 Paris
 
 const scoreRows = [
   { user_id: "a", total_points: 10, correct_match_winners: 3, exact_margins: 1, bracket_points: 0 },
@@ -53,13 +53,13 @@ beforeEach(() => {
 });
 
 describe("runLeaderboardSnapshot", () => {
-  it("n'écrit rien avant 10h Paris, été comme hiver", async () => {
-    expect(await runLeaderboardSnapshot(SUMMER_BEFORE)).toEqual({ snapshotted: 0, skipped: "avant 10h" });
-    expect(await runLeaderboardSnapshot(WINTER_BEFORE)).toEqual({ snapshotted: 0, skipped: "avant 10h" });
+  it("n'écrit rien avant 9h Paris, été comme hiver", async () => {
+    expect(await runLeaderboardSnapshot(SUMMER_BEFORE)).toEqual({ snapshotted: 0, skipped: "avant 9h" });
+    expect(await runLeaderboardSnapshot(WINTER_BEFORE)).toEqual({ snapshotted: 0, skipped: "avant 9h" });
     expect(upsertArgs).toBeNull();
   });
 
-  it("fige à 10h Paris (08:00Z en été, 09:00Z en hiver)", async () => {
+  it("fige à 9h Paris (08:00Z en été, 09:00Z en hiver)", async () => {
     expect((await runLeaderboardSnapshot(SUMMER_AT)).snapshotted).toBe(3);
     expect(upsertArgs?.rows[0].snapshot_date).toBe("2026-10-20");
     expect((await runLeaderboardSnapshot(WINTER_AT)).snapshotted).toBe(3);
@@ -82,7 +82,7 @@ describe("runLeaderboardSnapshot", () => {
     expect(upsertArgs).toBeNull();
   });
 
-  it("force lève seulement la garde des 10h", async () => {
+  it("force lève seulement la garde des 9h", async () => {
     const result = await runLeaderboardSnapshot(SUMMER_BEFORE, { force: true });
     expect(result.snapshotted).toBe(3);
   });

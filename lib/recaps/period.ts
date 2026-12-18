@@ -1,18 +1,19 @@
 import { parisDateKey, parisLocalToUtcIso } from "@/lib/dates/paris";
 
 // Fenêtres des récaps (p3-10). Un récap porte un jour Europe/Paris et
-// couvre ce qui s'est passé jusqu'à 10h ce jour-là : le journalier depuis la
-// veille 10h, l'hebdo depuis le lundi précédent 10h. 10h = heure d'envoi du
-// push, choisie avec l'utilisateur (05/10/2026) : les matchs NBA finissent
-// vers 5-6h, la synchro des résultats passe toutes les 30 min.
+// couvre ce qui s'est passé jusqu'à 9h ce jour-là : le journalier depuis la
+// veille 9h, l'hebdo depuis le lundi précédent 9h. 9h = fin de la nuit,
+// avancée d'une heure le 18/12/2026 (10h avant) : les matchs NBA finissent vers
+// 7h et les résultats arrivent en continu (poller VM toutes les 2 min la nuit).
 //
 // Module pur (aucun accès base), partagé par l'Accueil et le job d'envoi.
 
-export const RECAP_HOUR = 10;
-/** Heure d'envoi du push (Paris), décalée à 11h le 18/12/2026 à la demande de
- *  l'utilisateur. La fenêtre du récap reste bornée à RECAP_HOUR (10h), alignée
+export const RECAP_HOUR = 9;
+/** Heure d'envoi du push (Paris) : 10h depuis le 18/12/2026 (11h avant). Le
+ *  Journal de la nuit est généré à RECAP_HOUR (9h), relu et publié par l'admin
+ *  avant l'envoi. La fenêtre du récap reste bornée à RECAP_HOUR (9h), alignée
  *  sur le snapshot quotidien du classement. */
-export const RECAP_SEND_HOUR = 11;
+export const RECAP_SEND_HOUR = 10;
 
 export type RecapKind = "DAILY" | "WEEKLY";
 
@@ -21,12 +22,12 @@ export type RecapPeriod = {
   /** Jour du récap, "YYYY-MM-DD" (Europe/Paris). */
   recapDate: string;
   startIso: string;
-  /** Fin réelle de la fenêtre : 10h le jour du récap, ou maintenant si la
-   *  nuit est encore en cours (récap journalier lu sur l'Accueil avant 10h). */
+  /** Fin réelle de la fenêtre : 9h le jour du récap, ou maintenant si la
+   *  nuit est encore en cours (récap journalier lu sur l'Accueil avant 9h). */
   endIso: string;
-  /** Vrai tant que 10h n'est pas passée : le récap se remplit encore. */
+  /** Vrai tant que 9h n'est pas passée : le récap se remplit encore. */
   inProgress: boolean;
-  /** Les classements de référence sont les snapshots quotidiens (figés à 10h Paris)
+  /** Les classements de référence sont les snapshots quotidiens (figés à 9h Paris)
    *  STRICTEMENT antérieurs à ce jour : le plus récent d'entre eux sert de
    *  point de départ pour les points gagnés et l'évolution du rang. */
   baselineBefore: string;
@@ -44,7 +45,7 @@ export function isoWeekday(dateKey: string): number {
   return day === 0 ? 7 : day;
 }
 
-/** Instant UTC de 10h (Paris) le jour donné, été comme hiver. */
+/** Instant UTC de 9h (Paris) le jour donné, été comme hiver. */
 export function recapBoundaryIso(dateKey: string): string {
   return parisLocalToUtcIso(`${dateKey}T${String(RECAP_HOUR).padStart(2, "0")}:00`);
 }
@@ -62,8 +63,8 @@ export function recapKindFor(recapDate: string, options: { weeklyAutoSend?: bool
   return weeklyAutoSend && isoWeekday(recapDate) === 1 ? "WEEKLY" : "DAILY";
 }
 
-/** Récap journalier du jour : la nuit en cours avant 10h, la nuit passée
- *  ensuite (jusqu'au lendemain 10h). */
+/** Récap journalier du jour : la nuit en cours avant 9h, la nuit passée
+ *  ensuite (jusqu'au lendemain 9h). */
 export function dailyPeriod(nowMs: number): RecapPeriod {
   const recapDate = parisDateKey(nowMs);
   const boundaryMs = Date.parse(recapBoundaryIso(recapDate));
@@ -78,8 +79,8 @@ export function dailyPeriod(nowMs: number): RecapPeriod {
   };
 }
 
-/** Récap hebdo de `recapDate` (un lundi) : du lundi précédent 10h au lundi
- *  10h, comparé au classement d'il y a 7 jours. */
+/** Récap hebdo de `recapDate` (un lundi) : du lundi précédent 9h au lundi
+ *  9h, comparé au classement d'il y a 7 jours. */
 export function weeklyPeriod(recapDate: string): RecapPeriod {
   const weekStart = addDays(recapDate, -7);
   return {
@@ -92,7 +93,7 @@ export function weeklyPeriod(recapDate: string): RecapPeriod {
   };
 }
 
-/** Le hebdo reste affiché sur l'Accueil du lundi 10h au mardi 10h, au-dessus
+/** Le hebdo reste affiché sur l'Accueil du lundi 9h au mardi 9h, au-dessus
  *  du journalier. Null le reste de la semaine. */
 export function visibleWeeklyPeriod(nowMs: number): RecapPeriod | null {
   const today = parisDateKey(nowMs);
@@ -101,7 +102,7 @@ export function visibleWeeklyPeriod(nowMs: number): RecapPeriod | null {
 }
 
 /** Nuit passée du fil Actualité (13/11/2026) : fenêtre complète, de la veille
- *  10h au jour `recapDate` 10h, jamais « en cours ». */
+ *  9h au jour `recapDate` 9h, jamais « en cours ». */
 export function pastDailyPeriod(recapDate: string): RecapPeriod {
   return {
     kind: "DAILY",

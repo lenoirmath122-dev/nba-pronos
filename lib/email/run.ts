@@ -69,7 +69,7 @@ function skipReason(kind: EmailKind, nowMs: number): string | null {
   if (kind === "REMINDER") return null; // décidé match par match (isReminderDue)
   if (kind === "RESULT") return isResultWindow(nowMs) ? null : "hors de la plage 9h-12h (Paris)";
   const boundaryMs = Date.parse(recapBoundaryIso(parisDateKey(nowMs)));
-  if (nowMs < boundaryMs) return "avant 10h (Paris)";
+  if (nowMs < boundaryMs) return "avant 9h (Paris)";
   if (nowMs > boundaryMs + MAX_DELAY_MS) return "trop tard dans la journée";
   return null;
 }

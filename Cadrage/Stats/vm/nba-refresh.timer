@@ -1,11 +1,17 @@
 [Unit]
-Description=Import quotidien des box scores NBA (12h et 16h, heure de Paris)
+Description=Import quotidien des box scores NBA (8h05, 12h et 16h, heure de Paris)
 
 [Timer]
+# 8h05 (ajouté le 18/12/2026) : la résolution des bonus joueur doit tourner entre 8h
+# et 8h30 pour que Mathieu les vérifie au réveil, avant le push de 10h. Les derniers
+# matchs finissent vers 7h (Paris) : le play-by-play est parfois pas encore publié,
+# un match incomplet est sauté et repris à 12h puis 16h. RandomizedDelaySec=5min :
+# départ entre 8h05 et 8h10, import + résolution avant 8h30 dans le cas courant.
 # 12h : les derniers matchs de la côte Ouest finissent vers 7h (Paris), le
 # play-by-play est en général publié à cette heure. 16h : rattrapage si l'un
 # d'eux ne l'était pas encore (un match sans play-by-play n'est pas enregistré
 # et est réessayé au passage suivant).
+OnCalendar=*-*-* 08:05:00 Europe/Paris
 OnCalendar=*-*-* 12:00:00 Europe/Paris
 OnCalendar=*-*-* 16:00:00 Europe/Paris
 Persistent=true

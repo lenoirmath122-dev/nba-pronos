@@ -7,9 +7,12 @@
 
 ## Ce que fait la VM
 
-- Un timer systemd lance `nba-refresh@timer.service` à **12h et 16h (Paris)**.
-  12h : les derniers matchs de la côte Ouest finissent vers 7h, le play-by-play
-  est en général publié. 16h : rattrapage.
+- Un timer systemd lance `nba-refresh@timer.service` à **8h05, 12h et 16h (Paris)**.
+  8h05 (depuis le 18/12/2026) : import et résolution des bonus joueur avant le
+  réveil de Mathieu, entre 8h et 8h30 (les derniers matchs de la côte Ouest
+  finissent vers 7h ; si un play-by-play manque encore, le match est sauté et
+  repris aux passages suivants). 12h : le play-by-play est en général publié.
+  16h : rattrapage.
 - Le service met le code à jour (`git pull`), puis lance `run.sh` : lecture des
   secrets dans Secret Manager (en mémoire seulement), puis `refresh_job.py` =
   import des matchs manquants (`refresh_daily.py`, mode strict) puis
@@ -183,7 +186,7 @@ mesuré le 08/10/2026) et le pousse vers `POST /api/sync/results-nba`, qui passe
 - **Cadence** : toutes les 2 min de 17h à 9h (Paris), toutes les 15 min en journée
   (`nba-results-poll.timer`). Unité à part, lock à part (`poll.lock`) : un import long de
   `run.sh` ne bloque jamais les résultats.
-- **Secours** : à chaque passage de 12h et 16h, `refresh_job.py` rejoue les scoreboards des
+- **Secours** : à chaque passage de 8h05, 12h et 16h, `refresh_job.py` rejoue les scoreboards des
   deux jours NY précédents et du jour, **avant** l'import. Il ne change jamais le code de
   sortie ni `sync_logs`.
 - **Journal** : `sudo journalctl -u nba-results-poll` (sans `sudo`, l'utilisateur SSH affiche « No entries ») (une ligne par date et par passage). Rien dans
@@ -220,7 +223,7 @@ gcloud compute ssh nba-refresh --zone=us-central1-a --tunnel-through-iap --comma
 Il valide les `OnCalendar` des deux timers avec `systemd-analyze calendar` **avant** de copier
 les unités : un calendrier invalide (ou un `sed` en échec) arrête le script sans rien modifier.
 Le venv doit exister : il est créé par le premier `nba-refresh@…` (déjà fait).
-Le poller ne fait pas de `git pull` : le code se met à jour aux passages de 12h/16h, ou à la main
+Le poller ne fait pas de `git pull` : le code se met à jour aux passages de 8h05/12h/16h, ou à la main
 avec la première commande ci-dessus.
 
 Contrôle du démarrage Python (pandas ne doit jamais être chargé) :
@@ -265,7 +268,7 @@ en ligne 2 à 5 min après le buzzer.
 - **Après** l'envoi des résultats, jamais d'effet sur le code de sortie ni sur les paris. Au plus
   4 matchs et 45 s par passage. Publié seulement si les points d'équipe du box score égalent le
   score du scoreboard (sinon nouvel essai au passage suivant, 15 fois au plus).
-- **Passages de 12h/16h** : `refresh_job.py` republie une fois chaque match d'un jour NY passé
+- **Passages de 8h05/12h/16h** : `refresh_job.py` republie une fois chaque match d'un jour NY passé
   (corrections de stats de la NBA le lendemain) et rattrape ceux que le poller a manqués.
 - **Clé** : la clé `service_role` est lue dans Secret Manager (`nba-pronos-supabase-key`, même
   secret et même compte de service que `run.sh`) via le serveur de métadonnées, en mémoire seulement.
@@ -288,7 +291,7 @@ en ligne 2 à 5 min après le buzzer.
    Le lendemain : `sudo journalctl -u nba-results-poll --since -14h | grep box-scores` doit
    montrer un « vérifié (dry) » par match, et aucun « échoué » répété au-delà de quelques minutes.
 3. Passage en réel : `sudo sed -i 's/^BOX_SCORES_PUBLISH=.*/BOX_SCORES_PUBLISH=1/' /etc/nba-refresh/env`.
-4. Rattrapage des matchs déjà joués (une fois, hors créneaux 12h/16h) :
+4. Rattrapage des matchs déjà joués (une fois, hors créneaux 8h05/12h/16h) :
    ```bash
    sudo -u nbarefresh bash -c 'export CLOUDSDK_CONFIG=/var/lib/nba-refresh/gcloud &&
      cd /opt/nba-pronos/Cadrage/Stats/service &&
@@ -314,8 +317,8 @@ Retour en arrière : `BOX_SCORES_PUBLISH=0` ; les fichiers déjà publiés reste
 À faire une fois par jour pendant ~7 jours, jusqu'au premier vrai import de box
 scores à la reprise de la saison.
 
-1. **Les imports tournent** : dans `/admin/sync-logs`, deux lignes `STATS_IMPORT`
-   par jour (12h et 16h Paris). Hors saison, des `success=false` sont du bruit
+1. **Les imports tournent** : dans `/admin/sync-logs`, trois lignes `STATS_IMPORT`
+   par jour (8h05, 12h et 16h Paris). Hors saison, des `success=false` sont du bruit
    attendu (calendrier vide, `leaguegamefinder` qui expire, timeout 15 s voulu).
    Dès qu'il y a des matchs réels : matchs importés, puis paris joueur passés de
    `VALIDATED` à `WON`/`LOST` via `/api/resolve-bets`.
@@ -331,7 +334,7 @@ scores à la reprise de la saison.
 5. **Après la première semaine**, retour au contrôle mensuel (section « Au
    quotidien »).
 
-Pas des anomalies : un match sans play-by-play (non enregistré, réessayé à 12h et
+Pas des anomalies : un match sans play-by-play (non enregistré, réessayé à 8h05, 12h et
 16h, paris en attente) et un match reporté (« match NBA correspondant
 introuvable », à résoudre en admin).
 
@@ -342,3 +345,43 @@ introuvable », à résoudre en admin).
 2. Sinon, plan B : `refresh-local.ps1` depuis le PC (voir son en-tête ; ne pas le
    lancer en même temps que la VM).
 3. nba_api reste de toute façon un garde-fou manuel en cas de gros bug.
+
+## Passage de 8h05 (ajouté le 18/12/2026)
+
+Pourquoi : les bonus joueur doivent être résolus entre 8h et 8h30 Paris, pour que Mathieu les
+vérifie au réveil avant la publication du Journal (9h-10h) et le push de 10h.
+
+- **Données prêtes ?** Les derniers matchs (côte Ouest) finissent vers 7h Paris ; à 8h05 le
+  play-by-play est le plus souvent publié, pas toujours. Un match incomplet est sauté (jamais
+  enregistré à moitié), ses paris restent en attente, et il est repris à 12h puis 16h. Le
+  box score publié par le poller (CDN Supabase) ne dépend pas de ce passage.
+- **Quotas** : le passage fait les mêmes appels stats.nba.com que ceux de 12h/16h (pas de
+  Highlightly : le quota de 100/jour du repli n'est touché que par le poller, au plus 1 appel/h).
+  Un passage de plus par jour reste sans effet sur la VM e2-micro gratuite. Le poller (lock
+  séparé) tourne encore toutes les 2 min jusqu'à 9h : les deux processus coexistent déjà à 12h.
+- **Délai** : `RandomizedDelaySec=5min` donne un départ entre 8h05 et 8h10 ; l'import prend
+  quelques minutes en régime normal, donc résolution avant 8h30.
+
+### À lancer par Mathieu (aucune action faite par Claude sur la VM)
+
+Depuis Cloud Shell (ou un terminal avec gcloud) :
+
+```bash
+gcloud compute ssh nba-refresh --zone=us-central1-a --tunnel-through-iap
+# puis, sur la VM : récupérer le dépôt à jour (la PR doit être mergée sur main)
+sudo -u nbarefresh git -C /opt/nba-pronos pull --ff-only
+# valider les OnCalendar AVANT de copier (doit afficher 3 échéances, la prochaine à 08:05 Paris)
+for c in "*-*-* 08:05:00 Europe/Paris" "*-*-* 12:00:00 Europe/Paris" "*-*-* 16:00:00 Europe/Paris"; do systemd-analyze calendar "$c"; done
+sudo install -m 644 /opt/nba-pronos/Cadrage/Stats/vm/nba-refresh.timer /etc/systemd/system/nba-refresh.timer
+sudo systemctl daemon-reload
+sudo systemctl restart nba-refresh.timer
+systemctl list-timers 'nba-refresh*' --no-pager
+```
+
+(Alternative : relancer `sudo bash /opt/nba-pronos/Cadrage/Stats/vm/install.sh`, qui valide puis recopie les deux timers.)
+
+### Vérifier le lendemain
+
+1. `systemctl list-timers 'nba-refresh*'` : trois passages par jour, `NEXT` = 08:05.
+2. `sudo journalctl -u 'nba-refresh@*' --since "today 08:00" --until "today 08:45" --no-pager | tail -50` : un run `[vm-timer]` démarré entre 8h05 et 8h10, terminé avant 8h30, avec `resolve-bets` appelé.
+3. `/admin/sync-logs` : une ligne `STATS_IMPORT` `[vm-timer]` vers 8h05-8h30 ; les bonus joueur passés de `VALIDATED` à `WON`/`LOST` (ceux dont le match était complet).

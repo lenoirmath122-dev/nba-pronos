@@ -140,7 +140,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
           <LeagueScopeChips myLeagues={myLeagues} activeLeagueId={weekly.scopeLeagueId} sortKey="total" vue="semaine" />
 
           <p className={styles.period}>
-            Depuis {formatDayLabel(weekly.weekStart)} 10 h · {weekly.countdown}
+            Depuis {formatDayLabel(weekly.weekStart)} 9 h · {weekly.countdown}
           </p>
           {weekly.late && weekly.startSnapshotDate && (
             <p className={styles.period}>Compteurs partis du {formatDayLabel(weekly.startSnapshotDate)}.</p>

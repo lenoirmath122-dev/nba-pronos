@@ -65,7 +65,7 @@ import { getWeeklyLeaderboard } from "./weeklyLeaderboard";
 
 const client = { from: (table: string) => query(table) } as never;
 
-// Mercredi 28/10/2026 : la semaine en cours a commencé le lundi 26/10 à 10h.
+// Mercredi 28/10/2026 : la semaine en cours a commencé le lundi 26/10 à 9h.
 const WEDNESDAY = Date.parse("2026-10-28T10:00:00Z");
 
 const snap = (user_id: string, total_points: number, cw: number | null = 0, em: number | null = 0) => ({
@@ -106,7 +106,7 @@ describe("getWeeklyLeaderboard", () => {
     const data = await getWeeklyLeaderboard(client, options());
     expect(data.state).toBe("ok");
     expect(data.weekStart).toBe("2026-10-26");
-    expect(data.endsAtIso).toBe("2026-11-02T09:00:00.000Z");
+    expect(data.endsAtIso).toBe("2026-11-02T08:00:00.000Z");
     expect(data.startSnapshotDate).toBe("2026-10-26");
     expect(data.late).toBe(false);
     expect(data.rows.map((r) => [r.userId, r.rank, r.points])).toEqual([

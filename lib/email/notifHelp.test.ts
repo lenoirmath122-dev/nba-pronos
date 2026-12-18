@@ -61,11 +61,11 @@ function welcomeHandler(opts: { users?: unknown[]; push?: string[]; logged?: str
 }
 
 describe("runNotifHelpWelcome", () => {
-  it("avant 10h Paris : rien, sauf force", async () => {
+  it("avant 9h Paris : rien, sauf force", async () => {
     const { client } = fakeClient(welcomeHandler());
     const early = Date.parse("2026-12-15T07:00:00Z");
     const r = await runNotifHelpWelcome(early, {}, { client, send: vi.fn(), address: async () => "a@b.fr" });
-    expect(r.skipped).toBe("avant 10h (Paris)");
+    expect(r.skipped).toBe("avant 9h (Paris)");
   });
 
   it("cible les ACTIVE inscrits la veille (Paris)", async () => {
