@@ -1,7 +1,7 @@
 # Chantier — Le Journal de la nuit (Lot 0 : audit et plan, 18/12/2026)
 
 Spec source : Google Drive `spec-journal-nuit-claude-code.md` + `exemple-journal-nuit-2026-12-18.md` (18/12/2026).
-Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR 370). Lot 2 fait (PR en attente de merge, voir §6quater)** : couche faits pure dans `lib/nightJournal/`. Rien migré, rien déployé.
+Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR 370), contrat partagé (PR 371), Lot 1b fait (PR 372), Lot 2 fait (PR 373). Lot 1c en cours** : rien migré, rien déployé.
 
 ## 1. Existant réutilisable
 
@@ -89,7 +89,8 @@ Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR 370). Lot 2 fait (PR en a
 - Le 09/12 (deux nuits additionnées) sort bien en avertissement bloquant `ecart_total`.
 - Fixtures de test copiées dans `lib/nightJournal/fixtures/nights.json`.
 
-## 6quater. Lot 2 — popup joueur, réalisé (18/12/2026)
+
+## 6quinquies. Lot 2 — popup joueur, réalisé (18/12/2026)
 
 `components/nightJournal/` : `NightJournalPopup` (article sans cartes, onglets Ma nuit / La nuit de la ligue, pied fixe, thèmes par variables CSS `--j-*` clair/sombre), `MyNight`, `LeagueTab`, `AllPronos` (plein écran, filtres), `NightJournalWatcher` (source injectable, `sampleSource` par défaut), `JournalPreview` + page `/admin/journal/apercu` (admins, données d'exemple, thème forçable). File des popups : `WeeklyPopupProvider` reçoit une phase du Journal (`pending/showing/closed/none`) ; NBA/Xmas Cup, hebdo et badges attendent, le récap « depuis ta dernière visite » est remplacé pour la session. Désactivé par défaut : `NIGHT_JOURNAL_ENABLED=1` (`lib/nightJournal/flag.ts`) ; à brancher sur la RPC au Lot 1c (`NightJournalSource.load/markSeen`). Captures : `Cadrage/Suivi/chantiers/journal-nuit-lot2/`.
 
