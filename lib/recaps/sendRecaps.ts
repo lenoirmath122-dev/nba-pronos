@@ -6,15 +6,15 @@ import { getAllTeams } from "@/lib/queries/teams";
 import { canReceiveRecap } from "./access";
 import { personalRecap } from "./build";
 import { loadCompetitionRecap, loadUpcomingMatches } from "./load";
-import { dailyPeriod, recapBoundaryIso, recapKindFor, weeklyPeriod } from "./period";
+import { dailyPeriod, recapBoundaryIso, recapKindFor, recapSendIso, weeklyPeriod } from "./period";
 import { dailyPushText, weeklyPushText, type DailyMatchAnnounce, type PushText } from "./text";
 import { getTrashTalkArticles } from "./trashtalkFeed";
 
 // Envoi des récaps du matin (p3-10), appelé par /api/recaps (cron Vercel
-// à 8h, 9h et 10h UTC ; GitHub Actions en secours). Ne fait rien avant 10h Paris : en hiver le passage
-// de 8h UTC tombe à 9h Paris et s'arrête là, celui de 9h UTC envoie ; en été
-// le premier envoie et le second ne retrouve que des joueurs déjà servis
-// (recap_log). Au-delà de 3h de retard (cron GitHub très en retard), on
+// à 8h, 9h, 10h et 11h UTC ; GitHub Actions en secours). Ne fait rien avant
+// 11h Paris (RECAP_SEND_HOUR, depuis le 18/12/2026 ; la fenêtre du récap reste
+// bornée à 10h) : en hiver le passage de 10h UTC envoie, en été celui de 9h UTC ;
+// les suivants ne retrouvent que des joueurs déjà servis (recap_log). Au-delà de 3h de retard (cron GitHub très en retard), on
 // renonce plutôt que d'envoyer un « récap du matin » l'après-midi.
 const MAX_DELAY_MS = 3 * 60 * 60 * 1000;
 
@@ -34,9 +34,10 @@ export async function runRecaps(
 ): Promise<RecapRunResult> {
   const recapDate = parisDateKey(nowMs);
   const boundaryMs = Date.parse(recapBoundaryIso(recapDate));
+  const sendMs = Date.parse(recapSendIso(recapDate));
   if (!options.force) {
-    if (nowMs < boundaryMs) return { skipped: "avant 10h (Paris)", notified: 0, candidates: 0 };
-    if (nowMs > boundaryMs + MAX_DELAY_MS) return { skipped: "trop tard dans la journée", notified: 0, candidates: 0 };
+    if (nowMs < sendMs) return { skipped: "avant 11h (Paris)", notified: 0, candidates: 0 };
+    if (nowMs > sendMs + MAX_DELAY_MS) return { skipped: "trop tard dans la journée", notified: 0, candidates: 0 };
   }
 
   const supabase = getServiceClient();
