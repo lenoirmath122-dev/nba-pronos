@@ -56,8 +56,10 @@ export type WriterOptions = {
   };
 };
 
-const LEAGUE_MAX_TOKENS = 4000;
-const PERSO_MAX_TOKENS = 6000;
+// 4000 tronquait l'article de la ligue (5 rubriques) au premier essai réel du 18/12/2026.
+const LEAGUE_MAX_TOKENS = 10_000;
+// 6000 tronquait des lots de 7 joueurs (≈ 700 jetons par joueur) au même essai.
+const PERSO_MAX_TOKENS = 12_000;
 const RUN_DEADLINE_MS = 150_000;
 const MAX_BATCH = 10;
 const MIN_BATCH = 5;
