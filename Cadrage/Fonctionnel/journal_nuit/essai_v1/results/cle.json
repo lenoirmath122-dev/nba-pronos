@@ -1,0 +1,38 @@
+{
+  "B": {
+    "provider": "anthropic",
+    "model": "claude-sonnet-5-5",
+    "price": [
+      2,
+      10
+    ],
+    "tier": "payant"
+  },
+  "C": {
+    "provider": "google",
+    "model": "gemini-3.5-flash",
+    "price": [
+      0,
+      0
+    ],
+    "tier": "gratuit"
+  },
+  "D": {
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "price": [
+      0.1,
+      0.5
+    ],
+    "tier": "payant"
+  },
+  "E": {
+    "provider": "google",
+    "model": "gemini-3.1-flash-lite",
+    "price": [
+      0,
+      0
+    ],
+    "tier": "gratuit"
+  }
+}

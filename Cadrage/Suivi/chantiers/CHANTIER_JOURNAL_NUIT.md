@@ -1,0 +1,101 @@
+# Chantier — Le Journal de la nuit (Lot 0 : audit et plan, 18/12/2026)
+
+Spec source : Google Drive `spec-journal-nuit-claude-code.md` + `exemple-journal-nuit-2026-12-18.md` (18/12/2026).
+Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR en attente de merge)** : couche faits pure dans `lib/nightJournal/`. Rien migré, rien déployé.
+
+## 1. Existant réutilisable
+
+| Besoin spec | Existant | Verdict |
+|---|---|---|
+| Fenêtre « nuit » | `lib/recaps/period.ts` : veille 10h → jour 10h Paris (`dailyPeriod`, `pastDailyPeriod`) | Réutiliser (pas midi-midi). Le 25/12 tient dans une seule fenêtre (25 10h → 26 10h). |
+| Faits communs du récap | `lib/recaps/load.ts` + `build.ts` (`loadCompetitionRecap`, `personalRecap`, `topScorers`, `bestBet`, `craziestLostBet`) | Réutiliser la lecture, **pas** le calcul des points (voir §3). |
+| Prochain match | `loadUpcomingMatches` (filtre déjà les matchs du jour non publiés) | Réutiliser tel quel. |
+| Push de récap | `lib/recaps/sendRecaps.ts` via `/api/recaps` (crons Vercel 8/9/10/11h UTC + GitHub Actions) ; dédup `recap_log (user, kind, recap_date)` ; texte `lib/recaps/text.ts` | Enrichir : texte + URL profonde. Pas de second envoi. |
+| E-mail de résultats | `lib/email/run.ts` (kind `RESULT`), dédup `email_log.ref_key`, remplacé par le push si push actif et `recap_enabled` (`lib/email/channel.ts`) | Enrichir (titre + lien), pas de second e-mail. |
+| Génération IA + journal | Popup hebdo : `lib/weeklyPopup/*` (preselect, prompts, schemas Zod, validate, verdicts, fallback, tokens `{{u:uuid}}`, edit, ensure dans `after()`), `lib/ai/claudeJson.ts` (statut explicite, jamais de throw), `lib/ai/retry.ts`, `lib/ai/usageTracking.ts` (`ai_usage_logs`, plafond `POPUP_DAILY_COST_CAP_USD = 1`) | Réutiliser le patron entier ; ajouter une abstraction fournisseur (Claude / Gemini). |
+| Mentions refusées, comptes supprimés | `users.popup_mentions_opt_out` + jetons `{{u:uuid}}` résolus à l'affichage (`lib/weeklyPopup/tokens.ts`, `mentions.ts`) | Réutiliser tel quel. |
+| Comptes test | `users.is_test` (en prod depuis 20261221/20261223) | Exclure des mises en avant et des dénominateurs. |
+| Vue par joueur en base | `weekly_popup_views` (PK popup+user, insert own), RPC `current_weekly_popup()` security definer | Même patron pour le Journal. |
+| Orchestration des popups | `WeeklyPopupProvider` (contextes ouvert/fermé : Pari validé → NBA/Xmas Cup → hebdo → récap « depuis ta dernière visite » → badges), `ModalDialog` | Ajouter le Journal dans cette file. |
+| Habillage Christmas | `components/xmasCupPopup/*` (styles, `LottieLayer`) | Source pour le thème `christmas`. |
+| Admin | `/admin/popup` (popup hebdo : statuts, éditeur, essai, régénérer, publier, retirer), `/admin/notifications` (broadcasts) | Nouvelle page sœur `/admin/journal` sur le même modèle. |
+| Annonce libre | `admin_broadcasts` (+ deliveries, templates) = push/e-mail, pas popup | Lot 5 : réutiliser ciblage + programmation ; l'affichage popup reste à créer. |
+
+**Pas trouvé** : aucun `theme_key` de compétition, aucun réglage global (pas de table `app_settings`), aucun client Gemini.
+
+## 2. Sémantique des points (vérifiée)
+
+- `match_predictions.points_awarded` = colonne générée `winner_points + margin_bonus_points`.
+- `user_scores` (vue, dernière version `20261215100000`) :
+  - `matches_points = sum(points_awarded)` → **inclut déjà l'écart** ;
+  - `margin_bonus_points` = sous-total d'information, **déjà compris** dans `matches_points` ;
+  - `total_points = matches_points + bracket_points + bets_points + bonus_points` (combo de Noël).
+- Laurie la win : 13 (dont 3 d'écart) + 9 = 22. ✔ Ne jamais additionner `margin_bonus_points`.
+- Brouillons : `match_predictions.status = 'DRAFT'` jamais scorés ; `bets.status` utile = `WON/LOST` (+ `VALIDATED` = en attente, `REJECTED` public ?).
+- **Points de la nuit** : le récap actuel fait « total actuel − dernier snapshot » → bug ouvert (deux nuits additionnées, GAPS 22/11). Le Journal calculera **par élément** : `points_awarded` des pronos des matchs de la nuit + `points_awarded` des bonus rattachés (`bets.match_id`) à ces matchs + `competition_bonuses` si calculé. Rang après = `assignRanks` sur `user_scores` ; rang avant = `assignRanks` sur `total − points de la nuit`. Contrôle croisé avec le snapshot → avertissement si écart.
+
+## 3. Modèle de données proposé (une migration, timestamp > 20261223090000)
+
+1. `competitions.theme_key text not null default 'default'` check in (`default`,`christmas`,`nba_cup`,`playoffs`) — Christmas Cup mise à `christmas` dans la migration.
+2. `competitions.night_journal boolean default false` (interrupteur, comme `weekly_popup`) + `competitions.night_journal_settings jsonb` (auto-publication, validation obligatoire, ton, catégories, durée, texte de notif, plafond mensuel).
+3. `night_journal_editions` : `id, competition_id, recap_date, version, status (GENERATING|DRAFT|BLOCKED|SCHEDULED|PUBLISHED|EXPIRED|ARCHIVED|SUPERSEDED), theme_key, publish_at, auto_until, expires_at, published_at, published_by, facts_snapshot jsonb, generated_content jsonb, content jsonb (titre, chapeau, intro, mot de Mathieu, rubriques[] avec position/hidden/locked), warnings jsonb, attempts jsonb, featured_user_ids uuid[], provider, model, prompt_version, generation_id, created_at, updated_at`. Index unique partiel `(competition_id, recap_date) where status not in ('SUPERSEDED','ARCHIVED')`. **Rubriques en JSONB** (comme la popup hebdo et son éditeur) plutôt qu'une table `sections` : moins de jointures, verrouillage par rubrique dans le JSON.
+4. `night_journal_user_editions` : `(edition_id, user_id)` PK, `scenario_key, headline, deck, intro, verdict, facts jsonb, generation_status (AI|TEMPLATE|FAILED|PENDING), model, prompt_version`.
+5. `night_journal_views` : `(edition_id, user_id)` PK, `first_seen_at, last_seen_at, closed_at, league_tab_seen_at, all_pronos_opened_at, cta_clicked_at, seen_count, source ('auto'|'push'|'email'|'history')`.
+6. RLS : éditions et éditions perso **lecture admin seule** ; lecture joueur uniquement par RPC security definer `current_night_journal(p_edition uuid default null)` qui renvoie le contenu publié + SA ligne perso (jamais snapshot ni avertissements) ; vues : select/insert/update own. Écritures = service_role.
+7. `ai_usage_logs` : `+ provider text, + billing_tier text ('free'|'paid')` nullables.
+8. `delete_account_data` : purge vues + éditions perso (featured résolu par jeton).
+9. Pas de nouvelle table de notif : `recap_log` et `email_log` suffisent (la dédup existe déjà par joueur+jour).
+
+## 4. Gemini gratuit — faisabilité (doc lue le 18/12/2026, aistudio.google.com/docs)
+
+- Niveau gratuit : modèles Flash / Flash-Lite éligibles (liste à relire dans AI Studio le jour du test). Quotas **par projet** (pas par clé), RPD remis à zéro à minuit heure du Pacifique ; tableau par modèle visible seulement dans le tableau de bord AI Studio.
+- Sortie structurée : JSON contraint par schéma (sous-ensemble JSON Schema ; SDK `@google/genai` accepte Zod). Intégration serveur simple, clé `GEMINI_API_KEY` côté serveur.
+- **Bloquant 1 — conditions (effectives au 23/03/2026)** : les services gratuits ne doivent **pas** recevoir de données personnelles ; contenus utilisés pour améliorer les produits Google et lisibles par des relecteurs humains.
+- **Bloquant 2** : une application mise à disposition d'utilisateurs de l'EEE, du Royaume-Uni ou de Suisse doit utiliser les **services payants**. Panier Ballon cible des joueurs français → **le gratuit ne peut pas servir en production**, seulement en banc d'essai hors application.
+- Conséquence : test gratuit = script local `run_essai` (comme `Cadrage/Fonctionnel/popup_hebdo/essai_v2/`), **pseudos anonymisés** (« Joueur A »…), aucun appel depuis l'app déployée. Choix de prod ensuite : Gemini payant (ordre de grandeur Flash 0,75 $/3,75 $ par M tokens jusqu'au 31/12/2026, doublé ensuite), Claude actuel, ou gabarits.
+
+## 5. Lots
+
+- **Lot 1a — Faits (sans IA)** : porter en TypeScript testé le prototype `Cadrage/Fonctionnel/journal_nuit/essai_v1/facts.mjs` (vérifié sur les 3 nuits : 22/21/20 le 18/12, contrôle snapshot vs éléments qui révèle le bug des deux nuits sur le 09/12). `lib/nightJournal/facts.ts` (nuit, points par élément, rangs avant/après avec ex aequo, dénominateurs, prochain match), `select.ts` (catégories déterministes + pénalité mémoire 7 éditions), `warnings.ts`, gabarits de repli, fixture 18/12 et tests. Pur, testable sans base.
+- **Lot 1b — Banc d'essai IA** : abstraction `lib/ai/provider.ts` (Claude / Gemini), prompts + schémas Zod (ligue + lot de 5–10 joueurs), validateur de chiffres et pseudos, script d'essai anonymisé, rapport comparatif Gemini gratuit vs Claude actuel.
+- **Lot 1c — Migration + génération en base** : migration §3 (revue `reviewer` opus), `ensureNightJournalDraft` appelé par `/api/recaps` dans `after()`, idempotence, versions.
+- **Lot 2 — Popup joueur** : composant article, onglets, thèmes, file d'attente du Provider, affichage unique, lien profond `/journal/[date]`, liste « tous les pronos », accessibilité.
+- **Lot 3 — Admin** `/admin/journal` : liste, éditeur + verrous, aperçus par profil (mêmes composants), publier/programmer/dépublier/archiver, réglages, stats.
+- **Lot 4 — Notification** : texte + URL dans `sendRecaps` et e-mail `RESULT`, publication auto conditionnelle, alerte admin.
+- **Lot 5 — Annonce libre** et finitions.
+
+## 6bis. Décisions de Mathieu (18/12/2026)
+
+- Heure : 11h provisoire, Mathieu la redécalera ; le Journal suit `RECAP_SEND_HOUR`, sans heure en dur.
+- Popup « depuis ta dernière visite » masquée quand un Journal est en attente.
+- Bonus hors match : avertissement non bloquant, jamais mis en avant automatiquement.
+- `recap_enabled` ne pilote que la notification ; la popup du Journal reste visible pour tous.
+- Gemini : Mathieu veut essayer l'API Google payante. Les crédits Google Cloud existants ne couvrent pas l'API Gemini (doc Billing). Passage payant = prépaiement de 10 $ minimum, réservé à Gemini, valable 12 mois ; solde à 0 → clés coupées. Banc d'essai gratuit anonymisé d'abord, puis payant pour la prod.
+- Comparatif de coût (18/12, tarifs publics, ≈ 4 appels/nuit, 20k tokens en entrée, 5k en sortie) : Claude Haiku 5.5 ≈ 0,005 $/nuit (déjà branché), Mistral Small 4 ≈ 0,006 $ (UE), DeepSeek V4 Flash ≈ 0,01 $ (données en Chine, tarifs instables : écarté), Gemini Flash ≈ 0,03 $ (doublé au 01/01/2027), Claude Sonnet 5.5 ≈ 0,09 $. Proposition : banc d'essai Haiku 5.5 / Sonnet 5.5 / Mistral Small / Gemini gratuit anonymisé.
+- 18/12 : Mistral abandonné (offre gratuite non activable). Banc d'essai lancé (`Cadrage/Fonctionnel/journal_nuit/essai_v1/`) sur Sonnet 5.5, Haiku 5.5, Gemini 3.5 Flash et Gemini 3.1 Flash-Lite (gratuits). Gemini 3.8 Flash ne répondait pas en 40 s sur le gratuit.
+- Résultat de l'essai v1 (24/24 appels réussis, 2 relances, 0,32 $ Claude) : Gemini Flash perd les accents (nuit du 18/12 quasi sans accents), Flash-Lite perd les apostrophes et parle de « Christmas Day » le 18/12 (faux) ; les deux emploient pari/miser/mise. Sonnet : meilleurs titres, un « misé ». Haiku : propre et exact, plus plat. Notation à l'aveugle par Mathieu en attente (`results/rapport_aveugle.md`).
+- **Choix de Mathieu (18/12) : version D = Claude Haiku 5.5** (« plat mais factuel, on ajustera plus tard »). Fournisseur déjà branché : pas de Gemini, pas de prépaiement Google. Coût visé ≈ 0,02 $/nuit. L'abstraction fournisseur reste, sans client Gemini à livrer.
+- **Vocabulaire : « pari », « parier », « miser » sont autorisés** dans l'appli (contredit la spec §8.1, décision de Mathieu). Retirer la règle des consignes ; garder l'interdit sur l'argent réel (euros, cagnotte).
+- Point à reprendre au Lot 1b : le modèle a calculé « quatre places gagnées » lui-même → fournir l'évolution de rang toute calculée dans le paquet.
+
+## 6ter. Lot 1a — réalisé (18/12/2026)
+
+`lib/nightJournal/` : `types.ts`, `facts.ts` (points par élément, rangs avant/après via `assignRanks`, évolution de rang, scénarios, collectif), `select.ts` (7 catégories, 5 max, 2 citations/joueur, pénalité mémoire 7 éditions pondérée par la fraîcheur), `warnings.ts` (8 codes, `bloquant`), `templates.ts` (repli titre/chapeau/intro/chute), `index.ts` (`buildNightJournalFacts(input, memory)`). Tests sur les 3 nuits réelles anonymisées + cas synthétiques (46 tests).
+
+Écarts et points à reprendre :
+- Rangs sur les **seuls totaux** (assignRanks avec départages à 0) : le départage officiel (bons vainqueurs, écarts exacts, bracket) n'est pas dans les entrées du Lot 1a. Au Lot 1c, soit fournir ces champs, soit lire le rang officiel. Un ex aequo de total peut donc différer du classement de l'appli.
+- Entrées : `standingsBefore` = snapshot (ou total − points de la nuit) et `standingsAfter` = `user_scores`, fournis par l'appelant ; `subjectInMatch` (bonus sur joueur absent) à calculer en amont (Lot 1c), sinon pas d'avertissement.
+- Sont ignorés pour les points : bonus sans `match_id` ou hors matchs de la nuit, statuts DRAFT/CANCELLED/REJECTED.
+- Le 09/12 (deux nuits additionnées) sort bien en avertissement bloquant `ecart_total`.
+- Fixtures de test copiées dans `lib/nightJournal/fixtures/nights.json`.
+
+## 6. Risques et décisions à valider
+
+1. **Heure** : le push de récap part à **11h** Paris depuis ce matin (`RECAP_SEND_HOUR = 11`), la spec dit 10h. Garder 11h ?
+2. **Gemini gratuit interdit en prod pour des utilisateurs UE** (§4) : valider le banc d'essai anonymisé hors app, puis choix de prod payant.
+3. **Popup « depuis ta dernière visite »** (`ActivityRecapWatcher`) recoupe le Journal : la masquer quand un Journal est en attente ?
+4. **Bonus hors match** (LeBron dans PHI–DAL) : avertissement non bloquant + jamais mis en avant automatiquement (défaut spec §19).
+5. **Une seule compétition ACTIVE** dans le code (`maybeSingle`) → une édition par nuit, la question multi-compétitions ne se pose pas aujourd'hui.
+6. **Résolution tardive des bonus** : la VM importe la nuit (sondage toutes les 2 min jusqu'à 8h) mais certains bonus restent `VALIDATED` (non calculables) → mention « provisoire » ou attente selon réglage.
+7. **Coût** : Claude Sonnet 5.5 au tarif du code ≈ 0,02 $/appel ; plafond popup actuel 1 $/jour à étendre au Journal (call sites `journalLigue`, `journalPerso`).
+8. `recap_enabled` contrôle aujourd'hui le push ET le remplacement de l'e-mail : proposer qu'il ne pilote que la notification ; la popup reste visible (réglage profil à libeller).
