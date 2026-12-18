@@ -1,7 +1,7 @@
 # Chantier — Le Journal de la nuit (Lot 0 : audit et plan, 18/12/2026)
 
 Spec source : Google Drive `spec-journal-nuit-claude-code.md` + `exemple-journal-nuit-2026-12-18.md` (18/12/2026).
-Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR 370). Lot 1b fait (PR 372, en attente de merge). Lot 2 fait (PR 373, en attente de merge, voir §6quinquies)** : couche faits pure dans `lib/nightJournal/`. Rien migré, rien déployé.
+Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR 370), contrat partagé (PR 371), Lot 1b fait (PR 372), Lot 2 fait (PR 373). Lot 1c en cours** : rien migré, rien déployé.
 
 ## 1. Existant réutilisable
 
@@ -88,6 +88,7 @@ Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR 370). Lot 1b fait (PR 372
 - Sont ignorés pour les points : bonus sans `match_id` ou hors matchs de la nuit, statuts DRAFT/CANCELLED/REJECTED.
 - Le 09/12 (deux nuits additionnées) sort bien en avertissement bloquant `ecart_total`.
 - Fixtures de test copiées dans `lib/nightJournal/fixtures/nights.json`.
+
 
 ## 6quater. Lot 1b — rédacteur IA réalisé (18/12/2026)
 
