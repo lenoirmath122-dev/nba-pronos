@@ -62,6 +62,18 @@ describe("getTodaySpendUsd", () => {
     expect(h.calls).toContainEqual({ method: "like", args: ["call_site", "popup%"] });
   });
 
+  it("journal : filtre sur journal%, échoue fermé, et la structuration l'exclut", async () => {
+    h.selectResult = { data: [{ estimated_cost_usd: 0.1 }, { estimated_cost_usd: 0.05 }], error: null };
+    expect(await getTodaySpendUsd("journal")).toBeCloseTo(0.15);
+    expect(h.calls).toContainEqual({ method: "like", args: ["call_site", "journal%"] });
+    h.selectResult = { data: null, error: { message: "x" } };
+    expect(await getTodaySpendUsd("journal")).toBe(Number.POSITIVE_INFINITY);
+    h.calls.length = 0;
+    h.selectResult = { data: [], error: null };
+    await getTodaySpendUsd("structuration");
+    expect(h.calls).toContainEqual({ method: "not", args: ["call_site", "like", "journal%"] });
+  });
+
   it("structuration : reste ouvert (0) en cas d'erreur", async () => {
     h.selectResult = { data: null, error: { message: "x" } };
     expect(await getTodaySpendUsd("structuration")).toBe(0);
