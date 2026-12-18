@@ -72,10 +72,17 @@ export const DAILY_COST_CAP_USD = 5;
  *  FERMÉ : une lecture en erreur vaut plafond atteint. */
 export const POPUP_DAILY_COST_CAP_USD = 1;
 
-export type SpendScope = "structuration" | "popup";
+/** Plafond quotidien du Journal de la nuit (rédacteur IA, Lot 1b) : coupe-circuit
+ *  propre, compté à part (call_site `journal%`) et FERMÉ comme celui de la popup.
+ *  ≈ 25 nuits de marge au tarif visé (0,02 $/nuit). */
+export const JOURNAL_DAILY_COST_CAP_USD = 0.5;
+
+export type SpendScope = "structuration" | "popup" | "journal";
 
 /** Les `call_site` de la popup hebdomadaire commencent tous par `popup`. */
 const POPUP_CALL_SITE_PREFIX = "popup";
+/** Les `call_site` du Journal de la nuit (`journalLigue`, `journalPerso`). */
+const JOURNAL_CALL_SITE_PREFIX = "journal";
 
 /** Colonnes de journal d'`ai_usage_logs` (migration 20261013090000). */
 export type UsageMeta = {
@@ -141,21 +148,24 @@ const SPEND_ROWS_LIMIT = 1000;
  *  - `structuration` (défaut) : tous les `call_site` hors popup. Best-effort :
  *    retourne 0 en cas d'erreur de lecture -- ne bloque jamais un pari sur une
  *    panne de CE contrôle, seulement sur un plafond réellement atteint.
- *  - `popup` : les `call_site` `popup%`. Échoue FERMÉ : erreur de lecture ou
+ *  - `popup` / `journal` : les `call_site` `popup%` / `journal%`. Échoue FERMÉ : erreur de lecture ou
  *    somme potentiellement tronquée = `Infinity`, donc plafond atteint. */
 export async function getTodaySpendUsd(scope: SpendScope = "structuration"): Promise<number> {
-  const failed = scope === "popup" ? Number.POSITIVE_INFINITY : 0;
+  const failed = scope === "structuration" ? 0 : Number.POSITIVE_INFINITY;
   try {
     const supabase = getServiceClient();
     const { startIso } = parisDayBoundsUtc(parisDateKey(Date.now()));
     let query = supabase.from("ai_usage_logs").select("estimated_cost_usd").gte("created_at", startIso);
-    query =
-      scope === "popup"
-        ? query.like("call_site", `${POPUP_CALL_SITE_PREFIX}%`)
-        : query.not("call_site", "like", `${POPUP_CALL_SITE_PREFIX}%`);
+    if (scope === "popup") query = query.like("call_site", `${POPUP_CALL_SITE_PREFIX}%`);
+    else if (scope === "journal") query = query.like("call_site", `${JOURNAL_CALL_SITE_PREFIX}%`);
+    else {
+      query = query
+        .not("call_site", "like", `${POPUP_CALL_SITE_PREFIX}%`)
+        .not("call_site", "like", `${JOURNAL_CALL_SITE_PREFIX}%`);
+    }
     const { data, error } = await query;
     if (error || !data) return failed;
-    if (scope === "popup" && data.length >= SPEND_ROWS_LIMIT) return failed;
+    if (scope !== "structuration" && data.length >= SPEND_ROWS_LIMIT) return failed;
     return data.reduce((sum, row) => sum + Number(row.estimated_cost_usd ?? 0), 0);
   } catch {
     return failed;

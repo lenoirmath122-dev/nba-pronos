@@ -1,7 +1,7 @@
 # Chantier — Le Journal de la nuit (Lot 0 : audit et plan, 18/12/2026)
 
 Spec source : Google Drive `spec-journal-nuit-claude-code.md` + `exemple-journal-nuit-2026-12-18.md` (18/12/2026).
-Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR 370). Lot 2 fait (PR en attente de merge, voir §6quater)** : couche faits pure dans `lib/nightJournal/`. Rien migré, rien déployé.
+Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR 370). Lot 1b fait (PR 372, en attente de merge). Lot 2 fait (PR 373, en attente de merge, voir §6quinquies)** : couche faits pure dans `lib/nightJournal/`. Rien migré, rien déployé.
 
 ## 1. Existant réutilisable
 
@@ -89,7 +89,20 @@ Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR 370). Lot 2 fait (PR en a
 - Le 09/12 (deux nuits additionnées) sort bien en avertissement bloquant `ecart_total`.
 - Fixtures de test copiées dans `lib/nightJournal/fixtures/nights.json`.
 
-## 6quater. Lot 2 — popup joueur, réalisé (18/12/2026)
+## 6quater. Lot 1b — rédacteur IA réalisé (18/12/2026)
+
+`lib/nightJournal/writer/` : `createNightJournalWriter(options)` implémente `NightJournalWriter` (contrat `content.ts` inchangé). `provider.ts` (abstraction + fournisseur Anthropic, sortie structurée `output_config.format`, Haiku 5.5 par défaut, `JOURNAL_LLM_MODEL` pour changer), `prompts.ts` (consignes du banc d'essai, `PROMPT_VERSION = journal-v2`, schémas Zod + JSON Schema), `anonymize.ts` (codes « Joueur NN », uuid et pseudos retirés du paquet, jetons `{{u:uuid}}` remis en sortie), `checks.ts` (chiffres du paquet, nombres en lettres, codes autorisés, pseudos, argent réel, « Christmas Day » hors 25/26/12, longueurs), `index.ts` (appels, relances, plafond, repli). Changements de consignes : pari/parier/miser permis, argent réel interdit, évolution de rang fournie (`evolution`) et recopiée.
+
+Comportement : une relance sur JSON/schéma invalide ou erreur réseau ; texte refusé = gabarit pour ce texte seulement (rubrique, titre, chapeau, intro, bilan ou édition d'un joueur), compté dans `log.fallbacks` + avertissement non bloquant (`journal_texte_refuse`, `journal_ia_erreur`, `journal_plafond`). Lots « Ma nuit » équilibrés de 5 à 10 joueurs (défaut 8). Plafond `JOURNAL_DAILY_COST_CAP_USD = 0,50 $` (`lib/ai/usageTracking.ts`, nouveau scope `journal`, échoue fermé, lu AVANT chaque appel ; `structuration` exclut désormais aussi `journal%`). `ai_usage_logs` : call sites `journalLigue` et `journalPerso`.
+
+Écarts et points pour le Lot 1c :
+- **Verrous** : le contrat de `writeLeague` ne reçoit pas l'article existant ; il passe par l'option `existingLeague` de `createNightJournalWriter` (à fournir à la régénération). Sections `locked`, `lockedFields` et `motDeMathieu` conservés tels quels ; les catégories verrouillées ne sont pas demandées au modèle. Le drapeau `hidden` des sections non verrouillées n'est PAS repris (à gérer par 1c).
+- Mémoire : `deja_publie` reprend titres, chutes, catégories et titres perso (jetons → codes) ; les nombres de la mémoire ne comptent pas parmi les chiffres autorisés.
+- Un chiffre refusé fait retomber le texte entier sur le gabarit (pas de relance ciblée) ; le contrôle des nombres en lettres (« deux »… « cent ») peut refuser une tournure idiomatique, à surveiller sur les premières nuits réelles.
+- Joueur opt-out : aucun code dans l'article collectif, pseudo en clair refusé ; son édition « Ma nuit » est possible.
+- Essai réel NON lancé : `lib/nightJournal/writer/essai.manual.test.ts` (ignoré sauf `JOURNAL_ESSAI_REEL=1` et clé), à lancer avec l'accord de Mathieu.
+
+## 6quinquies. Lot 2 — popup joueur, réalisé (18/12/2026)
 
 `components/nightJournal/` : `NightJournalPopup` (article sans cartes, onglets Ma nuit / La nuit de la ligue, pied fixe, thèmes par variables CSS `--j-*` clair/sombre), `MyNight`, `LeagueTab`, `AllPronos` (plein écran, filtres), `NightJournalWatcher` (source injectable, `sampleSource` par défaut), `JournalPreview` + page `/admin/journal/apercu` (admins, données d'exemple, thème forçable). File des popups : `WeeklyPopupProvider` reçoit une phase du Journal (`pending/showing/closed/none`) ; NBA/Xmas Cup, hebdo et badges attendent, le récap « depuis ta dernière visite » est remplacé pour la session. Désactivé par défaut : `NIGHT_JOURNAL_ENABLED=1` (`lib/nightJournal/flag.ts`) ; à brancher sur la RPC au Lot 1c (`NightJournalSource.load/markSeen`). Captures : `Cadrage/Suivi/chantiers/journal-nuit-lot2/`.
 
