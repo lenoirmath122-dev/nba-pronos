@@ -111,17 +111,45 @@ export function fakeSupabase(db: FakeDb, rpcs: Record<string, (args: any) => unk
 /** Réplique JS de night_journal_reserve (SQL) : même règles, pour tester l'orchestration. */
 export function reserveRpc(db: FakeDb) {
   return (a: { p_competition: string; p_date: string; p_replace_version: number | null; p_generation: string; p_theme: string }) => {
+    const theme = ["default", "christmas", "nba_cup", "playoffs"].includes(a.p_theme) ? a.p_theme : "default";
     const list = (db.night_journal_editions ??= []);
     const same = (r: Row) => r.competition_id === a.p_competition && r.recap_date === a.p_date;
     const current = list.filter((r) => same(r) && !["SUPERSEDED", "ARCHIVED"].includes(r.status));
     if (a.p_replace_version !== null) {
-      const hit = current.find((r) => r.version === a.p_replace_version);
+      // Migration (après revue) : seules GENERATING, DRAFT et BLOCKED peuvent être remplacées ; une PUBLISHED jamais.
+      const hit = current.find((r) => r.version === a.p_replace_version && ["GENERATING", "DRAFT", "BLOCKED"].includes(r.status));
       if (!hit) return null;
       hit.status = "SUPERSEDED";
     } else if (current.length) return null;
     const version = Math.max(0, ...list.filter(same).map((r) => r.version)) + 1;
-    const row = { id: newUuid(), competition_id: a.p_competition, recap_date: a.p_date, version, status: "GENERATING", theme_key: a.p_theme, generation_id: a.p_generation, generation_started_at: new Date().toISOString(), content: null };
+    const row = { id: newUuid(), competition_id: a.p_competition, recap_date: a.p_date, version, status: "GENERATING", theme_key: theme, generation_id: a.p_generation, generation_started_at: new Date().toISOString(), content: null };
     list.push(row);
     return row.id;
+  };
+}
+
+/** Réplique JS de la sélection d'édition et du filtre des noms de `current_night_journal` (migration, version après revue). */
+export function currentRpc(db: FakeDb, uid: string | null, nowMs = Date.now()) {
+  return (a: { p_edition?: string | null } = {}) => {
+    if (!uid) return null;
+    const list = db.night_journal_editions ?? [];
+    let e: Row | undefined;
+    if (!a.p_edition) {
+      const active = new Set((db.competitions ?? []).filter((c) => c.status === "ACTIVE" && c.night_journal === true).map((c) => c.id));
+      e = list
+        .filter((r) => active.has(r.competition_id) && r.status === "PUBLISHED" && r.content && (!r.expires_at || Date.parse(r.expires_at) > nowMs))
+        .sort((x, y) => (y.recap_date as string).localeCompare(x.recap_date as string) || y.version - x.version)[0];
+    } else {
+      e = list.find((r) => r.id === a.p_edition && ["PUBLISHED", "EXPIRED"].includes(r.status) && r.content);
+    }
+    if (!e) return null;
+    const seen = (db.night_journal_views ?? []).some((v) => v.edition_id === e!.id && v.user_id === uid);
+    const autoShow = e.status === "PUBLISHED" && !!e.published_at && Date.parse(e.published_at) > nowMs - 48 * 3_600_000 && (!e.expires_at || Date.parse(e.expires_at) > nowMs) && !seen;
+    const me = (db.night_journal_user_editions ?? []).find((r) => r.edition_id === e!.id && r.user_id === uid)?.content ?? null;
+    const ids = [...new Set((JSON.stringify(e.content) + JSON.stringify(me ?? "")).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? [])];
+    const users = (db.users ?? []).filter((u) => ids.includes(u.id));
+    const names = Object.fromEntries(users.filter((u) => u.id === uid || (u.popup_mentions_opt_out === false && u.status === "ACTIVE")).map((u) => [u.id, u.pseudo]));
+    const discreet = users.filter((u) => u.popup_mentions_opt_out === true && u.id !== uid).map((u) => u.id);
+    return { editionId: e.id, version: e.version, publishedAt: e.published_at, autoShow, content: e.content, me, names, discreet };
   };
 }

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { currentRpc } from "./fakeSupabase";
+import { COMP, NOW_MS, RECAP_DATE, U1, nightDb } from "./testDb";
 import { toNightJournalPayload, type CurrentNightJournalRaw } from "./view";
 import { templateEdition } from "./compose";
 import { sampleInput, SAMPLE_NIGHTS } from "./sampleView";
@@ -40,5 +42,25 @@ describe("toNightJournalPayload (réponse de la RPC → popup)", () => {
 
   it("sans édition perso : me reste null", () => {
     expect(toNightJournalPayload(raw({ me: null }).raw).view.me).toBeNull();
+  });
+});
+
+describe("current_night_journal (réplique de la sélection, après revue)", () => {
+  const mk = (night_journal: boolean) => {
+    const db = nightDb({ nightJournal: night_journal });
+    db.night_journal_editions = [{ id: "e1", competition_id: COMP, recap_date: RECAP_DATE, version: 1, status: "PUBLISHED", published_at: new Date(NOW_MS - 3_600_000).toISOString(), expires_at: null, content: { league: {} } }, { id: "e2", competition_id: COMP, recap_date: "2026-12-19", version: 1, status: "DRAFT", content: { league: {} } }];
+    return db;
+  };
+  it("sert l'édition publiée quand l'interrupteur night_journal est actif", () => {
+    const out = currentRpc(mk(true), U1, NOW_MS)() as { editionId: string; autoShow: boolean };
+    expect(out.editionId).toBe("e1");
+    expect(out.autoShow).toBe(true);
+  });
+  it("ne sert plus rien dès que l'interrupteur est coupé, même pour une édition déjà publiée", () => {
+    expect(currentRpc(mk(false), U1, NOW_MS)()).toBeNull();
+  });
+  it("refuse un brouillon demandé par identifiant, et un visiteur anonyme", () => {
+    expect(currentRpc(mk(true), U1, NOW_MS)({ p_edition: "e2" })).toBeNull();
+    expect(currentRpc(mk(true), null, NOW_MS)()).toBeNull();
   });
 });

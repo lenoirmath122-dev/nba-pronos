@@ -206,3 +206,22 @@ describe("réglages et instantané", () => {
     expect(snap).not.toMatch(/Anna|Bastien|Camille/);
   });
 });
+
+describe("réservation (réplique de night_journal_reserve après revue)", () => {
+  it("refuse d'écraser une édition publiée, même si la lecture TS l'avait ratée", async () => {
+    const { db, client } = setup();
+    editions(db).push({ id: "p1", competition_id: COMP, recap_date: RECAP_DATE, version: 1, status: "PUBLISHED", content: {} });
+    const res = await client.rpc("night_journal_reserve", { p_competition: COMP, p_date: RECAP_DATE, p_replace_version: 1, p_generation: "g", p_theme: "christmas" });
+    expect(res.data).toBeNull();
+    expect(editions(db)).toHaveLength(1);
+    expect(editions(db)[0].status).toBe("PUBLISHED");
+  });
+
+  it("remplace un brouillon et retombe sur le thème default si le thème est inconnu", async () => {
+    const { db, client } = setup();
+    editions(db).push({ id: "d1", competition_id: COMP, recap_date: RECAP_DATE, version: 1, status: "DRAFT", content: {} });
+    const res = await client.rpc("night_journal_reserve", { p_competition: COMP, p_date: RECAP_DATE, p_replace_version: 1, p_generation: "g", p_theme: "inconnu" });
+    expect(res.data).toBeTruthy();
+    expect(editions(db).map((e) => [e.version, e.status, e.theme_key])).toEqual([[1, "SUPERSEDED", undefined], [2, "GENERATING", "default"]]);
+  });
+});
