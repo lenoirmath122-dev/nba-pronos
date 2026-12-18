@@ -21,6 +21,8 @@ import { WeeklyPopupWatcher } from "@/components/weeklyPopup/WeeklyPopupWatcher"
 import { NbaCupPopupWatcher } from "@/components/nbaCupPopup/NbaCupPopupWatcher";
 import { XmasCupPopupWatcher } from "@/components/xmasCupPopup/XmasCupPopupWatcher";
 import { ActivityRecapWatcher } from "@/components/recap/ActivityRecapWatcher";
+import { NightJournalWatcher } from "@/components/nightJournal/NightJournalWatcher";
+import { isNightJournalEnabled } from "@/lib/nightJournal/flag";
 import { ThemeSync } from "@/components/theme/ThemeSync";
 import { PlayTour } from "@/components/tour/PlayTour";
 import type { BackgroundTheme, ThemePreference } from "@/lib/theme/cookie";
@@ -95,6 +97,8 @@ export default async function AppLayout({
   // dernière visite (popup « Pari validé », ValidatedBetsWatcher).
   const [navBadges, adminValidatedBets] = await Promise.all([getNavBadgeData(), getRecentAdminValidatedBets()]);
 
+  const nightJournalEnabled = isNightJournalEnabled();
+
   return (
     <div className={styles.shell}>
       <AuthGateProvider authenticated>
@@ -116,7 +120,9 @@ export default async function AppLayout({
                 popup hebdo (lot 5), récap, puis badges. Chaque watcher charge
                 ses données lui-même après l'affichage, pour ne pas ralentir
                 la coquille. */}
-            <WeeklyPopupProvider>
+            <WeeklyPopupProvider journalEnabled={nightJournalEnabled}>
+              {/* Le Journal de la nuit passe en premier (désactivé par défaut, Lot 2). */}
+              <NightJournalWatcher enabled={nightJournalEnabled} />
               {/* « Remplis ton bracket NBA Cup » (chantier du 28/11/2026). */}
               <NbaCupPopupWatcher />
               {/* « Christmas Cup » (chantier du 14/12/2026). */}

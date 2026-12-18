@@ -7,6 +7,7 @@ import { ModalDialog } from "@/components/ui/ModalDialog";
 import { useIsValidatedDialogOpen } from "@/components/ui/ValidatedDialog";
 import {
   useIsGuidedTourOpen,
+  useIsNightJournalBusy,
   useIsOnboardingGuideOpen,
   useSetNbaCupPopupOpen,
 } from "@/components/weeklyPopup/WeeklyPopupProvider";
@@ -84,6 +85,8 @@ export function NbaCupPopupWatcher() {
   const validatedDialogOpen = useIsValidatedDialogOpen();
   const onboardingOpen = useIsOnboardingGuideOpen();
   const tourOpen = useIsGuidedTourOpen();
+  // Le Journal de la nuit passe avant (hors provider : faux).
+  const journalBusy = useIsNightJournalBusy();
   const setProviderOpen = useSetNbaCupPopupOpen();
   const pathname = usePathname();
   const pathnameRef = useRef(pathname);
@@ -137,7 +140,7 @@ export function NbaCupPopupWatcher() {
     [pending, setProviderOpen]
   );
 
-  if (!pending || validatedDialogOpen || onboardingOpen || tourOpen) return null;
+  if (!pending || validatedDialogOpen || onboardingOpen || tourOpen || journalBusy) return null;
   // Étape 6 vue pendant que la popup attendait la fin du guide.
   if (isTourBracketSeen()) return null;
   const remainingMs = Date.parse(pending.deadline) - nowMs;

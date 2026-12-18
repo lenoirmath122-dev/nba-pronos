@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ACTIVITY_RECAP_SEEN_KEY, fetchSeenState, saveSeenState } from "@/lib/seen/store";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import { useIsValidatedDialogOpen } from "@/components/ui/ValidatedDialog";
-import { useIsGuidedTourOpen, useIsWeeklyPopupOpen, useSetRecapOpen } from "@/components/weeklyPopup/WeeklyPopupProvider";
+import { useIsGuidedTourOpen, useIsRecapReplacedByJournal, useIsWeeklyPopupOpen, useSetRecapOpen } from "@/components/weeklyPopup/WeeklyPopupProvider";
 import { getActivityRecap, type ActivityRecap } from "@/lib/actions/activity-recap";
 import { summarizeRecap } from "@/lib/recap/summary";
 import { ActivityRecapCard } from "./ActivityRecapCard";
@@ -50,6 +50,8 @@ export function ActivityRecapWatcher() {
   const validatedDialogOpen = useIsValidatedDialogOpen();
   const weeklyPopupOpen = useIsWeeklyPopupOpen();
   const tourOpen = useIsGuidedTourOpen();
+  // Un Journal affiché ou en attente remplace ce récap pour la session.
+  const replacedByJournal = useIsRecapReplacedByJournal();
   const setRecapOpen = useSetRecapOpen();
   const openRef = useRef(false);
   const lastCheckRef = useRef(0);
@@ -118,7 +120,7 @@ export function ActivityRecapWatcher() {
     setRecapOpen(false);
   }, [pending, setRecapOpen]);
 
-  if (!pending || validatedDialogOpen || weeklyPopupOpen || tourOpen) return null;
+  if (!pending || validatedDialogOpen || weeklyPopupOpen || tourOpen || replacedByJournal) return null;
 
   return (
     <ModalDialog title="Depuis ta dernière visite" onClose={finish}>
