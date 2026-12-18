@@ -8,6 +8,8 @@ export { computeNightFacts, rankByTotal } from "./facts";
 export { selectRubriques, buildBilan, memoryOf, nearMiss } from "./select";
 export { computeWarnings, isBlocked } from "./warnings";
 export { personalTemplate, rubriqueTemplate, leagueTemplate } from "./templates";
+export * from "./content";
+export { composeContent, templateEdition, templateLeagueArticle, templatePersonalEditorial, personalEdition, allPronos, editionLabel, tokenizeLabels } from "./compose";
 
 /** Paquet de faits complet d'une nuit (pur, sans base). */
 export function buildNightJournalFacts(input: NightInput, memory: EditionMemory[] = []): NightJournalFacts {
