@@ -133,13 +133,17 @@ export type ResultEmailInput = {
   playUrl: string;
   unsubscribeUrl: string;
   manageUrl?: string;
+  /** Édition du Journal de la nuit publiée (Lot 4) : l'e-mail y renvoie. `headline` = titre perso ou de la ligue. */
+  journal?: { headline: string; url: string };
 };
 
 export function resultEmail(input: ResultEmailInput): EmailContent {
   const gained = input.pointsGained > 0;
-  const subject = gained
-    ? `Tu as marqué ${pts(input.pointsGained)} cette nuit 🏀`
-    : "Le résultat de tes pronos de cette nuit";
+  const subject = input.journal
+    ? `Le Journal de la nuit : ${input.journal.headline}`.slice(0, 110)
+    : gained
+      ? `Tu as marqué ${pts(input.pointsGained)} cette nuit 🏀`
+      : "Le résultat de tes pronos de cette nuit";
   const paragraphs = [
     gained ? `Salut ${input.pseudo}, belle nuit : +${pts(input.pointsGained)}.` : `Salut ${input.pseudo}, pas de points cette nuit.`,
   ];
@@ -155,20 +159,26 @@ export function resultEmail(input: ResultEmailInput): EmailContent {
   }
   if (input.next) paragraphs.push(`${when(input.next.kickoff) === "ce soir" ? "Ce soir" : "Cette nuit"} : ${input.next.label}, coup d'envoi à ${input.next.kickoff}.`);
   const rows = input.lines.map(resultLine);
-  const buttonLabel = "Faire mon prono de ce soir";
+  // Avec un Journal publié, le bouton ouvre le Journal (qui propose le prochain prono) ;
+  // le lien de jeu reste en texte brut.
+  const journal = input.journal;
+  if (journal) paragraphs.unshift(`📰 Le Journal de la nuit : ${journal.headline}`);
+  const buttonLabel = journal ? "Lire le Journal de la nuit" : "Faire mon prono de ce soir";
+  const buttonUrl = journal ? journal.url : input.playUrl;
   const footerOptions = { unsubscribeUrl: input.unsubscribeUrl, manageUrl: input.manageUrl };
+  const extra = journal ? ["", `Faire mon prono de ce soir : ${input.playUrl}`] : [];
   return {
     subject,
     html: layout({
       preheader: paragraphs[0],
-      title: "Ton résultat du matin",
+      title: journal ? "Le Journal de la nuit" : "Ton résultat du matin",
       paragraphs,
       rows,
       buttonLabel,
-      buttonUrl: input.playUrl,
+      buttonUrl,
       footer: footer(footerOptions),
     }),
-    text: plain([...paragraphs, "", ...rows], buttonLabel, input.playUrl, footerOptions),
+    text: plain([...paragraphs, "", ...rows, ...extra], buttonLabel, buttonUrl, footerOptions),
   };
 }
 

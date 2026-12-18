@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useIsValidatedDialogOpen } from "@/components/ui/ValidatedDialog";
 import { useIsGuidedTourOpen, useIsOnboardingGuideOpen, useSetNightJournalPhase } from "@/components/weeklyPopup/WeeklyPopupProvider";
+import { journalSourceFromSearch, type JournalSource } from "@/lib/nightJournal/notifyText";
 import { NightJournalPopup } from "./NightJournalPopup";
 import { rpcSource } from "./rpcSource";
 import type { NightJournalPayload, NightJournalSource } from "./types";
@@ -19,6 +20,24 @@ const INITIAL_DELAY_MS = 800;
 // Coupe-circuit posé par les tests e2e, comme les autres popups.
 const DISABLED_STORAGE_KEY = "night-journal:disabled";
 const SEEN_SESSION_PREFIX = "night-journal:seen:";
+
+/**
+ * Lien profond d'une notification (`?journal=push|email`, Lot 4) : lu une fois, puis retiré de
+ * l'adresse pour qu'un rechargement ne rouvre pas la popup. Ouvre le Journal même déjà vu
+ * dans la session ou hors fenêtre d'affichage automatique.
+ */
+function takeDeepLink(): JournalSource | null {
+  try {
+    const source = journalSourceFromSearch(window.location.search);
+    if (!source) return null;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("journal");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    return source;
+  } catch {
+    return null;
+  }
+}
 
 function isDisabled(): boolean {
   try {
@@ -40,6 +59,9 @@ function seenThisSession(p: NightJournalPayload): boolean {
 
 export function NightJournalWatcher({ enabled, source = rpcSource }: { enabled: boolean; source?: NightJournalSource }) {
   const [pending, setPending] = useState<NightJournalPayload | null>(null);
+  const openedFromRef = useRef<JournalSource | null>(null);
+  // Lu une seule fois : si l'effet se relance avant la fin du délai, le lien n'est pas perdu.
+  const deepLinkRef = useRef<JournalSource | null | undefined>(undefined);
   const setPhase = useSetNightJournalPhase();
   const validatedDialogOpen = useIsValidatedDialogOpen();
   const onboardingOpen = useIsOnboardingGuideOpen();
@@ -55,6 +77,7 @@ export function NightJournalWatcher({ enabled, source = rpcSource }: { enabled: 
       return;
     }
     let cancelled = false;
+    if (deepLinkRef.current === undefined) deepLinkRef.current = takeDeepLink();
     const timer = window.setTimeout(async () => {
       let result: NightJournalPayload | null = null;
       try {
@@ -63,7 +86,11 @@ export function NightJournalWatcher({ enabled, source = rpcSource }: { enabled: 
         result = null;
       }
       if (cancelled) return;
-      if (result && result.view.autoShow && !seenThisSession(result)) setPending(result);
+      if (result && deepLinkRef.current) {
+        openedFromRef.current = deepLinkRef.current;
+        deepLinkRef.current = null;
+        setPending(result);
+      } else if (result && result.view.autoShow && !seenThisSession(result)) setPending(result);
       else setPhase("none");
     }, INITIAL_DELAY_MS);
     return () => {
@@ -85,7 +112,8 @@ export function NightJournalWatcher({ enabled, source = rpcSource }: { enabled: 
       } catch {
         // Stockage indisponible : au pire il revient, sans gravité.
       }
-      void sourceRef.current.markSeen?.(pending.view)?.catch(() => {});
+      void sourceRef.current.markSeen?.(pending.view, openedFromRef.current ?? "auto")?.catch(() => {});
+      openedFromRef.current = null;
     }
     setPending(null);
     setPhase("closed");

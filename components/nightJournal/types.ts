@@ -13,8 +13,8 @@ export type NightJournalPayload = { view: NightJournalView; names: JournalNames 
 /** Source des données du Journal : injectable (exemple maintenant, RPC au Lot 1c). */
 export type NightJournalSource = {
   load(): Promise<NightJournalPayload | null>;
-  /** Appelée à la fermeture (écriture de `night_journal_views` au Lot 1c). */
-  markSeen?(view: NightJournalView): Promise<void>;
+  /** Appelée à la fermeture (écriture de `night_journal_views`) ; `source` = « push » ou « email » quand l'ouverture vient d'une notification. */
+  markSeen?(view: NightJournalView, source?: "auto" | "push" | "email"): Promise<void>;
 };
 
 export const DISCREET_NAME = "un joueur discret";

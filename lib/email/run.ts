@@ -1,15 +1,18 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getServiceClient } from "@/lib/supabase/service";
-import { parisDateKey } from "@/lib/dates/paris";
+import { parisDateKey, parisLocalToUtcIso } from "@/lib/dates/paris";
 import { getAllTeams } from "@/lib/queries/teams";
 import { personalRecap } from "@/lib/recaps/build";
 import { loadCompetitionRecap, loadUpcomingMatches } from "@/lib/recaps/load";
 import { dailyPeriod, recapBoundaryIso } from "@/lib/recaps/period";
 import { kickoffHour } from "@/lib/recaps/text";
 import { getTrashTalkArticles } from "@/lib/recaps/trashtalkFeed";
+import { journalPath } from "@/lib/nightJournal/notifyText";
+import { loadJournalNotice } from "@/lib/nightJournal/notice";
+import { recapSendIso } from "@/lib/recaps/period";
 import { hasActivePush, reminderCoveredByPush, resultCoveredByPush } from "./channel";
-import { isReminderDue, isResultWindow } from "./schedule";
+import { isReminderDue, isResultWindow, RESULT_LAST_HOUR } from "./schedule";
 import { sendEmail, siteUrl, unsubscribeUrl, type OutgoingEmail } from "./send";
 import { relanceEmail, reminderEmail, resultEmail, type EmailContent, type NextMatch, type ResultLine } from "./templates";
 import { createUnsubscribeToken } from "./unsubscribe";
@@ -57,6 +60,11 @@ export function campaignUrl(path: string, campaign: "prono_reminder" | "results"
   return `${siteUrl()}${path}?${UTM_BASE}&utm_campaign=${campaign}`;
 }
 
+/** Lien profond du Journal depuis l'e-mail : ouvre la popup et marque la vue (source « email »). */
+function journalEmailUrl(): string {
+  return `${siteUrl()}${journalPath("email")}&${UTM_BASE}&utm_campaign=journal`;
+}
+
 function skipReason(kind: EmailKind, nowMs: number): string | null {
   if (kind === "REMINDER") return null; // décidé match par match (isReminderDue)
   if (kind === "RESULT") return isResultWindow(nowMs) ? null : "hors de la plage 9h-12h (Paris)";
@@ -64,6 +72,28 @@ function skipReason(kind: EmailKind, nowMs: number): string | null {
   if (nowMs < boundaryMs) return "avant 10h (Paris)";
   if (nowMs > boundaryMs + MAX_DELAY_MS) return "trop tard dans la journée";
   return null;
+}
+
+/** Après l'heure d'envoi du récap, l'e-mail attend encore au plus ce délai que le Journal soit prêt, puis part sans lien. */
+export const JOURNAL_EMAIL_GRACE_MS = 30 * 60 * 1000;
+
+/**
+ * Pur : le résultat du matin doit-il attendre le Journal de la nuit ? Seulement quand le
+ * Journal est actif et que l'heure d'envoi tombe dans la plage d'envoi (sinon l'e-mail
+ * ne partirait jamais). Avant l'heure d'envoi : attendre ; ensuite, attendre tant que
+ * l'édition peut encore arriver (`pending`), dans la limite de la grâce.
+ */
+export function journalEmailHold(input: { journal: "off" | "pending" | "none" | "ready"; nowMs: number; sendMs: number; windowEndMs: number }): string | null {
+  const { journal, nowMs, sendMs, windowEndMs } = input;
+  if (journal === "off" || sendMs >= windowEndMs) return null;
+  if (nowMs < sendMs) return "attend l'heure d'envoi du Journal de la nuit";
+  if (journal === "pending" && nowMs < sendMs + JOURNAL_EMAIL_GRACE_MS) return "attend la génération du Journal de la nuit";
+  return null;
+}
+
+/** Fin (exclue) de la plage d'envoi du résultat du matin, le jour Paris de `dateKey`. */
+function resultWindowEndMs(dateKey: string): number {
+  return Date.parse(parisLocalToUtcIso(`${dateKey}T${String(RESULT_LAST_HOUR).padStart(2, "0")}:00`));
 }
 
 /** Le calcul de la nuit est-il terminé ? Renvoie la raison de l'attente, ou null si prêt. Pur. */
@@ -272,6 +302,18 @@ export async function runEmails(kind: EmailKind, nowMs: number = Date.now(), opt
   }
   const users = await eligibleUsers();
   if (users.length === 0) return base;
+  // Journal de la nuit (Lot 4) : l'e-mail renvoie vers l'édition publiée du jour. Il attend
+  // l'heure d'envoi du récap puis, brièvement, la génération (jamais indéfiniment).
+  const journalNotice = await loadJournalNotice(sendDate, nowMs, users.map((user) => user.id), { client: service });
+  if (!options.force) {
+    const hold = journalEmailHold({
+      journal: journalNotice.kind,
+      nowMs,
+      sendMs: Date.parse(recapSendIso(sendDate)),
+      windowEndMs: resultWindowEndMs(sendDate),
+    });
+    if (hold) return { ...base, skipped: hold };
+  }
   const activePush = await hasActivePush(service, users.map((user) => user.id));
   const reachable = users.filter(
     (user) => !resultCoveredByPush({ activePush: activePush.has(user.id), recapEnabled: user.recap_enabled })
@@ -338,6 +380,7 @@ export async function runEmails(kind: EmailKind, nowMs: number = Date.now(), opt
             playUrl,
             manageUrl,
             unsubscribeUrl: unsubscribeUrl(user.id, "results"),
+            ...(journalNotice.kind === "ready" ? { journal: { headline: journalNotice.headlineFor(user.id), url: journalEmailUrl() } } : {}),
           }),
         };
       },

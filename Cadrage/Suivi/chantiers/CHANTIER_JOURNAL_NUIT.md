@@ -144,6 +144,26 @@ Partage des fichiers (sessions parallèles) :
 - **Lot 4 (notification)** : `lib/recaps/**`, `app/api/recaps/route.ts`, `lib/nightJournal/ensure.ts`, gabarit e-mail RESULT, appel de `publishDueEditions`, règle de publication automatique dans `generate.ts` (et ses réglages éventuels dans `parseNightJournalSettings`), séquencement génération → envoi, alerte admin.
 - Migration : chacun la sienne si besoin, timestamps distincts (Lot 3 : `20261223110000`, Lot 4 : `20261223120000`), poussées par Claude au merge.
 
+## 6octies. Lot 4 — notification, réalisé (18/12/2026)
+
+Code : `lib/nightJournal/{ensure,generate,notice,notifyText,alert}.ts`, `lib/recaps/sendRecaps.ts`, `lib/email/{run,templates}.ts`, `app/api/recaps/route.ts`, lien profond dans `NightJournalWatcher`. Migration `20261223120000_night_journal_admin_alert.sql` (colonne `admin_alert_state`, **NON appliquée** ; le code tolère son absence : alerte sans dédoublonnage).
+
+- **Séquencement (choix : génération anticipée + attente bornée à l'envoi).** Crons Vercel `/api/recaps` à 8/9/10/11 h UTC (GitHub Actions 9h/10h UTC en secours, souvent en retard). Fin de nuit 10h Paris = 9h UTC en hiver, 8h UTC en été ; envoi 11h Paris = 10h/9h UTC. Un passage tombe donc entre les deux : il lance la génération dans `after()` (« pré »), l'édition est prête au passage d'envoi. Au passage d'envoi (`now ≥ recapSendIso`, ou `force`), si l'édition manque (RECAP_SEND_HOUR ramené à 10h, cron manqué, génération échouée) ou est BLOCKED pour une raison transitoire, la génération est attendue **synchrone mais bornée** (`JOURNAL_WAIT_MS` = 120 s sur les 300 s de la route) ; au-delà, le récap part sans lien et le travail continue dans `after()`. Aucune heure en dur (`recapBoundaryIso` / `recapSendIso`).
+- **Reprise des blocages transitoires** : `generateNightJournal(..., { retryBlocked: true })` regénère une édition BLOCKED dont tous les blocages sont transitoires (`match_non_termine`, `prono_non_calcule`, `ecart_total`, `generation_echec`) ; sans appel IA tant qu'elle reste bloquée.
+- **Publication** : `publishDueEditions` appelée à chaque passage (avant `ensure`). Règle automatique (`decidePublication`, pur) : brouillon par défaut ; `autoPublish` publie seulement sans avertissement bloquant, **sans bonus en attente** (`holdOnProvisional`, défaut vrai) et avec **au plus `maxFallbacks` textes de repli** (défaut 2). Un brouillon retenu porte l'avertissement non bloquant `publication_auto_retenue`. Ces deux réglages vivent dans `competitions.night_journal_settings` (jsonb) ; **le Lot 3 doit conserver les clés qu'il ne connaît pas** en écrivant les réglages.
+- **Push** : édition PUBLISHED (non expirée) → titre « Le Journal de la nuit », corps = titre perso (sinon titre de la ligue) puis récap habituel, URL `/home?journal=push`. Même un joueur sans pronos reçoit le titre de la ligue. Récap hebdomadaire inchangé. Sans édition publiée (éteint, brouillon, bloquée, en retard) : récap d'avant.
+- **E-mail RESULT** : objet « Le Journal de la nuit : <titre> », paragraphe + bouton « Lire le Journal de la nuit » (`/home?journal=email&utm…`), lien de jeu en texte. L'e-mail (cron GitHub toutes les 15 min, plage 9h–12h Paris) **attend** l'heure d'envoi du récap quand le Journal est actif, puis au plus 30 min si l'édition peut encore arriver (`journalEmailHold`), puis part sans lien. Pas d'attente si l'heure d'envoi sort de la plage 9h–12h.
+- **Lien profond** : le Watcher lit `?journal=push|email` une fois, retire le paramètre, ouvre le Journal (même déjà vu ou hors fenêtre de 48 h) et marque la vue avec la source.
+- **Alerte admin** (`alert.ts`, push aux admins, patron de la popup hebdo) à partir de l'heure d'envoi : BLOCKED, DRAFT non publié, génération périmée, ou échec sans ligne ; dédoublonnée par état. Pas d'e-mail admin.
+- Dédup d'envoi : `recap_log` / `email_log` inchangés ; `recap_enabled` ne gouverne que la notification.
+
+Écarts et points à reprendre :
+- Une édition publiée **après** l'envoi (admin ou programmation tardive) n'envoie pas de push de rattrapage : la popup s'affiche, mais le récap est déjà parti sans lien.
+- Le récap hebdomadaire (lundi, `weekly_ranking` inactif) ne porte pas de lien Journal.
+- L'attente de génération consomme jusqu'à 120 s du budget de 300 s partagé avec la popup hebdo (`deadlineFrom`) : sans conséquence tant que les deux ne tombent pas le même jour lent.
+- Tests de composants : dans ce worktree (`.claude/worktrees`), `@testing-library/react` se résout dans le dossier parent et charge un second React : `queue.test.tsx` y échouait déjà avant le Lot 4. `deepLink.test.tsx` passe avec un alias React temporaire (config non commitée) et une popup simulée ; à relancer dans le dépôt principal.
+- Aucun appel IA, aucun envoi réel, rien en base ; SQL de la migration jamais exécuté.
+
 ## 6. Risques et décisions à valider
 
 1. **Heure** : le push de récap part à **11h** Paris depuis ce matin (`RECAP_SEND_HOUR = 11`), la spec dit 10h. Garder 11h ?

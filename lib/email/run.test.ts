@@ -43,7 +43,7 @@ vi.mock("./send", () => ({
   unsubscribeUrl: (id: string, scope: string) => `https://panierballon.fr/u/${id}/${scope}`,
 }));
 
-const { runEmails, nightNotReadyReason, campaignUrl } = await import("./run");
+const { runEmails, nightNotReadyReason, campaignUrl, journalEmailHold, JOURNAL_EMAIL_GRACE_MS } = await import("./run");
 
 // Soir du 15/12/2026 : match à 22h Paris (21h UTC) → rappel dû de 20h à 20h45 Paris (19h00-19h45 UTC).
 const EVENING = Date.parse("2026-12-15T19:10:00Z");
@@ -188,6 +188,30 @@ describe("résultat du matin (RESULT)", () => {
   it("le second passage n'envoie rien", async () => {
     setup({ logged: ["a"] });
     expect((await runEmails("RESULT", MORNING)).sent).toBe(0);
+  });
+});
+
+describe("résultat du matin : attente du Journal de la nuit", () => {
+  const sendMs = Date.parse("2026-12-18T10:00:00.000Z"); // 11h Paris
+  const windowEndMs = Date.parse("2026-12-18T11:00:00.000Z"); // 12h Paris
+  const hold = (journal: "off" | "pending" | "none" | "ready", nowMs: number, over: { sendMs?: number } = {}) =>
+    journalEmailHold({ journal, nowMs, sendMs: over.sendMs ?? sendMs, windowEndMs });
+
+  it("Journal éteint : jamais d'attente, l'e-mail part comme avant", () => {
+    expect(hold("off", sendMs - 3_600_000)).toBeNull();
+  });
+  it("avant l'heure d'envoi du récap : l'e-mail attend, quel que soit l'état de l'édition", () => {
+    expect(hold("ready", sendMs - 60_000)).toMatch(/attend/);
+    expect(hold("pending", sendMs - 60_000)).toMatch(/attend/);
+  });
+  it("à l'heure d'envoi : parti si l'édition est publiée ou ne viendra pas ; attente brève si elle peut encore arriver", () => {
+    expect(hold("ready", sendMs)).toBeNull();
+    expect(hold("none", sendMs)).toBeNull();
+    expect(hold("pending", sendMs + 60_000)).toMatch(/génération/);
+    expect(hold("pending", sendMs + JOURNAL_EMAIL_GRACE_MS)).toBeNull(); // grâce épuisée : part sans lien
+  });
+  it("heure d'envoi hors de la plage de l'e-mail (ex. RECAP_SEND_HOUR ≥ 12) : pas d'attente, sinon il ne partirait jamais", () => {
+    expect(hold("pending", sendMs - 3_600_000, { sendMs: windowEndMs })).toBeNull();
   });
 });
 
