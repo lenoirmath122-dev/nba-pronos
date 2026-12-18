@@ -1,0 +1,2312 @@
+[
+  {
+    "night_id": "christmas-2026-12-18",
+    "competition": {
+      "type": "DAILY_MATCH",
+      "label": "Christmas Cup",
+      "theme": "christmas"
+    },
+    "recap_date": "2026-12-18",
+    "window": {
+      "start": "2026-12-17T09:00:00.000Z",
+      "end": "2026-12-18T09:00:00.000Z"
+    },
+    "after_source": "snapshot",
+    "matches": [
+      {
+        "ref": "33405df1",
+        "scheduled_at": "2026-12-18T00:00:00+00:00",
+        "status": "FINISHED",
+        "home": {
+          "abbr": "PHI",
+          "name": "Philadelphia 76ers"
+        },
+        "away": {
+          "abbr": "DAL",
+          "name": "Dallas Mavericks"
+        },
+        "home_score": 111,
+        "away_score": 108,
+        "went_to_ot": false,
+        "quarter_scores": {
+          "awayTeam": [
+            27,
+            28,
+            30,
+            23
+          ],
+          "homeTeam": [
+            25,
+            34,
+            29,
+            23
+          ]
+        }
+      }
+    ],
+    "players": [
+      {
+        "code": "Joueur 02",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 19",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 05",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 06",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 16",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 12",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 14",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 04",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 17",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 01",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 03",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 18",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 08",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 10",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 15",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 09",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 20",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 07",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 11",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 13",
+        "excluded": false,
+        "no_mention": false
+      }
+    ],
+    "predictions": [
+      {
+        "player": "Joueur 02",
+        "match": "33405df1",
+        "predicted_winner": "DAL",
+        "predicted_margin": 10,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": false,
+        "margin_diff": null,
+        "winner_points": 0,
+        "margin_bonus_points": 0,
+        "points_awarded": 0,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 19",
+        "match": "33405df1",
+        "predicted_winner": "PHI",
+        "predicted_margin": 2,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 1,
+        "winner_points": 10,
+        "margin_bonus_points": 3,
+        "points_awarded": 13,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 05",
+        "match": "33405df1",
+        "predicted_winner": "PHI",
+        "predicted_margin": 5,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 2,
+        "winner_points": 10,
+        "margin_bonus_points": 3,
+        "points_awarded": 13,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 06",
+        "match": "33405df1",
+        "predicted_winner": "PHI",
+        "predicted_margin": 4,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 1,
+        "winner_points": 10,
+        "margin_bonus_points": 3,
+        "points_awarded": 13,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 16",
+        "match": "33405df1",
+        "predicted_winner": "DAL",
+        "predicted_margin": 10,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": false,
+        "margin_diff": null,
+        "winner_points": 0,
+        "margin_bonus_points": 0,
+        "points_awarded": 0,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 12",
+        "match": "33405df1",
+        "predicted_winner": "DAL",
+        "predicted_margin": 14,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": false,
+        "margin_diff": null,
+        "winner_points": 0,
+        "margin_bonus_points": 0,
+        "points_awarded": 0,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 14",
+        "match": "33405df1",
+        "predicted_winner": "DAL",
+        "predicted_margin": 12,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": false,
+        "margin_diff": null,
+        "winner_points": 0,
+        "margin_bonus_points": 0,
+        "points_awarded": 0,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 04",
+        "match": "33405df1",
+        "predicted_winner": "PHI",
+        "predicted_margin": 7,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 4,
+        "winner_points": 10,
+        "margin_bonus_points": 2,
+        "points_awarded": 12,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 17",
+        "match": "33405df1",
+        "predicted_winner": "DAL",
+        "predicted_margin": 12,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": false,
+        "margin_diff": null,
+        "winner_points": 0,
+        "margin_bonus_points": 0,
+        "points_awarded": 0,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 01",
+        "match": "33405df1",
+        "predicted_winner": "DAL",
+        "predicted_margin": 7,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": false,
+        "margin_diff": null,
+        "winner_points": 0,
+        "margin_bonus_points": 0,
+        "points_awarded": 0,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 03",
+        "match": "33405df1",
+        "predicted_winner": "PHI",
+        "predicted_margin": 5,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 2,
+        "winner_points": 10,
+        "margin_bonus_points": 3,
+        "points_awarded": 13,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 18",
+        "match": "33405df1",
+        "predicted_winner": "PHI",
+        "predicted_margin": 4,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 1,
+        "winner_points": 10,
+        "margin_bonus_points": 3,
+        "points_awarded": 13,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 08",
+        "match": "33405df1",
+        "predicted_winner": "PHI",
+        "predicted_margin": 5,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 2,
+        "winner_points": 10,
+        "margin_bonus_points": 3,
+        "points_awarded": 13,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 10",
+        "match": "33405df1",
+        "predicted_winner": "PHI",
+        "predicted_margin": 8,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 5,
+        "winner_points": 10,
+        "margin_bonus_points": 2,
+        "points_awarded": 12,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 15",
+        "match": "33405df1",
+        "predicted_winner": "PHI",
+        "predicted_margin": 11,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 8,
+        "winner_points": 10,
+        "margin_bonus_points": 1,
+        "points_awarded": 11,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 09",
+        "match": "33405df1",
+        "predicted_winner": "PHI",
+        "predicted_margin": 6,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 3,
+        "winner_points": 10,
+        "margin_bonus_points": 2,
+        "points_awarded": 12,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 20",
+        "match": "33405df1",
+        "predicted_winner": "PHI",
+        "predicted_margin": 8,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 5,
+        "winner_points": 10,
+        "margin_bonus_points": 2,
+        "points_awarded": 12,
+        "admin_corrected": false
+      }
+    ],
+    "bets": [
+      {
+        "player": "Joueur 07",
+        "match": "33405df1",
+        "description": "Les 76ers marquent au moins 107 points",
+        "status": "WON",
+        "difficulty": 3,
+        "proba": 0.5067962224338997,
+        "calculable": true,
+        "points_awarded": 9,
+        "resolution_reason": "Résolu automatiquement via les statistiques officielles du match (111 points).",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 20",
+        "match": "33405df1",
+        "description": "Cooper Flag marque 25 points",
+        "status": "LOST",
+        "difficulty": 2,
+        "proba": 0.6266805108570048,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Cooper Flagg a marqué 19 points.",
+        "player_name": "Cooper Flagg",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 08",
+        "match": "33405df1",
+        "description": "Les 76ers remportent le dernier quart temps",
+        "status": "LOST",
+        "difficulty": 3,
+        "proba": 0.4006756301013341,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Résolu automatiquement via les statistiques officielles du match (23-23 sur cette période).",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 09",
+        "match": "33405df1",
+        "description": "Match à plus de 190 points.",
+        "status": "WON",
+        "difficulty": 1,
+        "proba": 0.9236744230175377,
+        "calculable": true,
+        "points_awarded": 3,
+        "resolution_reason": "Résolu automatiquement via le score officiel du match (219 points combinés).",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 03",
+        "match": "33405df1",
+        "description": "Plus de 230 pts dans le match ",
+        "status": "LOST",
+        "difficulty": 5,
+        "proba": 0.12377668835284661,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Résolu automatiquement via le score officiel du match (219 points combinés).",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 19",
+        "match": "33405df1",
+        "description": "Cooper flag marque plus de 30 points ",
+        "status": "LOST",
+        "difficulty": 4,
+        "proba": 0.27829162693553433,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Cooper Flagg a marqué 19 points.",
+        "player_name": "Cooper Flagg",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 15",
+        "match": "33405df1",
+        "description": "Maxey, Edgecombe, Lebron et Embiid mettent au moins 80 points à eux 4.",
+        "status": "WON",
+        "difficulty": 3,
+        "proba": 0.5001881357729687,
+        "calculable": true,
+        "points_awarded": 9,
+        "resolution_reason": "Tyrese Maxey et VJ Edgecombe et LeBron James et Joel Embiid ont cumulé 98 points.",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 10",
+        "match": "33405df1",
+        "description": "Dallas à moins de 80% de réussite au lancer franc ",
+        "status": "LOST",
+        "difficulty": 3,
+        "proba": 0.4612559914577852,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Résolu automatiquement via les statistiques officielles du match (93% % aux lancers francs).",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 11",
+        "match": "33405df1",
+        "description": "20 points de Tyrese",
+        "status": "WON",
+        "difficulty": 2,
+        "proba": 0.6549601345212933,
+        "calculable": true,
+        "points_awarded": 6,
+        "resolution_reason": "Tyrese Maxey a marqué 31 points.",
+        "player_name": "Tyrese Maxey",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 05",
+        "match": "33405df1",
+        "description": "Maxey marque 25 points ou plus",
+        "status": "WON",
+        "difficulty": 3,
+        "proba": 0.35251135729802363,
+        "calculable": true,
+        "points_awarded": 9,
+        "resolution_reason": "Tyrese Maxey a marqué 31 points.",
+        "player_name": "Tyrese Maxey",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 16",
+        "match": "33405df1",
+        "description": "Cooper Flagg en double double",
+        "status": "WON",
+        "difficulty": 3,
+        "proba": 0.3826948360418713,
+        "calculable": true,
+        "points_awarded": 9,
+        "resolution_reason": "Cooper Flagg a atteint 10 ou plus dans 3 catégories (19 pts, 13 reb, 13 pd, 1 int, 2 ct).",
+        "player_name": "Cooper Flagg",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 12",
+        "match": "33405df1",
+        "description": "Cooper flag met + de 30 points",
+        "status": "LOST",
+        "difficulty": 4,
+        "proba": 0.27829162693553433,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Cooper Flagg a marqué 19 points.",
+        "player_name": "Cooper Flagg",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 14",
+        "match": "33405df1",
+        "description": "+ 15 points pour Risacher ",
+        "status": "LOST",
+        "difficulty": 5,
+        "proba": 0.12921568493800228,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Zaccharie Risacher a marqué 12 points.",
+        "player_name": "Zaccharie Risacher",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 04",
+        "match": "33405df1",
+        "description": "Embiid met plus de 22 points",
+        "status": "WON",
+        "difficulty": 3,
+        "proba": 0.4088547874953665,
+        "calculable": true,
+        "points_awarded": 9,
+        "resolution_reason": "Joel Embiid a marqué 30 points.",
+        "player_name": "Joel Embiid",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 01",
+        "match": "33405df1",
+        "description": "P.J. Washington Met plus de 12 points",
+        "status": "LOST",
+        "difficulty": 2,
+        "proba": 0.5898298869514907,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Résolu automatiquement : le joueur visé n'a pas joué ce match (blessure, repos ou choix du coach), un pari sur un joueur absent est perdu.",
+        "player_name": "P.J. Washington",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 18",
+        "match": "33405df1",
+        "description": "Gafford prend au moins 3 rebonds offensif ",
+        "status": "WON",
+        "difficulty": 2,
+        "proba": 0.5409686225590161,
+        "calculable": true,
+        "points_awarded": 6,
+        "resolution_reason": "Daniel Gafford a terminé avec 6 rebonds offensifs.",
+        "player_name": "Daniel Gafford",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 06",
+        "match": "33405df1",
+        "description": "Les deux meilleurs marqueurs de phila marquent à eux deux au moins 40% des points de leur équipe",
+        "status": "WON",
+        "difficulty": 2,
+        "proba": 0.64,
+        "calculable": false,
+        "points_awarded": 6,
+        "resolution_reason": "61 pts / 111 au total",
+        "player_name": null,
+        "admin_corrected": false
+      }
+    ],
+    "standings_before": [
+      {
+        "player": "Joueur 04",
+        "total": 0
+      },
+      {
+        "player": "Joueur 02",
+        "total": 0
+      },
+      {
+        "player": "Joueur 05",
+        "total": 0
+      },
+      {
+        "player": "Joueur 11",
+        "total": 0
+      },
+      {
+        "player": "Joueur 20",
+        "total": 0
+      },
+      {
+        "player": "Joueur 16",
+        "total": 0
+      },
+      {
+        "player": "Joueur 13",
+        "total": 0
+      },
+      {
+        "player": "Joueur 19",
+        "total": 0
+      },
+      {
+        "player": "Joueur 12",
+        "total": 0
+      },
+      {
+        "player": "Joueur 06",
+        "total": 0
+      },
+      {
+        "player": "Joueur 14",
+        "total": 0
+      },
+      {
+        "player": "Joueur 07",
+        "total": 0
+      },
+      {
+        "player": "Joueur 09",
+        "total": 0
+      }
+    ],
+    "standings_after": [
+      {
+        "player": "Joueur 05",
+        "total": 22
+      },
+      {
+        "player": "Joueur 10",
+        "total": 12
+      },
+      {
+        "player": "Joueur 01",
+        "total": 0
+      },
+      {
+        "player": "Joueur 18",
+        "total": 19
+      },
+      {
+        "player": "Joueur 06",
+        "total": 19
+      },
+      {
+        "player": "Joueur 14",
+        "total": 0
+      },
+      {
+        "player": "Joueur 07",
+        "total": 9
+      },
+      {
+        "player": "Joueur 09",
+        "total": 15
+      },
+      {
+        "player": "Joueur 03",
+        "total": 13
+      },
+      {
+        "player": "Joueur 04",
+        "total": 21
+      },
+      {
+        "player": "Joueur 02",
+        "total": 0
+      },
+      {
+        "player": "Joueur 11",
+        "total": 6
+      },
+      {
+        "player": "Joueur 20",
+        "total": 12
+      },
+      {
+        "player": "Joueur 16",
+        "total": 9
+      },
+      {
+        "player": "Joueur 15",
+        "total": 20
+      },
+      {
+        "player": "Joueur 13",
+        "total": 0
+      },
+      {
+        "player": "Joueur 17",
+        "total": 0
+      },
+      {
+        "player": "Joueur 19",
+        "total": 13
+      },
+      {
+        "player": "Joueur 12",
+        "total": 0
+      },
+      {
+        "player": "Joueur 08",
+        "total": 13
+      }
+    ],
+    "next_match": {
+      "scheduled_at": "2026-12-19T01:00:00+00:00",
+      "home": {
+        "abbr": "MIN",
+        "name": "Minnesota Timberwolves"
+      },
+      "away": {
+        "abbr": "LAL",
+        "name": "Los Angeles Lakers"
+      }
+    }
+  },
+  {
+    "night_id": "nba_cup-2026-12-09",
+    "competition": {
+      "type": "NBA_CUP",
+      "label": "NBA CUP 2026",
+      "theme": "nba_cup"
+    },
+    "recap_date": "2026-12-09",
+    "window": {
+      "start": "2026-12-08T09:00:00.000Z",
+      "end": "2026-12-09T09:00:00.000Z"
+    },
+    "after_source": "snapshot",
+    "matches": [
+      {
+        "ref": "e3c7b967",
+        "scheduled_at": "2026-12-09T00:00:00+00:00",
+        "status": "FINISHED",
+        "home": {
+          "abbr": "ATL",
+          "name": "Atlanta Hawks"
+        },
+        "away": {
+          "abbr": "BOS",
+          "name": "Boston Celtics"
+        },
+        "home_score": 97,
+        "away_score": 111,
+        "went_to_ot": false,
+        "quarter_scores": {
+          "awayTeam": [
+            32,
+            30,
+            27,
+            22
+          ],
+          "homeTeam": [
+            23,
+            22,
+            38,
+            14
+          ]
+        }
+      },
+      {
+        "ref": "5d300b20",
+        "scheduled_at": "2026-12-09T02:30:00+00:00",
+        "status": "FINISHED",
+        "home": {
+          "abbr": "MEM",
+          "name": "Memphis Grizzlies"
+        },
+        "away": {
+          "abbr": "SAS",
+          "name": "San Antonio Spurs"
+        },
+        "home_score": 91,
+        "away_score": 109,
+        "went_to_ot": false,
+        "quarter_scores": {
+          "awayTeam": [
+            28,
+            34,
+            26,
+            21
+          ],
+          "homeTeam": [
+            19,
+            30,
+            21,
+            21
+          ]
+        }
+      }
+    ],
+    "players": [
+      {
+        "code": "Joueur 08",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 21",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 17",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 11",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 02",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 06",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 09",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 19",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 05",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 16",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 18",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 01",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 03",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 23",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 10",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 22",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 15",
+        "excluded": false,
+        "no_mention": false
+      }
+    ],
+    "predictions": [
+      {
+        "player": "Joueur 08",
+        "match": "e3c7b967",
+        "predicted_winner": "BOS",
+        "predicted_margin": 5,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 9,
+        "winner_points": 10,
+        "margin_bonus_points": 1,
+        "points_awarded": 11,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 21",
+        "match": "e3c7b967",
+        "predicted_winner": "BOS",
+        "predicted_margin": 10,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 4,
+        "winner_points": 10,
+        "margin_bonus_points": 2,
+        "points_awarded": 12,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 21",
+        "match": "5d300b20",
+        "predicted_winner": "MEM",
+        "predicted_margin": 10,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": false,
+        "margin_diff": null,
+        "winner_points": 0,
+        "margin_bonus_points": 0,
+        "points_awarded": 0,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 17",
+        "match": "5d300b20",
+        "predicted_winner": "MEM",
+        "predicted_margin": 1,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": false,
+        "margin_diff": null,
+        "winner_points": 0,
+        "margin_bonus_points": 0,
+        "points_awarded": 0,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 08",
+        "match": "5d300b20",
+        "predicted_winner": "SAS",
+        "predicted_margin": 12,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 6,
+        "winner_points": 10,
+        "margin_bonus_points": 1,
+        "points_awarded": 11,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 17",
+        "match": "e3c7b967",
+        "predicted_winner": "BOS",
+        "predicted_margin": 7,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 7,
+        "winner_points": 10,
+        "margin_bonus_points": 1,
+        "points_awarded": 11,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 11",
+        "match": "e3c7b967",
+        "predicted_winner": "ATL",
+        "predicted_margin": 6,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": false,
+        "margin_diff": null,
+        "winner_points": 0,
+        "margin_bonus_points": 0,
+        "points_awarded": 0,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 11",
+        "match": "5d300b20",
+        "predicted_winner": "SAS",
+        "predicted_margin": 10,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 8,
+        "winner_points": 10,
+        "margin_bonus_points": 1,
+        "points_awarded": 11,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 02",
+        "match": "5d300b20",
+        "predicted_winner": "SAS",
+        "predicted_margin": 20,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 2,
+        "winner_points": 10,
+        "margin_bonus_points": 3,
+        "points_awarded": 13,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 06",
+        "match": "e3c7b967",
+        "predicted_winner": "BOS",
+        "predicted_margin": 6,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 8,
+        "winner_points": 10,
+        "margin_bonus_points": 1,
+        "points_awarded": 11,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 06",
+        "match": "5d300b20",
+        "predicted_winner": "SAS",
+        "predicted_margin": 8,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 10,
+        "winner_points": 10,
+        "margin_bonus_points": 0,
+        "points_awarded": 10,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 09",
+        "match": "e3c7b967",
+        "predicted_winner": "BOS",
+        "predicted_margin": 8,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 6,
+        "winner_points": 10,
+        "margin_bonus_points": 1,
+        "points_awarded": 11,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 09",
+        "match": "5d300b20",
+        "predicted_winner": "SAS",
+        "predicted_margin": 13,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 5,
+        "winner_points": 10,
+        "margin_bonus_points": 2,
+        "points_awarded": 12,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 19",
+        "match": "5d300b20",
+        "predicted_winner": "SAS",
+        "predicted_margin": 8,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 10,
+        "winner_points": 10,
+        "margin_bonus_points": 0,
+        "points_awarded": 10,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 19",
+        "match": "e3c7b967",
+        "predicted_winner": "ATL",
+        "predicted_margin": 3,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": false,
+        "margin_diff": null,
+        "winner_points": 0,
+        "margin_bonus_points": 0,
+        "points_awarded": 0,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 05",
+        "match": "e3c7b967",
+        "predicted_winner": "BOS",
+        "predicted_margin": 7,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 7,
+        "winner_points": 10,
+        "margin_bonus_points": 1,
+        "points_awarded": 11,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 05",
+        "match": "5d300b20",
+        "predicted_winner": "SAS",
+        "predicted_margin": 3,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 15,
+        "winner_points": 10,
+        "margin_bonus_points": 0,
+        "points_awarded": 10,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 16",
+        "match": "e3c7b967",
+        "predicted_winner": "BOS",
+        "predicted_margin": 5,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 9,
+        "winner_points": 10,
+        "margin_bonus_points": 1,
+        "points_awarded": 11,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 16",
+        "match": "5d300b20",
+        "predicted_winner": "SAS",
+        "predicted_margin": 9,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 9,
+        "winner_points": 10,
+        "margin_bonus_points": 1,
+        "points_awarded": 11,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 18",
+        "match": "e3c7b967",
+        "predicted_winner": "BOS",
+        "predicted_margin": 4,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 10,
+        "winner_points": 10,
+        "margin_bonus_points": 0,
+        "points_awarded": 10,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 01",
+        "match": "e3c7b967",
+        "predicted_winner": "ATL",
+        "predicted_margin": 8,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": false,
+        "margin_diff": null,
+        "winner_points": 0,
+        "margin_bonus_points": 0,
+        "points_awarded": 0,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 01",
+        "match": "5d300b20",
+        "predicted_winner": "SAS",
+        "predicted_margin": 9,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 9,
+        "winner_points": 10,
+        "margin_bonus_points": 1,
+        "points_awarded": 11,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 18",
+        "match": "5d300b20",
+        "predicted_winner": "SAS",
+        "predicted_margin": 17,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 1,
+        "winner_points": 10,
+        "margin_bonus_points": 3,
+        "points_awarded": 13,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 03",
+        "match": "5d300b20",
+        "predicted_winner": "SAS",
+        "predicted_margin": 8,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 10,
+        "winner_points": 10,
+        "margin_bonus_points": 0,
+        "points_awarded": 10,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 02",
+        "match": "e3c7b967",
+        "predicted_winner": "BOS",
+        "predicted_margin": 7,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 7,
+        "winner_points": 10,
+        "margin_bonus_points": 1,
+        "points_awarded": 11,
+        "admin_corrected": false
+      }
+    ],
+    "bets": [
+      {
+        "player": "Joueur 03",
+        "match": "5d300b20",
+        "description": "Wembanyama en double double ",
+        "status": "WON",
+        "difficulty": 1,
+        "proba": 0.7831945594588493,
+        "calculable": true,
+        "points_awarded": 5,
+        "resolution_reason": "Victor Wembanyama a atteint 10 ou plus dans 2 catégories (35 pts, 14 reb, 1 pd, 0 int, 3 ct).",
+        "player_name": "Victor Wembanyama",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 09",
+        "match": "e3c7b967",
+        "description": "Boston met plus de 100 points ",
+        "status": "WON",
+        "difficulty": 1,
+        "proba": 0.8175218445963963,
+        "calculable": true,
+        "points_awarded": 5,
+        "resolution_reason": "Résolu automatiquement via les statistiques officielles du match (111 points).",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 19",
+        "match": "e3c7b967",
+        "description": "Total de plus de 200 points dans le match",
+        "status": "WON",
+        "difficulty": 1,
+        "proba": 0.8311582312639056,
+        "calculable": true,
+        "points_awarded": 5,
+        "resolution_reason": "Résolu automatiquement via le score officiel du match (208 points combinés).",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 09",
+        "match": "5d300b20",
+        "description": "Les Spurs mènent sur au moins trois quarts temps ",
+        "status": "WON",
+        "difficulty": 4,
+        "proba": 0.27120671601932655,
+        "calculable": true,
+        "points_awarded": 20,
+        "resolution_reason": "Résolu automatiquement via les statistiques officielles du match (3 quart(s)-temps remporté(s)).",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 11",
+        "match": "e3c7b967",
+        "description": "Jalen Johnson réussit 8 rebonds",
+        "status": "LOST",
+        "difficulty": 5,
+        "proba": 0.15135567286550433,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Jalen Johnson a terminé avec 7 rebonds.",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 16",
+        "match": "e3c7b967",
+        "description": "Paul, Georges et Jason tatum mette plus de 50 points 15, passe et 10 rebond à eux deux",
+        "status": "LOST",
+        "difficulty": 5,
+        "proba": 0.01623523077075119,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Paul George et Jayson Tatum ont cumulé 42 points.",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 05",
+        "match": "e3c7b967",
+        "description": "Jayson Tatum fait 7 passes decisives ou plus",
+        "status": "LOST",
+        "difficulty": 3,
+        "proba": 0.4540563874434429,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Jayson Tatum a terminé avec 3 passes décisives.",
+        "player_name": "Jayson Tatum",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 19",
+        "match": "5d300b20",
+        "description": "Wembanyama marque plus de 35 points et prend plus de 15 rebonds ",
+        "status": "LOST",
+        "difficulty": 5,
+        "proba": 0.06256585778392702,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Victor Wembanyama a marqué 35 points.",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 08",
+        "match": "5d300b20",
+        "description": "San Antonio remporte les 4 quarts temps",
+        "status": "LOST",
+        "difficulty": 5,
+        "proba": 0.04669362223821488,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Résolu automatiquement via les statistiques officielles du match (3 quart(s)-temps remporté(s)).",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 17",
+        "match": "e3c7b967",
+        "description": "Les Hawks prennent plus de 45 rebonds",
+        "status": "WON",
+        "difficulty": 3,
+        "proba": 0.4117410489919554,
+        "calculable": true,
+        "points_awarded": 15,
+        "resolution_reason": "Résolu automatiquement via les statistiques officielles du match (46 rebonds).",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 21",
+        "match": "5d300b20",
+        "description": "Wemby met plus de 12 rebonds ",
+        "status": "WON",
+        "difficulty": 3,
+        "proba": 0.3954646220243515,
+        "calculable": true,
+        "points_awarded": 15,
+        "resolution_reason": "Victor Wembanyama a terminé avec 14 rebonds.",
+        "player_name": "Victor Wembanyama",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 05",
+        "match": "5d300b20",
+        "description": "Wemby prend 15 rebonds ou plus ",
+        "status": "LOST",
+        "difficulty": 4,
+        "proba": 0.22189764910240384,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Victor Wembanyama a terminé avec 14 rebonds.",
+        "player_name": "Victor Wembanyama",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 16",
+        "match": "5d300b20",
+        "description": "Jérôme, mais plus de 25 points",
+        "status": "LOST",
+        "difficulty": 5,
+        "proba": 0.054965328915785205,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Résolu automatiquement : le joueur visé n'a pas joué ce match (blessure, repos ou choix du coach), un pari sur un joueur absent est perdu.",
+        "player_name": "Ty Jerome",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 06",
+        "match": "e3c7b967",
+        "description": "Tatum est le joueur qui marquent le plus de points pendant le match",
+        "status": "WON",
+        "difficulty": 2,
+        "proba": 0.5339531556313712,
+        "calculable": true,
+        "points_awarded": 10,
+        "resolution_reason": "Résolu automatiquement via les statistiques officielles du match (33 vs le reste du match).",
+        "player_name": "Jayson Tatum",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 01",
+        "match": "e3c7b967",
+        "description": "Jalen Johnson À plus de 20 points ",
+        "status": "LOST",
+        "difficulty": 2,
+        "proba": 0.6194851057830649,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Jalen Johnson a marqué 14 points.",
+        "player_name": "Jalen Johnson",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 08",
+        "match": "e3c7b967",
+        "description": "Boston à plus de 45% de réussite au shoot",
+        "status": "WON",
+        "difficulty": 3,
+        "proba": 0.4374410096562791,
+        "calculable": true,
+        "points_awarded": 15,
+        "resolution_reason": "Résolu automatiquement via les statistiques officielles du match (46% % au tir).",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 18",
+        "match": "e3c7b967",
+        "description": "Neemias Queta prend au moins 12 rebonds",
+        "status": "LOST",
+        "difficulty": 4,
+        "proba": 0.25548921490744214,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Neemias Queta a terminé avec 6 rebonds.",
+        "player_name": "Neemias Queta",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 01",
+        "match": "5d300b20",
+        "description": "Victor Wembanyama À plus de 28 points",
+        "status": "WON",
+        "difficulty": 3,
+        "proba": 0.5288068605510523,
+        "calculable": true,
+        "points_awarded": 15,
+        "resolution_reason": "Victor Wembanyama a marqué 35 points.",
+        "player_name": "Victor Wembanyama",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 03",
+        "match": "e3c7b967",
+        "description": "Les Celtics à +37% de réussite à 3pts ",
+        "status": "WON",
+        "difficulty": 4,
+        "proba": 0.30428591259506954,
+        "calculable": true,
+        "points_awarded": 20,
+        "resolution_reason": "Résolu automatiquement via les statistiques officielles du match (39% % à 3-points).",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 21",
+        "match": "e3c7b967",
+        "description": "Tatum met plus de 25 points ",
+        "status": "WON",
+        "difficulty": 3,
+        "proba": 0.47627437920342375,
+        "calculable": true,
+        "points_awarded": 15,
+        "resolution_reason": "Jayson Tatum a marqué 33 points.",
+        "player_name": "Jayson Tatum",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 06",
+        "match": "5d300b20",
+        "description": "Victors met plus d’un quart des points de son équipe",
+        "status": "WON",
+        "difficulty": 2,
+        "proba": 0.5517374081030119,
+        "calculable": true,
+        "points_awarded": 10,
+        "resolution_reason": "Résolu automatiquement via les statistiques officielles du match (gauche=35.0, droite=109.0).",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 11",
+        "match": "5d300b20",
+        "description": "Dylan Harper marque plus de 15 points ",
+        "status": "LOST",
+        "difficulty": 1,
+        "proba": 0.7284083449108386,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Dylan Harper a marqué 5 points.",
+        "player_name": "Dylan Harper",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 18",
+        "match": "5d300b20",
+        "description": "Victor Wembanyama joue moins de 33 minutes ",
+        "status": "LOST",
+        "difficulty": 3,
+        "proba": 0.44921902579472706,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Victor Wembanyama a joué 34,5 minutes.",
+        "player_name": "Victor Wembanyama",
+        "admin_corrected": false
+      }
+    ],
+    "standings_before": [
+      {
+        "player": "Joueur 08",
+        "total": 93
+      },
+      {
+        "player": "Joueur 23",
+        "total": 74
+      },
+      {
+        "player": "Joueur 06",
+        "total": 129
+      },
+      {
+        "player": "Joueur 22",
+        "total": 91
+      },
+      {
+        "player": "Joueur 21",
+        "total": 0
+      },
+      {
+        "player": "Joueur 03",
+        "total": 71
+      },
+      {
+        "player": "Joueur 05",
+        "total": 31
+      },
+      {
+        "player": "Joueur 15",
+        "total": 83
+      },
+      {
+        "player": "Joueur 19",
+        "total": 59
+      },
+      {
+        "player": "Joueur 16",
+        "total": 68
+      },
+      {
+        "player": "Joueur 17",
+        "total": 60
+      },
+      {
+        "player": "Joueur 11",
+        "total": 99
+      },
+      {
+        "player": "Joueur 10",
+        "total": 73
+      },
+      {
+        "player": "Joueur 09",
+        "total": 109
+      },
+      {
+        "player": "Joueur 01",
+        "total": 106
+      },
+      {
+        "player": "Joueur 02",
+        "total": 33
+      },
+      {
+        "player": "Joueur 18",
+        "total": 83
+      }
+    ],
+    "standings_after": [
+      {
+        "player": "Joueur 08",
+        "total": 195
+      },
+      {
+        "player": "Joueur 23",
+        "total": 124
+      },
+      {
+        "player": "Joueur 06",
+        "total": 285
+      },
+      {
+        "player": "Joueur 19",
+        "total": 124
+      },
+      {
+        "player": "Joueur 16",
+        "total": 190
+      },
+      {
+        "player": "Joueur 10",
+        "total": 138
+      },
+      {
+        "player": "Joueur 09",
+        "total": 222
+      },
+      {
+        "player": "Joueur 01",
+        "total": 197
+      },
+      {
+        "player": "Joueur 02",
+        "total": 107
+      },
+      {
+        "player": "Joueur 22",
+        "total": 91
+      },
+      {
+        "player": "Joueur 21",
+        "total": 42
+      },
+      {
+        "player": "Joueur 03",
+        "total": 206
+      },
+      {
+        "player": "Joueur 05",
+        "total": 102
+      },
+      {
+        "player": "Joueur 15",
+        "total": 148
+      },
+      {
+        "player": "Joueur 17",
+        "total": 151
+      },
+      {
+        "player": "Joueur 11",
+        "total": 175
+      },
+      {
+        "player": "Joueur 18",
+        "total": 206
+      }
+    ],
+    "next_match": null
+  },
+  {
+    "night_id": "default-2026-11-28",
+    "competition": {
+      "type": "DAILY_MATCH",
+      "label": "Saison régulière - Semaine 6",
+      "theme": "default"
+    },
+    "recap_date": "2026-11-28",
+    "window": {
+      "start": "2026-11-27T09:00:00.000Z",
+      "end": "2026-11-28T09:00:00.000Z"
+    },
+    "after_source": "snapshot",
+    "matches": [
+      {
+        "ref": "424b4cdc",
+        "scheduled_at": "2026-11-28T02:30:00+00:00",
+        "status": "FINISHED",
+        "home": {
+          "abbr": "LAC",
+          "name": "LA Clippers"
+        },
+        "away": {
+          "abbr": "NOP",
+          "name": "New Orleans Pelicans"
+        },
+        "home_score": 104,
+        "away_score": 105,
+        "went_to_ot": false,
+        "quarter_scores": {
+          "awayTeam": [
+            29,
+            25,
+            26,
+            25
+          ],
+          "homeTeam": [
+            28,
+            22,
+            27,
+            27
+          ]
+        }
+      }
+    ],
+    "players": [
+      {
+        "code": "Joueur 11",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 18",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 16",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 08",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 02",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 01",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 19",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 09",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 06",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 33",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 03",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 26",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 28",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 29",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 24",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 32",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 22",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 30",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 31",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 34",
+        "excluded": true,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 27",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 15",
+        "excluded": false,
+        "no_mention": false
+      },
+      {
+        "code": "Joueur 25",
+        "excluded": false,
+        "no_mention": false
+      }
+    ],
+    "predictions": [
+      {
+        "player": "Joueur 11",
+        "match": "424b4cdc",
+        "predicted_winner": "LAC",
+        "predicted_margin": 6,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": false,
+        "margin_diff": null,
+        "winner_points": 0,
+        "margin_bonus_points": 0,
+        "points_awarded": 0,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 18",
+        "match": "424b4cdc",
+        "predicted_winner": "LAC",
+        "predicted_margin": 12,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": false,
+        "margin_diff": null,
+        "winner_points": 0,
+        "margin_bonus_points": 0,
+        "points_awarded": 0,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 16",
+        "match": "424b4cdc",
+        "predicted_winner": "NOP",
+        "predicted_margin": 14,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 13,
+        "winner_points": 10,
+        "margin_bonus_points": 0,
+        "points_awarded": 10,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 08",
+        "match": "424b4cdc",
+        "predicted_winner": "LAC",
+        "predicted_margin": 6,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": false,
+        "margin_diff": null,
+        "winner_points": 0,
+        "margin_bonus_points": 0,
+        "points_awarded": 0,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 02",
+        "match": "424b4cdc",
+        "predicted_winner": "NOP",
+        "predicted_margin": 11,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 10,
+        "winner_points": 10,
+        "margin_bonus_points": 0,
+        "points_awarded": 10,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 01",
+        "match": "424b4cdc",
+        "predicted_winner": "NOP",
+        "predicted_margin": 16,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 15,
+        "winner_points": 10,
+        "margin_bonus_points": 0,
+        "points_awarded": 10,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 19",
+        "match": "424b4cdc",
+        "predicted_winner": "NOP",
+        "predicted_margin": 6,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 5,
+        "winner_points": 10,
+        "margin_bonus_points": 2,
+        "points_awarded": 12,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 09",
+        "match": "424b4cdc",
+        "predicted_winner": "LAC",
+        "predicted_margin": 8,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": false,
+        "margin_diff": null,
+        "winner_points": 0,
+        "margin_bonus_points": 0,
+        "points_awarded": 0,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 06",
+        "match": "424b4cdc",
+        "predicted_winner": "NOP",
+        "predicted_margin": 6,
+        "status": "VALIDATED",
+        "scored": true,
+        "is_winner_correct": true,
+        "margin_diff": 5,
+        "winner_points": 10,
+        "margin_bonus_points": 2,
+        "points_awarded": 12,
+        "admin_corrected": false
+      }
+    ],
+    "bets": [
+      {
+        "player": "Joueur 16",
+        "match": "424b4cdc",
+        "description": "Zion joue plus de 30 min",
+        "status": "WON",
+        "difficulty": 1,
+        "proba": 0.6875638989061386,
+        "calculable": true,
+        "points_awarded": 3,
+        "resolution_reason": "Zion Williamson a joué 30,9 minutes.",
+        "player_name": "Zion Williamson",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 02",
+        "match": "424b4cdc",
+        "description": "Williamsson marqué plus de 30 pts.",
+        "status": "LOST",
+        "difficulty": 5,
+        "proba": 0.03236636878349464,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Zion Williamson a marqué 25 points.",
+        "player_name": "Zion Williamson",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 18",
+        "match": "424b4cdc",
+        "description": "Garland perd au moins 3 ballons",
+        "status": "WON",
+        "difficulty": 3,
+        "proba": 0.39745350792011225,
+        "calculable": true,
+        "points_awarded": 9,
+        "resolution_reason": "Darius Garland a terminé avec 8 pertes de balle.",
+        "player_name": "Darius Garland",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 11",
+        "match": "424b4cdc",
+        "description": "Les Lac prennent 35 rebonds",
+        "status": "WON",
+        "difficulty": 1,
+        "proba": 0.88,
+        "calculable": false,
+        "points_awarded": 3,
+        "resolution_reason": null,
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 08",
+        "match": "424b4cdc",
+        "description": "Clippers remportent uniquement 2 quarts temps",
+        "status": "WON",
+        "difficulty": 4,
+        "proba": 0.32,
+        "calculable": false,
+        "points_awarded": 12,
+        "resolution_reason": null,
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 01",
+        "match": "424b4cdc",
+        "description": "Les Clippers mènent au score au après le premier quart temps",
+        "status": "LOST",
+        "difficulty": 3,
+        "proba": 0.4722203054851516,
+        "calculable": true,
+        "points_awarded": 0,
+        "resolution_reason": "Résolu automatiquement via les statistiques officielles du match (28-29 sur cette période).",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 09",
+        "match": "424b4cdc",
+        "description": "Les Clippers mènent sur au moins deux quart temps ",
+        "status": "WON",
+        "difficulty": 2,
+        "proba": 0.663579225173074,
+        "calculable": true,
+        "points_awarded": 6,
+        "resolution_reason": "Résolu automatiquement via les statistiques officielles du match (2 quart(s)-temps remporté(s)).",
+        "player_name": null,
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 19",
+        "match": "424b4cdc",
+        "description": "Zion Williamson prend plus de 5 rebonds ",
+        "status": "WON",
+        "difficulty": 3,
+        "proba": 0.5018029608869319,
+        "calculable": true,
+        "points_awarded": 9,
+        "resolution_reason": "Zion Williamson a terminé avec 7 rebonds.",
+        "player_name": "Zion Williamson",
+        "admin_corrected": false
+      },
+      {
+        "player": "Joueur 06",
+        "match": "424b4cdc",
+        "description": "Zion élu homme du match",
+        "status": "LOST",
+        "difficulty": 5,
+        "proba": 0.15,
+        "calculable": false,
+        "points_awarded": 0,
+        "resolution_reason": null,
+        "player_name": null,
+        "admin_corrected": false
+      }
+    ],
+    "standings_before": [
+      {
+        "player": "Joueur 01",
+        "total": 395
+      },
+      {
+        "player": "Joueur 33",
+        "total": 42
+      },
+      {
+        "player": "Joueur 02",
+        "total": 268
+      },
+      {
+        "player": "Joueur 03",
+        "total": 54
+      },
+      {
+        "player": "Joueur 26",
+        "total": 16
+      },
+      {
+        "player": "Joueur 18",
+        "total": 101
+      },
+      {
+        "player": "Joueur 06",
+        "total": 342
+      },
+      {
+        "player": "Joueur 28",
+        "total": 58
+      },
+      {
+        "player": "Joueur 29",
+        "total": 69
+      },
+      {
+        "player": "Joueur 24",
+        "total": 13
+      },
+      {
+        "player": "Joueur 32",
+        "total": 43
+      },
+      {
+        "player": "Joueur 22",
+        "total": 135
+      },
+      {
+        "player": "Joueur 30",
+        "total": 102
+      },
+      {
+        "player": "Joueur 31",
+        "total": 104
+      },
+      {
+        "player": "Joueur 34",
+        "total": 10
+      },
+      {
+        "player": "Joueur 11",
+        "total": 120
+      },
+      {
+        "player": "Joueur 27",
+        "total": 25
+      },
+      {
+        "player": "Joueur 15",
+        "total": 149
+      },
+      {
+        "player": "Joueur 16",
+        "total": 316
+      },
+      {
+        "player": "Joueur 09",
+        "total": 356
+      },
+      {
+        "player": "Joueur 08",
+        "total": 123
+      },
+      {
+        "player": "Joueur 25",
+        "total": 293
+      }
+    ],
+    "standings_after": [
+      {
+        "player": "Joueur 01",
+        "total": 405
+      },
+      {
+        "player": "Joueur 33",
+        "total": 42
+      },
+      {
+        "player": "Joueur 02",
+        "total": 278
+      },
+      {
+        "player": "Joueur 03",
+        "total": 54
+      },
+      {
+        "player": "Joueur 26",
+        "total": 16
+      },
+      {
+        "player": "Joueur 18",
+        "total": 110
+      },
+      {
+        "player": "Joueur 06",
+        "total": 354
+      },
+      {
+        "player": "Joueur 28",
+        "total": 58
+      },
+      {
+        "player": "Joueur 29",
+        "total": 69
+      },
+      {
+        "player": "Joueur 24",
+        "total": 13
+      },
+      {
+        "player": "Joueur 32",
+        "total": 43
+      },
+      {
+        "player": "Joueur 22",
+        "total": 135
+      },
+      {
+        "player": "Joueur 30",
+        "total": 102
+      },
+      {
+        "player": "Joueur 31",
+        "total": 104
+      },
+      {
+        "player": "Joueur 34",
+        "total": 10
+      },
+      {
+        "player": "Joueur 11",
+        "total": 120
+      },
+      {
+        "player": "Joueur 27",
+        "total": 25
+      },
+      {
+        "player": "Joueur 15",
+        "total": 149
+      },
+      {
+        "player": "Joueur 19",
+        "total": 21
+      },
+      {
+        "player": "Joueur 16",
+        "total": 329
+      },
+      {
+        "player": "Joueur 09",
+        "total": 362
+      },
+      {
+        "player": "Joueur 08",
+        "total": 123
+      },
+      {
+        "player": "Joueur 25",
+        "total": 293
+      }
+    ],
+    "next_match": null
+  }
+]
