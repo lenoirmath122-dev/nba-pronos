@@ -8,13 +8,14 @@ import { deadlineFrom } from "@/lib/weeklyPopup/config";
 import { ensureWeeklyPopupDraft } from "@/lib/weeklyPopup/ensure";
 
 // Cette route fige aussi le snapshot du classement (une fois par jour, après
-// 10h Paris, jamais réécrit). Crons Vercel à 8h, 9h et 10h UTC : 10h Paris
-// tombe à 8h UTC en été et 9h UTC en hiver, 10h UTC sert de rattrapage.
+// 10h Paris, jamais réécrit). Crons Vercel à 8h, 9h, 10h et 11h UTC : 10h Paris
+// tombe à 8h UTC en été et 9h UTC en hiver ; le récap part à 11h Paris (9h UTC
+// en été, 10h UTC en hiver), 11h UTC sert de rattrapage.
 //
 // Récaps du matin (p3-10) : push journalier, hebdo le lundi. Même garde
 // d'authentification que /api/reminders/* (Bearer SYNC_SECRET, service_role)
 // — déclenché par un cron Vercel (vercel.json, fiable) et par GitHub Actions (secours, souvent en retard de plusieurs heures). `?force=1` ignore la
-// fenêtre 10h-13h (Paris), pour un déclenchement manuel ; la déduplication
+// fenêtre 11h-14h (Paris), pour un déclenchement manuel ; la déduplication
 // (recap_log) s'applique toujours. Exception : en compétition « Match du
 // jour », rien n'est envoyé avant 10h même avec force (le match du jour n'est
 // pas encore publié, voir runRecaps).

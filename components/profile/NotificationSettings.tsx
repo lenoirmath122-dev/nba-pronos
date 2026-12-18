@@ -218,7 +218,7 @@ export function NotificationSettings({
             onChange={(event) => void toggleRecaps(event.target.checked)}
           />
           <span>
-            Récap du matin <span className={styles.soon}>(10h, ta semaine le lundi)</span>
+            Récap du matin <span className={styles.soon}>(11h, ta semaine le lundi)</span>
           </span>
         </label>
       )}

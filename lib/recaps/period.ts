@@ -9,6 +9,10 @@ import { parisDateKey, parisLocalToUtcIso } from "@/lib/dates/paris";
 // Module pur (aucun accès base), partagé par l'Accueil et le job d'envoi.
 
 export const RECAP_HOUR = 10;
+/** Heure d'envoi du push (Paris), décalée à 11h le 18/12/2026 à la demande de
+ *  l'utilisateur. La fenêtre du récap reste bornée à RECAP_HOUR (10h), alignée
+ *  sur le snapshot quotidien du classement. */
+export const RECAP_SEND_HOUR = 11;
 
 export type RecapKind = "DAILY" | "WEEKLY";
 
@@ -43,6 +47,11 @@ export function isoWeekday(dateKey: string): number {
 /** Instant UTC de 10h (Paris) le jour donné, été comme hiver. */
 export function recapBoundaryIso(dateKey: string): string {
   return parisLocalToUtcIso(`${dateKey}T${String(RECAP_HOUR).padStart(2, "0")}:00`);
+}
+
+/** Instant UTC de l'envoi du push (RECAP_SEND_HOUR, Paris) le jour donné. */
+export function recapSendIso(dateKey: string): string {
+  return parisLocalToUtcIso(`${dateKey}T${String(RECAP_SEND_HOUR).padStart(2, "0")}:00`);
 }
 
 /** Le récap hebdo part le lundi, à la place du journalier. Quand le classement
