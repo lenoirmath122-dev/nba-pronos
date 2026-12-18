@@ -1,7 +1,7 @@
 # Chantier — Le Journal de la nuit (Lot 0 : audit et plan, 18/12/2026)
 
 Spec source : Google Drive `spec-journal-nuit-claude-code.md` + `exemple-journal-nuit-2026-12-18.md` (18/12/2026).
-Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR 370). Lot 1b fait (PR en attente de merge)** : couche faits pure dans `lib/nightJournal/`. Rien migré, rien déployé.
+Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR 370), contrat partagé (PR 371), Lot 1b fait (PR 372), Lot 2 fait (PR 373). Lot 1c en cours** : rien migré, rien déployé.
 
 ## 1. Existant réutilisable
 
@@ -89,6 +89,7 @@ Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR 370). Lot 1b fait (PR en 
 - Le 09/12 (deux nuits additionnées) sort bien en avertissement bloquant `ecart_total`.
 - Fixtures de test copiées dans `lib/nightJournal/fixtures/nights.json`.
 
+
 ## 6quater. Lot 1b — rédacteur IA réalisé (18/12/2026)
 
 `lib/nightJournal/writer/` : `createNightJournalWriter(options)` implémente `NightJournalWriter` (contrat `content.ts` inchangé). `provider.ts` (abstraction + fournisseur Anthropic, sortie structurée `output_config.format`, Haiku 5.5 par défaut, `JOURNAL_LLM_MODEL` pour changer), `prompts.ts` (consignes du banc d'essai, `PROMPT_VERSION = journal-v2`, schémas Zod + JSON Schema), `anonymize.ts` (codes « Joueur NN », uuid et pseudos retirés du paquet, jetons `{{u:uuid}}` remis en sortie), `checks.ts` (chiffres du paquet, nombres en lettres, codes autorisés, pseudos, argent réel, « Christmas Day » hors 25/26/12, longueurs), `index.ts` (appels, relances, plafond, repli). Changements de consignes : pari/parier/miser permis, argent réel interdit, évolution de rang fournie (`evolution`) et recopiée.
@@ -101,6 +102,17 @@ Comportement : une relance sur JSON/schéma invalide ou erreur réseau ; texte r
 - Un chiffre refusé fait retomber le texte entier sur le gabarit (pas de relance ciblée) ; le contrôle des nombres en lettres (« deux »… « cent ») peut refuser une tournure idiomatique, à surveiller sur les premières nuits réelles.
 - Joueur opt-out : aucun code dans l'article collectif, pseudo en clair refusé ; son édition « Ma nuit » est possible.
 - Essai réel NON lancé : `lib/nightJournal/writer/essai.manual.test.ts` (ignoré sauf `JOURNAL_ESSAI_REEL=1` et clé), à lancer avec l'accord de Mathieu.
+
+## 6quinquies. Lot 2 — popup joueur, réalisé (18/12/2026)
+
+`components/nightJournal/` : `NightJournalPopup` (article sans cartes, onglets Ma nuit / La nuit de la ligue, pied fixe, thèmes par variables CSS `--j-*` clair/sombre), `MyNight`, `LeagueTab`, `AllPronos` (plein écran, filtres), `NightJournalWatcher` (source injectable, `sampleSource` par défaut), `JournalPreview` + page `/admin/journal/apercu` (admins, données d'exemple, thème forçable). File des popups : `WeeklyPopupProvider` reçoit une phase du Journal (`pending/showing/closed/none`) ; NBA/Xmas Cup, hebdo et badges attendent, le récap « depuis ta dernière visite » est remplacé pour la session. Désactivé par défaut : `NIGHT_JOURNAL_ENABLED=1` (`lib/nightJournal/flag.ts`) ; à brancher sur la RPC au Lot 1c (`NightJournalSource.load/markSeen`). Captures : `Cadrage/Suivi/chantiers/journal-nuit-lot2/`.
+
+Écarts et points à reprendre :
+- **Contrat : pas de noms pour les `userId`** (podium, `allPronos`) : `NightJournalView` n'a pas de table des pseudos. Contournement : la popup reçoit `names` (uuid → pseudo) à côté de la vue (`NightJournalPayload`). **Décision (18/12/2026) : la RPC du Lot 1c renvoie la table `names`** (filtrée : comptes supprimés, refus d'être cité), à côté de la vue ; le contrat `content.ts` reste inchangé.
+- `PersonalFigures.rang.total` est le total de points du joueur, pas le nombre de participants : le bandeau affiche donc « Classement » sans « sur N ».
+- Tests de composants : ajout de `jsdom`, `@testing-library/react`, `@testing-library/dom` (devDependencies) ; environnement jsdom par docblock `// @vitest-environment jsdom`.
+- Le Journal attend « Pari validé », visite guidée et guide d'arrivée ; il passe avant NBA/Xmas Cup, hebdo, récap, badges.
+- Pas de relecture du Journal au retour au premier plan (un seul chargement par montage), à voir au Lot 1c.
 
 ## 6. Risques et décisions à valider
 

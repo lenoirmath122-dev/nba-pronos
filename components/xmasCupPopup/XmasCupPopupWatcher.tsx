@@ -6,6 +6,7 @@ import { ModalDialog } from "@/components/ui/ModalDialog";
 import { useIsValidatedDialogOpen } from "@/components/ui/ValidatedDialog";
 import {
   useIsGuidedTourOpen,
+  useIsNightJournalBusy,
   useIsOnboardingGuideOpen,
   useSetXmasCupPopupOpen,
 } from "@/components/weeklyPopup/WeeklyPopupProvider";
@@ -89,6 +90,8 @@ export function XmasCupPopupWatcher() {
   const validatedDialogOpen = useIsValidatedDialogOpen();
   const onboardingOpen = useIsOnboardingGuideOpen();
   const tourOpen = useIsGuidedTourOpen();
+  // Le Journal de la nuit passe avant (hors provider : faux).
+  const journalBusy = useIsNightJournalBusy();
   const setProviderOpen = useSetXmasCupPopupOpen();
 
   const check = useCallback(async () => {
@@ -133,7 +136,7 @@ export function XmasCupPopupWatcher() {
   const isUser = pending?.audience === "user";
   // Visiteur : la popup passe AVANT la visite guidée (qui se met en pause tant
   // qu'un dialogue est ouvert, GuidedTour.tsx). Connecté : elle l'attend.
-  if (!pending || validatedDialogOpen || onboardingOpen || (isUser && tourOpen)) return null;
+  if (!pending || validatedDialogOpen || onboardingOpen || journalBusy || (isUser && tourOpen)) return null;
 
   return (
     <ModalDialog title="Christmas Cup" hideTitle onClose={() => close("session")}>

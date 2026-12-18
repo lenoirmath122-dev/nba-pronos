@@ -27,16 +27,31 @@ const SetNbaCupOpenContext = createContext<(open: boolean) => void>(() => {});
 // (les deux ne s'affichent jamais ensemble : types de compétition différents).
 const XmasCupOpenContext = createContext(false);
 const SetXmasCupOpenContext = createContext<(open: boolean) => void>(() => {});
+// Journal de la nuit (chantier du 18/12/2026) : passe EN PREMIER parmi les popups
+// éditoriales (avant NBA/Xmas Cup, hebdo, récap, badges). Phase :
+// « pending » (chargement ou en attente d'un autre dialogue), « showing »,
+// « closed » (vu pendant cette session), « none » (rien à montrer). Tant qu'il
+// est « pending » ou « showing », les autres attendent ; une fois « showing »
+// ou « closed », la popup « depuis ta dernière visite » ne s'affiche plus
+// (décision de Mathieu : le Journal la remplace).
+export type NightJournalPhase = "pending" | "showing" | "closed" | "none";
+const JournalPhaseContext = createContext<NightJournalPhase>("none");
+const SetJournalPhaseContext = createContext<(phase: NightJournalPhase) => void>(() => {});
 const OnboardingOpenContext = createContext(false);
 const SetOnboardingOpenContext = createContext<(open: boolean) => void>(() => {});
 
-export function WeeklyPopupProvider({ children }: { children: React.ReactNode }) {
+export function WeeklyPopupProvider({ children, journalEnabled = false }: { children: React.ReactNode; journalEnabled?: boolean }) {
+  // Désactivé : « none » d'emblée, sans quoi les autres popups attendraient un watcher qui ne répond jamais.
+  const [journalPhase, setJournalPhase] = useState<NightJournalPhase>(journalEnabled ? "pending" : "none");
+  const journalBusy = journalPhase === "pending" || journalPhase === "showing";
   const [open, setOpen] = useState(true);
   const [recapOpen, setRecapOpen] = useState(true);
   const [nbaCupOpen, setNbaCupOpen] = useState(true);
   const [xmasCupOpen, setXmasCupOpen] = useState(true);
   const [onboardingOpen, setOnboardingOpen] = useState(true);
   return (
+    <SetJournalPhaseContext.Provider value={setJournalPhase}>
+    <JournalPhaseContext.Provider value={journalPhase}>
     <SetOnboardingOpenContext.Provider value={setOnboardingOpen}>
       <OnboardingOpenContext.Provider value={onboardingOpen}>
         <SetXmasCupOpenContext.Provider value={setXmasCupOpen}>
@@ -45,7 +60,7 @@ export function WeeklyPopupProvider({ children }: { children: React.ReactNode })
           <NbaCupOpenContext.Provider value={nbaCupOpen}>
             <SetOpenContext.Provider value={setOpen}>
               {/* Récap et badges lisent ce drapeau : ils attendent donc aussi la popup NBA Cup. */}
-              <OpenContext.Provider value={open || nbaCupOpen || xmasCupOpen}>
+              <OpenContext.Provider value={open || nbaCupOpen || xmasCupOpen || journalBusy}>
                 <SetRecapOpenContext.Provider value={setRecapOpen}>
                   <RecapOpenContext.Provider value={recapOpen}>{children}</RecapOpenContext.Provider>
                 </SetRecapOpenContext.Provider>
@@ -57,6 +72,8 @@ export function WeeklyPopupProvider({ children }: { children: React.ReactNode })
         </SetXmasCupOpenContext.Provider>
       </OnboardingOpenContext.Provider>
     </SetOnboardingOpenContext.Provider>
+    </JournalPhaseContext.Provider>
+    </SetJournalPhaseContext.Provider>
   );
 }
 
@@ -112,4 +129,20 @@ export function useSetOnboardingGuideOpen(): (open: boolean) => void {
  */
 export function useIsGuidedTourOpen(): boolean {
   return useSyncExternalStore(subscribeTourStorage, isTourPending, () => true);
+}
+
+/** Journal affiché ou en attente : toutes les autres popups éditoriales patientent. */
+export function useIsNightJournalBusy(): boolean {
+  const phase = useContext(JournalPhaseContext);
+  return phase === "pending" || phase === "showing";
+}
+
+/** Journal montré (ou en cours) pendant cette session : pas de récap « depuis ta dernière visite ». */
+export function useIsRecapReplacedByJournal(): boolean {
+  const phase = useContext(JournalPhaseContext);
+  return phase === "pending" || phase === "showing" || phase === "closed";
+}
+
+export function useSetNightJournalPhase(): (phase: NightJournalPhase) => void {
+  return useContext(SetJournalPhaseContext);
 }
