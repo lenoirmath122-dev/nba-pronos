@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fakeSupabase, reserveRpc, type FakeDb } from "./fakeSupabase";
-import { generateNightJournal, parseNightJournalSettings, snapshotOf, STALE_GENERATING_MS, type GenerateDeps } from "./generate";
+import { AUTO_PUBLISH_HELD, decidePublication, generateNightJournal, isTransientlyBlocked, parseNightJournalSettings, snapshotOf, STALE_GENERATING_MS, type GenerateDeps } from "./generate";
 import { buildNightJournalFacts, templateLeagueArticle, templatePersonalEditorial } from "./index";
 import type { LeagueArticle, NightJournalWriter, WriterLog } from "./content";
 import { loadNightInput } from "./load";
@@ -194,9 +194,10 @@ describe("generateNightJournal", () => {
 
 describe("réglages et instantané", () => {
   it("parseNightJournalSettings : défauts prudents", () => {
-    expect(parseNightJournalSettings(null)).toEqual({ autoPublish: false });
-    expect(parseNightJournalSettings({ autoPublish: "oui" })).toEqual({ autoPublish: false });
-    expect(parseNightJournalSettings({ autoPublish: true })).toEqual({ autoPublish: true });
+    expect(parseNightJournalSettings(null)).toEqual({ autoPublish: false, maxFallbacks: 2, holdOnProvisional: true });
+    expect(parseNightJournalSettings({ autoPublish: "oui", maxFallbacks: -1, holdOnProvisional: "non" })).toEqual({ autoPublish: false, maxFallbacks: 2, holdOnProvisional: true });
+    expect(parseNightJournalSettings({ autoPublish: true, maxFallbacks: 0, holdOnProvisional: false })).toEqual({ autoPublish: true, maxFallbacks: 0, holdOnProvisional: false });
+    expect(parseNightJournalSettings({ autoPublish: true })).toMatchObject({ autoPublish: true, maxFallbacks: 2 });
   });
 
   it("snapshotOf remplace chaque pseudo par un jeton", async () => {
@@ -223,5 +224,64 @@ describe("réservation (réplique de night_journal_reserve après revue)", () =>
     const res = await client.rpc("night_journal_reserve", { p_competition: COMP, p_date: RECAP_DATE, p_replace_version: 1, p_generation: "g", p_theme: "inconnu" });
     expect(res.data).toBeTruthy();
     expect(editions(db).map((e) => [e.version, e.status, e.theme_key])).toEqual([[1, "SUPERSEDED", undefined], [2, "GENERATING", "default"]]);
+  });
+});
+
+describe("règle de publication automatique (Lot 4)", () => {
+  const settings = { autoPublish: true, maxFallbacks: 2, holdOnProvisional: true };
+  const bonus = { code: "bonus_en_attente", bloquant: false, detail: "x" };
+
+  it("decidePublication : brouillon par défaut, publication seulement sans blocage, bonus en attente ni trop de replis", () => {
+    expect(decidePublication({ bloque: true, settings, warnings: [], fallbacks: 0 })).toEqual({ status: "BLOCKED", held: null });
+    expect(decidePublication({ bloque: false, settings: { ...settings, autoPublish: false }, warnings: [], fallbacks: 0 })).toEqual({ status: "DRAFT", held: null });
+    expect(decidePublication({ bloque: false, settings, warnings: [], fallbacks: 2 })).toEqual({ status: "PUBLISHED", held: null });
+    expect(decidePublication({ bloque: false, settings, warnings: [], fallbacks: 3 }).status).toBe("DRAFT");
+    expect(decidePublication({ bloque: false, settings, warnings: [bonus], fallbacks: 0 }).status).toBe("DRAFT");
+    expect(decidePublication({ bloque: false, settings: { ...settings, holdOnProvisional: false }, warnings: [bonus], fallbacks: 0 }).status).toBe("PUBLISHED");
+  });
+
+  it("trop de textes de repli : l'édition reste en brouillon avec la raison dans les avertissements", async () => {
+    const { db, deps } = setup({ settings: { autoPublish: true, maxFallbacks: 0 } }); // le rédacteur simulé compte 1 repli
+    const res = await generateNightJournal(RECAP_DATE, NOW_MS, { deps });
+    expect(res).toMatchObject({ action: "generated", status: "DRAFT" });
+    expect(editions(db)[0].published_at).toBeNull();
+    expect(editions(db)[0].warnings).toContainEqual(expect.objectContaining({ code: AUTO_PUBLISH_HELD, bloquant: false }));
+  });
+
+  it("bonus encore en attente : brouillon ; réglable pour publier quand même", async () => {
+    const held = setup({ settings: { autoPublish: true } });
+    held.db.bets[0].status = "VALIDATED"; // bonus de la nuit non calculé
+    expect(await generateNightJournal(RECAP_DATE, NOW_MS, { deps: held.deps })).toMatchObject({ status: "DRAFT" });
+    const free = setup({ settings: { autoPublish: true, holdOnProvisional: false } });
+    free.db.bets[0].status = "VALIDATED";
+    expect(await generateNightJournal(RECAP_DATE, NOW_MS, { deps: free.deps })).toMatchObject({ status: "PUBLISHED" });
+  });
+
+  it("isTransientlyBlocked : seulement si tous les blocages sont transitoires", () => {
+    const w = (code: string, bloquant = true) => ({ code, bloquant, detail: "" });
+    expect(isTransientlyBlocked([w("match_non_termine"), w("prono_non_calcule")])).toBe(true);
+    expect(isTransientlyBlocked([w("match_non_termine"), w("doublon_edition")])).toBe(false);
+    expect(isTransientlyBlocked([w("correction_admin", false)])).toBe(false);
+    expect(isTransientlyBlocked(null)).toBe(false);
+  });
+
+  it("retryBlocked : une édition BLOCKED (nuit pas finie de calculer) est regénérée au passage suivant, sans lui le cron la laisse", async () => {
+    const { db, deps } = setup({ settings: { autoPublish: true } });
+    db.matches[0].status = "IN_PROGRESS";
+    expect(await generateNightJournal(RECAP_DATE, NOW_MS, { deps })).toMatchObject({ status: "BLOCKED", version: 1 });
+    expect(await generateNightJournal(RECAP_DATE, NOW_MS, { deps })).toMatchObject({ action: "skipped", reason: "déjà générée" });
+    db.matches[0].status = "FINISHED"; // le calcul de la nuit est terminé
+    const res = await generateNightJournal(RECAP_DATE, NOW_MS, { deps, retryBlocked: true });
+    expect(res).toMatchObject({ action: "generated", version: 2, status: "PUBLISHED" });
+    expect(editions(db).map((e) => e.status).sort()).toEqual(["PUBLISHED", "SUPERSEDED"]);
+  });
+
+  it("retryBlocked : un blocage non transitoire (ou une édition en brouillon) n'est jamais regénéré par le cron", async () => {
+    const { db, deps } = setup();
+    expect(await generateNightJournal(RECAP_DATE, NOW_MS, { deps })).toMatchObject({ status: "DRAFT" });
+    expect(await generateNightJournal(RECAP_DATE, NOW_MS, { deps, retryBlocked: true })).toMatchObject({ action: "skipped" });
+    editions(db)[0].status = "BLOCKED";
+    editions(db)[0].warnings = [{ code: "doublon_edition", bloquant: true, detail: "" }];
+    expect(await generateNightJournal(RECAP_DATE, NOW_MS, { deps, retryBlocked: true })).toMatchObject({ action: "skipped" });
   });
 });

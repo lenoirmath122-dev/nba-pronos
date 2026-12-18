@@ -7,6 +7,7 @@ import { runCompetitionWeekName } from "@/lib/weekly/competitionName";
 import { deadlineFrom } from "@/lib/weeklyPopup/config";
 import { ensureWeeklyPopupDraft } from "@/lib/weeklyPopup/ensure";
 import { ensureNightJournal } from "@/lib/nightJournal/ensure";
+import { publishDueEditions } from "@/lib/nightJournal/publish";
 
 // Cette route fige aussi le snapshot du classement (une fois par jour, après
 // 10h Paris, jamais réécrit). Crons Vercel à 8h, 9h, 10h et 11h UTC : 10h Paris
@@ -20,6 +21,9 @@ import { ensureNightJournal } from "@/lib/nightJournal/ensure";
 // (recap_log) s'applique toujours. Exception : en compétition « Match du
 // jour », rien n'est envoyé avant 10h même avec force (le match du jour n'est
 // pas encore publié, voir runRecaps).
+// Journal de la nuit (Lot 4) : à l'heure d'envoi, la génération est attendue ici (au plus
+// JOURNAL_WAIT_MS, lib/nightJournal/ensure.ts) puis le récap part ; sinon elle continue dans
+// after(), dans le même budget maxDuration.
 // Popup hebdo (lot 5) : la génération LLM tourne dans `after()` et partage la
 // durée maximale de cette route (Fluid Compute actif, 300 s). Littéral exigé
 // par Next (segment config statique) ; `maxDuration.test.ts` le garde égal à
@@ -95,17 +99,21 @@ async function handle(request: Request): Promise<Response> {
         error: error instanceof Error ? error.message : "Erreur inconnue.",
       }),
     );
-    // Journal de la nuit (Lot 1c) : généré dans after() à partir de l'heure
-    // d'envoi du récap (RECAP_SEND_HOUR), pour tous les joueurs (recap_enabled
-    // ne gouverne que la notification). Sans effet tant que
-    // `competitions.night_journal` est faux ; ne lève jamais.
-    const journal = (() => {
-      try {
-        return ensureNightJournal(now, { force });
-      } catch (error) {
-        return { action: "none" as const, error: error instanceof Error ? error.message : "Erreur inconnue." };
-      }
-    })();
+    // Journal de la nuit (Lots 1c et 4), à CHAQUE passage. 1) publication des éditions
+    // programmées échues ; 2) génération : avant l'heure d'envoi du récap elle part dans
+    // after() (sans bloquer), à l'heure d'envoi elle est attendue au plus JOURNAL_WAIT_MS
+    // pour que le push et l'e-mail renvoient vers l'édition publiée (repli : récap sans
+    // lien) ; 3) alerte admin si l'édition n'est pas publiable. `recap_enabled` ne gouverne
+    // que la notification. Sans effet tant que `competitions.night_journal` est faux ;
+    // ne lève jamais et n'empêche pas les récaps.
+    const journalPublished = await publishDueEditions(now).catch((error: unknown) => ({
+      published: [] as string[],
+      errors: [error instanceof Error ? error.message : "Erreur inconnue."],
+    }));
+    const journal = await ensureNightJournal(now, { force }).catch((error: unknown) => ({
+      action: "none" as const,
+      error: error instanceof Error ? error.message : "Erreur inconnue.",
+    }));
     const recaps = await runRecaps(now, { force, onlyUserId }).then(
       (value) => ({ ok: true as const, value }),
       (error: unknown) => ({
@@ -119,7 +127,7 @@ async function handle(request: Request): Promise<Response> {
       weekly: weekly.ok ? weekly.value : { error: weekly.error },
       weekName: weekName.ok ? weekName.value : { error: weekName.error },
       popup: popup.ok ? popup.value : { error: popup.error },
-      journal,
+      journal: { ...journal, published: journalPublished.published, ...(journalPublished.errors.length ? { publishErrors: journalPublished.errors } : {}) },
       recaps: recaps.ok ? recaps.value : { error: recaps.error },
     };
     return NextResponse.json(body, {

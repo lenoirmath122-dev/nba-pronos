@@ -6,6 +6,8 @@ const runRecaps = vi.fn();
 const runWeeklyFreeze = vi.fn();
 const ensureWeeklyPopupDraft = vi.fn();
 const runCompetitionWeekName = vi.fn();
+const ensureNightJournal = vi.fn();
+const publishDueEditions = vi.fn();
 let authorized = true;
 
 vi.mock("@/lib/sync/auth", () => ({ isAuthorizedCronRequest: () => authorized }));
@@ -25,11 +27,11 @@ vi.mock("@/lib/weeklyPopup/ensure", () => ({
   ensureWeeklyPopupDraft: (...a: unknown[]) => ensureWeeklyPopupDraft(...a),
 }));
 
-// Journal de la nuit : testé dans lib/nightJournal/ensure.test.ts ; ici on ne
-// vérifie que sa place dans la réponse (after() exige un contexte de requête).
-vi.mock("@/lib/nightJournal/ensure", () => ({
-  ensureNightJournal: () => ({ action: "none", recapDate: "2026-10-26", reason: "journal désactivé" }),
-}));
+// Journal de la nuit : séquencement testé dans lib/nightJournal/ensure.test.ts, publication
+// dans publish.test.ts ; ici seulement la place dans la route et la réponse (after() exige
+// un contexte de requête).
+vi.mock("@/lib/nightJournal/ensure", () => ({ ensureNightJournal: (...a: unknown[]) => ensureNightJournal(...a) }));
+vi.mock("@/lib/nightJournal/publish", () => ({ publishDueEditions: (...a: unknown[]) => publishDueEditions(...a) }));
 
 import { GET } from "./route";
 
@@ -43,6 +45,16 @@ beforeEach(() => {
   runWeeklyFreeze.mockReset();
   ensureWeeklyPopupDraft.mockReset();
   runCompetitionWeekName.mockReset();
+  ensureNightJournal.mockReset();
+  publishDueEditions.mockReset();
+  publishDueEditions.mockImplementation(async () => {
+    order.push("journalPublish");
+    return { published: [], errors: [] };
+  });
+  ensureNightJournal.mockImplementation(async () => {
+    order.push("journal");
+    return { action: "none", recapDate: "2026-10-26", reason: "journal désactivé" };
+  });
   runCompetitionWeekName.mockImplementation(async () => {
     order.push("weekName");
     return { renamed: false, skipped: "nom inchangé ou format non reconnu" };
@@ -76,13 +88,13 @@ describe("GET /api/recaps", () => {
   it("fige le snapshot, puis la semaine, renomme, assure la popup, avant les récaps", async () => {
     const res = await GET(req());
     expect(res.status).toBe(200);
-    expect(order).toEqual(["snapshot", "weekly", "weekName", "popup", "recaps"]);
+    expect(order).toEqual(["snapshot", "weekly", "weekName", "popup", "journalPublish", "journal", "recaps"]);
     expect(await res.json()).toEqual({
       snapshot: { snapshotted: 3 },
       weekly: { frozen: false, skipped: "classement hebdo désactivé" },
       weekName: { renamed: false, skipped: "nom inchangé ou format non reconnu" },
       popup: { action: "none", weekEnd: "2026-10-26", reason: "popup désactivée" },
-      journal: { action: "none", recapDate: "2026-10-26", reason: "journal désactivé" },
+      journal: { action: "none", recapDate: "2026-10-26", reason: "journal désactivé", published: [] },
       recaps: { notified: 1, candidates: 1 },
     });
   });
@@ -143,5 +155,38 @@ describe("GET /api/recaps", () => {
     expect(runLeaderboardSnapshot.mock.calls[0]).toHaveLength(1);
     expect(runWeeklyFreeze.mock.calls[0]).toHaveLength(1);
     expect(runRecaps).toHaveBeenCalledWith(expect.any(Number), { force: true, onlyUserId: undefined });
+  });
+
+  it("Journal : publie les éditions programmées échues à chaque passage, puis génère, AVANT les récaps", async () => {
+    publishDueEditions.mockResolvedValue({ published: ["e1"], errors: [] });
+    ensureNightJournal.mockResolvedValue({ action: "ready", recapDate: "2026-10-26", result: { action: "skipped" }, alerted: false });
+    const res = await GET(req("?force=1"));
+    expect(res.status).toBe(200);
+    expect(publishDueEditions).toHaveBeenCalledWith(expect.any(Number));
+    expect(ensureNightJournal).toHaveBeenCalledWith(expect.any(Number), { force: true });
+    expect((await res.json()).journal).toMatchObject({ action: "ready", published: ["e1"] });
+    expect(order.indexOf("journal")).toBeLessThan(order.indexOf("recaps"));
+  });
+
+  it("Journal en échec (publication ou génération) : les récaps partent quand même, sans lien", async () => {
+    publishDueEditions.mockRejectedValue(new Error("lecture impossible"));
+    ensureNightJournal.mockRejectedValue(new Error("migration 20261223100000 poussée ?"));
+    const res = await GET(req());
+    expect(res.status).toBe(200);
+    expect(runRecaps).toHaveBeenCalledTimes(1);
+    expect((await res.json()).journal).toEqual({
+      action: "none",
+      error: "migration 20261223100000 poussée ?",
+      published: [],
+      publishErrors: ["lecture impossible"],
+    });
+  });
+
+  it("Journal trop lent : le récap part (génération « late »)", async () => {
+    ensureNightJournal.mockResolvedValue({ action: "late", recapDate: "2026-10-26" });
+    const res = await GET(req());
+    expect(res.status).toBe(200);
+    expect(runRecaps).toHaveBeenCalled();
+    expect((await res.json()).journal).toMatchObject({ action: "late" });
   });
 });

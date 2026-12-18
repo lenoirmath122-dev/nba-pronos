@@ -13,6 +13,22 @@ describe("resultEmail", () => {
     unsubscribeUrl: "https://panierballon.fr/api/email/unsubscribe?token=x",
   };
 
+  it("avec un Journal publié : objet, titre et bouton renvoient vers le Journal (lien « email »), le lien de jeu reste en texte", () => {
+    const url = "https://panierballon.fr/home?journal=email&utm_source=email";
+    const mail = resultEmail({ ...base, journal: { headline: "Ta nuit en or", url } });
+    expect(mail.subject).toBe("Le Journal de la nuit : Ta nuit en or");
+    expect(mail.text).toContain("📰 Le Journal de la nuit : Ta nuit en or");
+    expect(mail.text).toContain(`Lire le Journal de la nuit : ${url}`);
+    expect(mail.text).toContain("Faire mon prono de ce soir : https://panierballon.fr/play");
+    expect(mail.html).toContain("Lire le Journal de la nuit");
+    expect(mail.html).toContain("journal=email&amp;utm_source=email");
+    // Sans Journal : l'e-mail d'avant, inchangé.
+    const plain = resultEmail(base);
+    expect(plain.subject).toContain("20 pts");
+    expect(plain.html).toContain("Faire mon prono de ce soir");
+    expect(plain.text).not.toContain("Journal");
+  });
+
   it("annonce les points dans le sujet et détaille chaque prono", () => {
     const mail = resultEmail(base);
     expect(mail.subject).toContain("20 pts");

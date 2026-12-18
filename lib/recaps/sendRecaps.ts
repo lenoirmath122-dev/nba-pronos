@@ -9,6 +9,8 @@ import { loadCompetitionRecap, loadUpcomingMatches } from "./load";
 import { dailyPeriod, recapBoundaryIso, recapKindFor, recapSendIso, weeklyPeriod } from "./period";
 import { dailyPushText, weeklyPushText, type DailyMatchAnnounce, type PushText } from "./text";
 import { getTrashTalkArticles } from "./trashtalkFeed";
+import { loadJournalNotice, type JournalNotice } from "@/lib/nightJournal/notice";
+import { journalPath, journalPushText } from "@/lib/nightJournal/notifyText";
 
 // Envoi des récaps du matin (p3-10), appelé par /api/recaps (cron Vercel
 // à 8h, 9h, 10h et 11h UTC ; GitHub Actions en secours). Ne fait rien avant
@@ -24,6 +26,8 @@ export type RecapRunResult = {
   notified: number;
   candidates: number;
   onlyUser?: boolean;
+  /** Push qui renvoient vers le Journal de la nuit (édition publiée). */
+  journalLinked?: number;
 };
 
 // `onlyUserId` restreint l'envoi à un seul compte (test manuel) : il ne fait
@@ -129,8 +133,15 @@ export async function runRecaps(
     subscriptionsByUser.set(row.user_id, list);
   }
 
+  // Journal de la nuit (Lot 4) : si l'édition du jour est PUBLISHED, le push renvoie
+  // vers elle ; sinon (éteint, brouillon, bloquée, en retard) le récap est inchangé.
+  // Le récap hebdomadaire garde son texte. Une lecture en échec ne bloque jamais l'envoi.
+  const journal: JournalNotice =
+    kind === "DAILY" ? await loadJournalNotice(recapDate, nowMs, candidates) : { kind: "off" };
+
   const deadSubscriptionIds = new Set<string>();
   let notified = 0;
+  let journalLinked = 0;
 
   for (const userId of candidates) {
     const subscriptions = subscriptionsByUser.get(userId) ?? [];
@@ -150,11 +161,17 @@ export async function runRecaps(
         dailyMatch,
       });
     }
+    let url = dailyMatch ? "/play" : "/home#recap";
+    if (kind === "DAILY" && journal.kind === "ready") {
+      text = journalPushText(text, journal.headlineFor(userId));
+      url = journalPath("push");
+      journalLinked += 1;
+    }
     if (!text) continue;
 
     const { deadSubscriptionIds: dead } = await sendPushToSubscriptions(
       subscriptions,
-      { ...text, url: dailyMatch ? "/play" : "/home#recap" },
+      { ...text, url },
       // Un récap du matin n'a plus d'intérêt le soir.
       { ttlSeconds: 12 * 60 * 60 }
     );
@@ -168,5 +185,5 @@ export async function runRecaps(
     await supabase.from("push_subscriptions").delete().in("id", [...deadSubscriptionIds]);
   }
 
-  return { kind, notified, candidates: candidates.length, ...onlyUser };
+  return { kind, notified, candidates: candidates.length, ...(journalLinked > 0 ? { journalLinked } : {}), ...onlyUser };
 }

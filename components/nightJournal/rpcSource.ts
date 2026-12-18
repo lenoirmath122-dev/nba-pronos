@@ -6,7 +6,7 @@ export const rpcSource: NightJournalSource = {
   async load() {
     return getMyNightJournal();
   },
-  async markSeen(view) {
-    await markNightJournalSeen(view.editionId, "auto");
+  async markSeen(view, source = "auto") {
+    await markNightJournalSeen(view.editionId, source);
   },
 };

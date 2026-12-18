@@ -28,12 +28,59 @@ const WRITER_TIMEOUT_MS = 45_000;
 export type NightJournalSettings = {
   /** Publier tout de suite une édition sans avertissement bloquant (défaut : non, brouillon). */
   autoPublish: boolean;
+  /** Publication automatique : au-delà de ce nombre de textes de repli (gabarits à la place de l'IA), l'édition reste en brouillon. */
+  maxFallbacks: number;
+  /** Publication automatique : un bonus encore en attente de validation (résultat provisoire) garde l'édition en brouillon. */
+  holdOnProvisional: boolean;
 };
+
+export const DEFAULT_MAX_FALLBACKS = 2;
 
 /** Réglages `competitions.night_journal_settings` ; valeurs inconnues ou absentes = défauts prudents. */
 export function parseNightJournalSettings(raw: unknown): NightJournalSettings {
   const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  return { autoPublish: o.autoPublish === true };
+  const max = o.maxFallbacks;
+  return {
+    autoPublish: o.autoPublish === true,
+    maxFallbacks: typeof max === "number" && Number.isInteger(max) && max >= 0 ? max : DEFAULT_MAX_FALLBACKS,
+    holdOnProvisional: o.holdOnProvisional !== false,
+  };
+}
+
+/** Code d'avertissement non bloquant ajouté quand la publication automatique est retenue. */
+export const AUTO_PUBLISH_HELD = "publication_auto_retenue";
+
+/**
+ * Statut d'une édition qui vient d'être générée. Pur. Brouillon par défaut ;
+ * PUBLISHED seulement si `autoPublish` ET aucun avertissement bloquant ET
+ * (si `holdOnProvisional`) aucun bonus en attente ET pas plus de `maxFallbacks`
+ * textes de repli. Un brouillon retenu porte la raison dans `held`.
+ */
+export function decidePublication(input: {
+  bloque: boolean;
+  settings: NightJournalSettings;
+  warnings: NightWarning[];
+  fallbacks: number;
+}): { status: EditionStatus; held: string | null } {
+  const { bloque, settings, warnings, fallbacks } = input;
+  if (bloque) return { status: "BLOCKED", held: null };
+  if (!settings.autoPublish) return { status: "DRAFT", held: null };
+  if (settings.holdOnProvisional && warnings.some((w) => w.code === "bonus_en_attente")) {
+    return { status: "DRAFT", held: "bonus encore en attente de validation (résultat provisoire)" };
+  }
+  if (fallbacks > settings.maxFallbacks) {
+    return { status: "DRAFT", held: `${fallbacks} textes de repli (maximum ${settings.maxFallbacks})` };
+  }
+  return { status: "PUBLISHED", held: null };
+}
+
+/** Avertissements bloquants qui peuvent disparaître d'eux-mêmes (calcul de la nuit pas terminé, échec technique). */
+const TRANSIENT_BLOCK_CODES = new Set(["match_non_termine", "prono_non_calcule", "ecart_total", "generation_echec"]);
+
+/** Une édition BLOCKED est regénérée automatiquement seulement si TOUS ses blocages sont transitoires. */
+export function isTransientlyBlocked(warnings: NightWarning[] | null | undefined): boolean {
+  const blocking = (warnings ?? []).filter((w) => w.bloquant);
+  return blocking.length > 0 && blocking.every((w) => TRANSIENT_BLOCK_CODES.has(w.code));
 }
 
 export type GenerateResult =
@@ -49,7 +96,14 @@ export type GenerateDeps = {
 };
 
 type CompetitionRow = { id: string; name: string; theme_key: string; night_journal: boolean; night_journal_settings: unknown };
-type ExistingRow = { id: string; version: number; status: string; generation_started_at: string | null; content: JournalEditionContent | null };
+type ExistingRow = {
+  id: string;
+  version: number;
+  status: string;
+  generation_started_at: string | null;
+  content: JournalEditionContent | null;
+  warnings: NightWarning[] | null;
+};
 
 const fail = (recapDate: string, reason: string): GenerateResult => ({ action: "failed", recapDate, reason });
 const skip = (recapDate: string, reason: string): GenerateResult => ({ action: "skipped", recapDate, reason });
@@ -58,16 +112,16 @@ const skip = (recapDate: string, reason: string): GenerateResult => ({ action: "
 export async function generateNightJournal(
   recapDate: string,
   nowMs: number,
-  options: { regenerate?: boolean; deps?: GenerateDeps } = {},
+  options: { regenerate?: boolean; /** Cron : regénérer une édition BLOCKED pour une raison transitoire (nuit pas finie de calculer). */ retryBlocked?: boolean; deps?: GenerateDeps } = {},
 ): Promise<GenerateResult> {
   try {
-    return await run(recapDate, nowMs, options.regenerate === true, options.deps ?? {});
+    return await run(recapDate, nowMs, options.regenerate === true, options.retryBlocked === true, options.deps ?? {});
   } catch (error) {
     return fail(recapDate, `${error instanceof Error ? error.message : "erreur inconnue"} (${MIGRATION_HINT})`);
   }
 }
 
-async function run(recapDate: string, nowMs: number, regenerate: boolean, deps: GenerateDeps): Promise<GenerateResult> {
+async function run(recapDate: string, nowMs: number, regenerate: boolean, retryBlocked: boolean, deps: GenerateDeps): Promise<GenerateResult> {
   const supabase = deps.client ?? getServiceClient();
 
   const { data: comp, error: compError } = await supabase
@@ -84,7 +138,7 @@ async function run(recapDate: string, nowMs: number, regenerate: boolean, deps: 
   // Édition courante du jour (jamais SUPERSEDED / ARCHIVED).
   const { data: existingRows, error: existingError } = await supabase
     .from("night_journal_editions")
-    .select("id, version, status, generation_started_at, content")
+    .select("id, version, status, generation_started_at, content, warnings")
     .eq("competition_id", comp.id)
     .eq("recap_date", recapDate)
     .not("status", "in", "(SUPERSEDED,ARCHIVED)");
@@ -97,6 +151,7 @@ async function run(recapDate: string, nowMs: number, regenerate: boolean, deps: 
       existing.status === "GENERATING" &&
       (existing.generation_started_at === null || nowMs - Date.parse(existing.generation_started_at) > STALE_GENERATING_MS);
     if (stale) replaceVersion = existing.version;
+    else if (!regenerate && retryBlocked && existing.status === "BLOCKED" && isTransientlyBlocked(existing.warnings)) replaceVersion = existing.version;
     else if (!regenerate) return skip(recapDate, existing.status === "GENERATING" ? "génération en cours" : "déjà générée");
     else if (existing.status === "GENERATING") return skip(recapDate, "génération en cours");
     else if (existing.status === "PUBLISHED") return skip(recapDate, "édition publiée : la retirer avant de régénérer");
@@ -135,7 +190,9 @@ async function run(recapDate: string, nowMs: number, regenerate: boolean, deps: 
       : createNightJournalWriter({ existingLeague, timeoutMs: WRITER_TIMEOUT_MS });
 
     const write = await writeEdition({ facts, input, writer, memory: memory.editorial, existingLeague, competitionId: comp.id });
-    const status: EditionStatus = facts.bloque ? "BLOCKED" : settings.autoPublish ? "PUBLISHED" : "DRAFT";
+    const warnings = [...facts.avertissements, ...write.warnings].map((w) => ({ ...w, detail: tokenizeLabels(w.detail, facts) }));
+    const { status, held } = decidePublication({ bloque: facts.bloque, settings, warnings, fallbacks: write.log?.fallbacks ?? 0 });
+    if (held) warnings.push({ code: AUTO_PUBLISH_HELD, bloquant: false, detail: held });
 
     // « Ma nuit » d'abord : une édition publiée a toujours ses éditions perso.
     if (write.personals.length) {
@@ -152,7 +209,6 @@ async function run(recapDate: string, nowMs: number, regenerate: boolean, deps: 
       if (error) throw new Error(`écriture de « Ma nuit » : ${error.message}`);
     }
 
-    const warnings = [...facts.avertissements, ...write.warnings].map((w) => ({ ...w, detail: tokenizeLabels(w.detail, facts) }));
     const nowIso = new Date(nowMs).toISOString();
     const { data: updated, error: updateError } = await supabase
       .from("night_journal_editions")
