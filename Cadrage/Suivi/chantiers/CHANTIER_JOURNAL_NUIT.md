@@ -1,7 +1,7 @@
 # Chantier — Le Journal de la nuit (Lot 0 : audit et plan, 18/12/2026)
 
 Spec source : Google Drive `spec-journal-nuit-claude-code.md` + `exemple-journal-nuit-2026-12-18.md` (18/12/2026).
-Statut : **Lot 0 terminé, en attente de validation de Mathieu.** Rien codé, rien migré, rien déployé.
+Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR en attente de merge)** : couche faits pure dans `lib/nightJournal/`. Rien migré, rien déployé.
 
 ## 1. Existant réutilisable
 
@@ -77,6 +77,17 @@ Statut : **Lot 0 terminé, en attente de validation de Mathieu.** Rien codé, ri
 - **Choix de Mathieu (18/12) : version D = Claude Haiku 5.5** (« plat mais factuel, on ajustera plus tard »). Fournisseur déjà branché : pas de Gemini, pas de prépaiement Google. Coût visé ≈ 0,02 $/nuit. L'abstraction fournisseur reste, sans client Gemini à livrer.
 - **Vocabulaire : « pari », « parier », « miser » sont autorisés** dans l'appli (contredit la spec §8.1, décision de Mathieu). Retirer la règle des consignes ; garder l'interdit sur l'argent réel (euros, cagnotte).
 - Point à reprendre au Lot 1b : le modèle a calculé « quatre places gagnées » lui-même → fournir l'évolution de rang toute calculée dans le paquet.
+
+## 6ter. Lot 1a — réalisé (18/12/2026)
+
+`lib/nightJournal/` : `types.ts`, `facts.ts` (points par élément, rangs avant/après via `assignRanks`, évolution de rang, scénarios, collectif), `select.ts` (7 catégories, 5 max, 2 citations/joueur, pénalité mémoire 7 éditions pondérée par la fraîcheur), `warnings.ts` (8 codes, `bloquant`), `templates.ts` (repli titre/chapeau/intro/chute), `index.ts` (`buildNightJournalFacts(input, memory)`). Tests sur les 3 nuits réelles anonymisées + cas synthétiques (46 tests).
+
+Écarts et points à reprendre :
+- Rangs sur les **seuls totaux** (assignRanks avec départages à 0) : le départage officiel (bons vainqueurs, écarts exacts, bracket) n'est pas dans les entrées du Lot 1a. Au Lot 1c, soit fournir ces champs, soit lire le rang officiel. Un ex aequo de total peut donc différer du classement de l'appli.
+- Entrées : `standingsBefore` = snapshot (ou total − points de la nuit) et `standingsAfter` = `user_scores`, fournis par l'appelant ; `subjectInMatch` (bonus sur joueur absent) à calculer en amont (Lot 1c), sinon pas d'avertissement.
+- Sont ignorés pour les points : bonus sans `match_id` ou hors matchs de la nuit, statuts DRAFT/CANCELLED/REJECTED.
+- Le 09/12 (deux nuits additionnées) sort bien en avertissement bloquant `ecart_total`.
+- Fixtures de test copiées dans `lib/nightJournal/fixtures/nights.json`.
 
 ## 6. Risques et décisions à valider
 

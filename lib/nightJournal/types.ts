@@ -1,0 +1,193 @@
+// Journal de la nuit, Lot 1a : types de la couche FAITS (pure, sans base).
+// Les entrées sont des lignes déjà lues (comme lib/recaps/build.ts) ; les
+// sorties sont le paquet fermé que les gabarits (et, au Lot 1b, le modèle)
+// reçoivent. Aucun modèle ne calcule un point, un rang ou une évolution.
+
+export type NightTeam = { abbr: string; name: string };
+
+export type NightMatch = {
+  id: string;
+  status: string; // FINISHED attendu
+  home: NightTeam;
+  away: NightTeam;
+  homeScore: number | null;
+  awayScore: number | null;
+  wentToOt: boolean;
+  quarterScores: { home: number[]; away: number[] } | null;
+};
+
+export type NightPlayer = {
+  id: string;
+  label: string; // pseudo (ou code anonymisé en test)
+  isTest: boolean;
+  status: string; // ACTIVE attendu
+  popupMentionsOptOut: boolean;
+};
+
+export type NightPrediction = {
+  playerId: string;
+  matchId: string;
+  status: string; // DRAFT exclu
+  predictedWinner: string; // abbr
+  predictedMargin: number | null;
+  scored: boolean;
+  isWinnerCorrect: boolean | null;
+  marginDiff: number | null;
+  winnerPoints: number | null;
+  marginBonusPoints: number | null;
+  /** Inclut déjà l'écart : ne jamais lui ajouter marginBonusPoints. */
+  pointsAwarded: number | null;
+  adminCorrected: boolean;
+};
+
+export type NightBet = {
+  playerId: string;
+  matchId: string | null;
+  description: string;
+  status: string; // WON | LOST | VALIDATED (en attente) | DRAFT | CANCELLED | REJECTED
+  difficulty: number | null;
+  proba: number | null;
+  pointsAwarded: number | null;
+  resolutionReason: string | null;
+  adminCorrected: boolean;
+  /** false = le joueur visé n'était pas dans le match ; null/absent = inconnu. */
+  subjectInMatch?: boolean | null;
+};
+
+export type NightCompetitionBonus = { playerId: string; label: string; pointsAwarded: number };
+
+export type StandingRow = { playerId: string; total: number };
+
+export type NightInput = {
+  nightId: string;
+  competition: { label: string; theme: string };
+  recapDate: string; // YYYY-MM-DD
+  matches: NightMatch[];
+  players: NightPlayer[];
+  predictions: NightPrediction[];
+  bets: NightBet[];
+  competitionBonuses?: NightCompetitionBonus[];
+  /** Totaux avant la nuit (snapshot, ou total − points de la nuit). */
+  standingsBefore: StandingRow[];
+  /** Totaux après la nuit (user_scores.total_points). */
+  standingsAfter: StandingRow[];
+  nextMatch: { scheduledAt: string; home: NightTeam; away: NightTeam } | null;
+  /** Une édition non archivée existe déjà pour cette date. */
+  existingEditionForDate?: boolean;
+};
+
+export type Scenario =
+  | "aucun_prono"
+  | "bonus_seul"
+  | "zero_point"
+  | "sauve_par_le_bonus"
+  | "ecart_exact"
+  | "sans_faute"
+  | "bon_vainqueur"
+  | "nuit_mitigee";
+
+export type PronoFact = {
+  match: string; // "PHI 111–108 DAL"
+  choix: string;
+  ecartPrevu: number | null;
+  ecartReel: number | null;
+  bonVainqueur: boolean | null;
+  ecartExact: boolean;
+  pointsVainqueur: number;
+  pointsEcart: number;
+  pointsTotal: number;
+  calcule: boolean;
+};
+
+export type BonusStatut = "réussi" | "raté" | "en attente";
+
+export type BonusFact = {
+  enonce: string;
+  statut: BonusStatut;
+  points: number;
+  preuve: string | null;
+  proba: number | null;
+  horsMatch: boolean; // joueur visé absent du match
+};
+
+export type PlayerNight = {
+  id: string;
+  label: string;
+  mentionnable: boolean;
+  points: number;
+  pronos: PronoFact[];
+  bonus: BonusFact[];
+  bonusCompetition: { label: string; points: number }[];
+  rang: { rang: number; exAequo: boolean; total: number } | null;
+  rangAvant: number | null;
+  /** Places gagnées (+) ou perdues (−), calculé ici ; null au premier classement. */
+  evolution: number | null;
+  premierClassement: boolean;
+  retardSurDevant: number;
+  retardSurLeader: number;
+  bonsVainqueurs: { bons: number; total: number };
+  scenario: Scenario;
+};
+
+export type MatchFact = {
+  id: string;
+  score: string;
+  vainqueur: string;
+  perdant: string;
+  ecart: number;
+  prolongation: boolean;
+  quarts: string | null;
+  choixVainqueur: { abbr: string; n: number }[];
+  pronostiqueurs: number;
+};
+
+export type Collectif = {
+  matchs: MatchFact[];
+  participants: number;
+  pronosValides: number;
+  bonusTranches: number;
+  bonusReussis: number;
+  bonusEnAttente: number;
+  prochainMatch: { iso: string; libelle: string } | null;
+};
+
+export type NightWarning = { code: string; bloquant: boolean; detail: string };
+
+export type Categorie =
+  | "mvp_de_la_nuit"
+  | "coup_de_genie"
+  | "salle_des_brancards"
+  | "le_presque"
+  | "zone_maino"
+  | "le_troupeau"
+  | "le_devin_de_l_ecart";
+
+export type Rubrique = {
+  categorie: Categorie;
+  joueurs: string[]; // ids
+  faits: Record<string, unknown>;
+};
+
+export type EditionMemory = { categories: string[]; featured: string[] };
+
+export type Bilan = {
+  podium: { joueur: string | null; label: string; points: number }[];
+  bonus: string;
+  prochainMatch: string | null;
+};
+
+export type NightFacts = {
+  nuit: string;
+  competition: { label: string; theme: string };
+  dateParution: string;
+  collectif: Collectif;
+  joueurs: Record<string, PlayerNight>;
+  mentionnables: string[];
+};
+
+export type NightJournalFacts = NightFacts & {
+  rubriques: Rubrique[];
+  bilan: Bilan;
+  avertissements: NightWarning[];
+  bloque: boolean;
+};
