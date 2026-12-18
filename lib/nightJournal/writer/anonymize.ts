@@ -142,7 +142,10 @@ export function buildPersonalPacket(
       pronos: sc(p.pronos),
       bonus: sc(p.bonus),
       bonus_competition: sc(p.bonusCompetition),
-      rang: p.rang,
+      // `rang.total` des faits = total de points du joueur. Renommé pour le
+      // modèle : au premier essai réel (18/12/2026) il l'a lu comme le nombre
+      // de classés (« 6e place sur 15 »).
+      rang: p.rang ? { position: p.rang.rang, ex_aequo: p.rang.exAequo, total_points_competition: p.rang.total } : null,
       rang_avant: p.rangAvant,
       evolution: p.evolution,
       premier_classement: p.premierClassement,

@@ -16,20 +16,25 @@
 }
 
 .paper {
-  /* Mode sombre (par défaut) : édition de nuit. */
-  --j-paper: #151922;
-  --j-ink: #f2ede3;
-  --j-soft: #b9b4a8;
-  --j-rule: rgba(242, 237, 227, 0.24);
-  --j-hair: rgba(242, 237, 227, 0.12);
-  --j-accent: #ff8a3d;
-  --j-orn: #ff8a3d;
-  --j-top: #ff8a3d;
-  --j-btn: #ff8a3d;
-  --j-btn-ink: #1a1206;
-  --j-up: #6fd29a;
-  --j-down: #ff8f86;
-  --j-serif: Georgia, "Times New Roman", serif;
+  /* Couleurs de l'appli (app/tokens.css) : surface, texte, filets, accent
+     orange et vert/rouge de gain/perte suivent déjà le clair et le sombre.
+     Le thème de la compétition ne colore que l'habillage (bandeau du haut,
+     ornement, surtitres, filets d'en-tête) : jamais le papier ni le texte. */
+  --j-paper: var(--color-surface-raised);
+  --j-ink: var(--color-text-primary);
+  --j-soft: var(--color-text-secondary);
+  --j-rule: var(--color-border-strong);
+  --j-hair: var(--color-border-subtle);
+  --j-accent: var(--color-accent);
+  --j-orn: var(--color-accent);
+  --j-top: var(--color-accent);
+  --j-head-rule: var(--color-border-strong);
+  --j-btn: var(--color-accent);
+  --j-btn-ink: var(--color-text-on-accent);
+  --j-up: var(--color-win);
+  --j-down: var(--color-loss);
+  /* Même police que le reste de l'appli pour le texte de lecture. */
+  --j-serif: var(--font-ui);
 
   position: relative;
   display: flex;
@@ -41,9 +46,10 @@
   overflow: hidden;
   background: var(--j-paper);
   color: var(--j-ink);
-  border-top: 5px solid var(--j-top);
-  border-radius: var(--radius-md);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--color-border-subtle);
+  border-top: 4px solid var(--j-top);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elevation-arena);
   font-family: var(--font-ui);
 }
 
@@ -57,74 +63,46 @@
   border-radius: 0;
 }
 
-:global([data-theme="light"]) .paper {
-  --j-paper: #f8f3e8;
-  --j-ink: #1c1a16;
-  --j-soft: #5a554b;
-  --j-rule: rgba(28, 26, 22, 0.32);
-  --j-hair: rgba(28, 26, 22, 0.14);
-  --j-accent: #b4470c;
-  --j-orn: #b4470c;
-  --j-top: #b4470c;
-  --j-btn: #b4470c;
-  --j-btn-ink: #fff;
-  --j-up: #1b7a48;
-  --j-down: #b3261e;
-}
-
-/* Christmas : vert profond, rouge, doré, discret. */
+/* Christmas : sapin, rouge et doré en touches, sur le papier de l'appli. */
 .paper[data-journal-theme="christmas"] {
-  --j-paper: #0e1a15;
-  --j-accent: #ee776d;
+  --j-top: #c6372f;
   --j-orn: #d9b65a;
-  --j-top: #d9b65a;
-  --j-btn: #c6372f;
-  --j-btn-ink: #fff;
-  --j-rule: rgba(217, 182, 90, 0.4);
-  border-image: none;
+  --j-accent: #ee776d;
+  --j-head-rule: rgba(217, 182, 90, 0.45);
+  /* Bande rouge et verte à la place du filet uni du haut. */
+  border-top-width: 0;
+  padding-top: 4px;
+  background:
+    repeating-linear-gradient(90deg, #c6372f 0 18px, #2f8f5b 18px 36px) top / 100% 4px no-repeat,
+    var(--j-paper);
 }
 :global([data-theme="light"]) .paper[data-journal-theme="christmas"] {
-  --j-paper: #f6f1e4;
-  --j-accent: #a3262a;
   --j-orn: #9a7a1c;
-  --j-top: #1f5a3d;
-  --j-btn: #a3262a;
-  --j-btn-ink: #fff;
-  --j-rule: rgba(31, 90, 61, 0.45);
+  --j-accent: #a3262a;
+  --j-head-rule: rgba(31, 90, 61, 0.4);
 }
 
 .paper[data-journal-theme="nba_cup"] {
-  --j-paper: #121a2b;
-  --j-accent: #7fb0ff;
-  --j-orn: #f0b429;
   --j-top: #f0b429;
-  --j-btn: #2f6fe0;
-  --j-btn-ink: #fff;
+  --j-orn: #f0b429;
+  --j-accent: #7fb0ff;
+  --j-head-rule: rgba(240, 180, 41, 0.4);
 }
 :global([data-theme="light"]) .paper[data-journal-theme="nba_cup"] {
-  --j-paper: #f4f5f8;
-  --j-accent: #1f4fb8;
-  --j-orn: #a86d00;
   --j-top: #1f4fb8;
-  --j-btn: #1f4fb8;
-  --j-btn-ink: #fff;
+  --j-orn: #a86d00;
+  --j-accent: #1f4fb8;
+  --j-head-rule: rgba(31, 79, 184, 0.35);
 }
 
 .paper[data-journal-theme="playoffs"] {
-  --j-paper: #14161a;
-  --j-accent: #f2b632;
-  --j-orn: #e0314f;
   --j-top: #c8102e;
-  --j-btn: #f2b632;
-  --j-btn-ink: #1a1400;
+  --j-orn: var(--color-champion);
+  --j-accent: var(--color-champion);
 }
 :global([data-theme="light"]) .paper[data-journal-theme="playoffs"] {
-  --j-paper: #f6f3ee;
-  --j-accent: #8e1b2d;
   --j-orn: #8e1b2d;
-  --j-top: #1c1a16;
-  --j-btn: #8e1b2d;
-  --j-btn-ink: #fff;
+  --j-accent: #8e1b2d;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -142,7 +120,7 @@
 /* ── En-tête fixe ───────────────────────────────────────────────────────── */
 .head {
   flex: none;
-  border-bottom: 1px solid var(--j-rule);
+  border-bottom: 1px solid var(--j-head-rule);
 }
 
 .nameplate {
@@ -261,9 +239,9 @@
 .deck {
   margin: 0 0 var(--space-3);
   font-family: var(--j-serif);
-  font-size: 1.08rem;
-  font-style: italic;
-  line-height: 1.4;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-normal);
   color: var(--j-soft);
   overflow-wrap: anywhere;
 }
@@ -295,8 +273,8 @@
   margin: 0 0 var(--space-3);
   max-width: 68ch;
   font-family: var(--j-serif);
-  font-size: 1.02rem;
-  line-height: 1.62;
+  font-size: var(--font-size-base);
+  line-height: 1.6;
   overflow-wrap: anywhere;
   hyphens: auto;
 }
@@ -304,9 +282,9 @@
 .closing {
   margin: var(--space-3) 0;
   font-family: var(--j-serif);
-  font-size: 1.02rem;
-  font-style: italic;
-  line-height: 1.5;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-normal);
   overflow-wrap: anywhere;
 }
 

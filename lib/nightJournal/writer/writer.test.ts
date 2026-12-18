@@ -378,3 +378,14 @@ describe("fournisseur Anthropic", () => {
     vi.unstubAllEnvs();
   });
 });
+
+describe("paquet « Ma nuit » : rang", () => {
+  it("nomme le total de points sans ambiguïté (pas de « sur N »)", async () => {
+    const { buildPersonalPacket } = await import("./anonymize");
+    const facts = makeFacts();
+    const id = Object.keys(facts.joueurs).find((k) => facts.joueurs[k].rang)!;
+    const { packet } = buildPersonalPacket(facts, [id], [], buildCodeBook(facts));
+    const r = facts.joueurs[id].rang!;
+    expect((packet as { joueurs: { rang: unknown }[] }).joueurs[0].rang).toEqual({ position: r.rang, ex_aequo: r.exAequo, total_points_competition: r.total });
+  });
+});
