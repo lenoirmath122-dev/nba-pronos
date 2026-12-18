@@ -4,12 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useIsValidatedDialogOpen } from "@/components/ui/ValidatedDialog";
 import { useIsGuidedTourOpen, useIsOnboardingGuideOpen, useSetNightJournalPhase } from "@/components/weeklyPopup/WeeklyPopupProvider";
 import { NightJournalPopup } from "./NightJournalPopup";
-import { sampleSource } from "./sampleSource";
+import { rpcSource } from "./rpcSource";
 import type { NightJournalPayload, NightJournalSource } from "./types";
 
 // Popup « Le Journal de la nuit » : passe en premier parmi les popups
 // éditoriales (WeeklyPopupProvider) et remplace la popup « depuis ta dernière
-// visite ». Source de données injectable : exemple aujourd'hui, RPC au Lot 1c.
+// visite ». Source de données injectable : RPC `current_night_journal` par défaut (Lot 1c), exemple (`sampleSource`) pour l'aperçu et les tests.
 // Désactivé par défaut (`enabled`, piloté par NIGHT_JOURNAL_ENABLED côté serveur).
 //
 // Une fois fermé (quelle que soit la voie), le Journal ne revient pas dans la
@@ -38,7 +38,7 @@ function seenThisSession(p: NightJournalPayload): boolean {
   }
 }
 
-export function NightJournalWatcher({ enabled, source = sampleSource }: { enabled: boolean; source?: NightJournalSource }) {
+export function NightJournalWatcher({ enabled, source = rpcSource }: { enabled: boolean; source?: NightJournalSource }) {
   const [pending, setPending] = useState<NightJournalPayload | null>(null);
   const setPhase = useSetNightJournalPhase();
   const validatedDialogOpen = useIsValidatedDialogOpen();

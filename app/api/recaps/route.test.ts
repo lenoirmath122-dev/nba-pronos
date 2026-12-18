@@ -25,6 +25,12 @@ vi.mock("@/lib/weeklyPopup/ensure", () => ({
   ensureWeeklyPopupDraft: (...a: unknown[]) => ensureWeeklyPopupDraft(...a),
 }));
 
+// Journal de la nuit : testé dans lib/nightJournal/ensure.test.ts ; ici on ne
+// vérifie que sa place dans la réponse (after() exige un contexte de requête).
+vi.mock("@/lib/nightJournal/ensure", () => ({
+  ensureNightJournal: () => ({ action: "none", recapDate: "2026-10-26", reason: "journal désactivé" }),
+}));
+
 import { GET } from "./route";
 
 const req = (qs = "") => new Request(`http://localhost/api/recaps${qs}`);
@@ -76,6 +82,7 @@ describe("GET /api/recaps", () => {
       weekly: { frozen: false, skipped: "classement hebdo désactivé" },
       weekName: { renamed: false, skipped: "nom inchangé ou format non reconnu" },
       popup: { action: "none", weekEnd: "2026-10-26", reason: "popup désactivée" },
+      journal: { action: "none", recapDate: "2026-10-26", reason: "journal désactivé" },
       recaps: { notified: 1, candidates: 1 },
     });
   });

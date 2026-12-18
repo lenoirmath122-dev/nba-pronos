@@ -6,6 +6,7 @@ import { runWeeklyFreeze } from "@/lib/weekly/freezeWeek";
 import { runCompetitionWeekName } from "@/lib/weekly/competitionName";
 import { deadlineFrom } from "@/lib/weeklyPopup/config";
 import { ensureWeeklyPopupDraft } from "@/lib/weeklyPopup/ensure";
+import { ensureNightJournal } from "@/lib/nightJournal/ensure";
 
 // Cette route fige aussi le snapshot du classement (une fois par jour, après
 // 10h Paris, jamais réécrit). Crons Vercel à 8h, 9h, 10h et 11h UTC : 10h Paris
@@ -94,6 +95,17 @@ async function handle(request: Request): Promise<Response> {
         error: error instanceof Error ? error.message : "Erreur inconnue.",
       }),
     );
+    // Journal de la nuit (Lot 1c) : généré dans after() à partir de l'heure
+    // d'envoi du récap (RECAP_SEND_HOUR), pour tous les joueurs (recap_enabled
+    // ne gouverne que la notification). Sans effet tant que
+    // `competitions.night_journal` est faux ; ne lève jamais.
+    const journal = (() => {
+      try {
+        return ensureNightJournal(now, { force });
+      } catch (error) {
+        return { action: "none" as const, error: error instanceof Error ? error.message : "Erreur inconnue." };
+      }
+    })();
     const recaps = await runRecaps(now, { force, onlyUserId }).then(
       (value) => ({ ok: true as const, value }),
       (error: unknown) => ({
@@ -107,6 +119,7 @@ async function handle(request: Request): Promise<Response> {
       weekly: weekly.ok ? weekly.value : { error: weekly.error },
       weekName: weekName.ok ? weekName.value : { error: weekName.error },
       popup: popup.ok ? popup.value : { error: popup.error },
+      journal,
       recaps: recaps.ok ? recaps.value : { error: recaps.error },
     };
     return NextResponse.json(body, {
