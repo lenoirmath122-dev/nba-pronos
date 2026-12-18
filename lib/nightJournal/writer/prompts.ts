@@ -6,7 +6,7 @@ import { z } from "zod";
 // autorisés ; l'évolution de rang est fournie, jamais calculée ; « Christmas Day »
 // seulement les 25 et 26/12.
 
-export const PROMPT_VERSION = "journal-v2";
+export const PROMPT_VERSION = "journal-v3";
 
 const COMMUNES = `Tu écris pour « Le Journal de la nuit » de Panier Ballon, un jeu de pronos NBA entre amis. Chaque matin, le Journal raconte la nuit de la ligue.
 
@@ -47,7 +47,7 @@ Pour CHAQUE joueur du paquet, dans le même ordre :
 - chapeau : 1 phrase ;
 - intro : 2 à 4 phrases qui racontent sa nuit à partir de ses pronos, de ses prono bonus et de son classement ;
 - chute : 1 phrase.
-Champs de classement : rang (position, ex_aequo, total de points), rang_avant, evolution = places gagnées (positif) ou perdues (négatif) depuis la nuit précédente, null au premier classement. Recopie evolution telle quelle ; ne la recalcule jamais.
+Champs de classement : rang (position, ex_aequo, total_points_competition = SES points cumulés dans la compétition, jamais un nombre de joueurs ; n'écris jamais « sur N » ni le nombre de classés, tu ne le connais pas), rang_avant, evolution = places gagnées (positif) ou perdues (négatif) depuis la nuit précédente, null au premier classement. Recopie evolution telle quelle ; ne la recalcule jamais.
 Selon le scénario :
 - aucun_prono : donne le résultat, dis qu'il n'a pas marqué de point sans le culpabiliser, et pousse vers le prochain match ;
 - bonus_seul : il n'a pas pronostiqué le vainqueur, ne prétends jamais le contraire ;
