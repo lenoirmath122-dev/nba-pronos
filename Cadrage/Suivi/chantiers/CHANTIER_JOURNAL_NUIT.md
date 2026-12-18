@@ -135,6 +135,15 @@ Migration `20261223100000_night_journal.sql` (**NON appliquée** : à pousser pa
 - Aucun appel IA réel.
 - Revue opus (migration) : 6 points corrigés (réservation limitée aux statuts non publiés, interrupteur `night_journal` appliqué à la RPC, joueurs non actifs absents de `names`, `autoShow` bornée par `expires_at`, `attempts` dans la purge, thème validé).
 
+## 6septies. Publication commune et partage des Lots 3 / 4 (18/12/2026)
+
+`lib/nightJournal/publish.ts` (PR à part, à ne modifier que dans une PR dédiée) : seul point d'écriture du statut d'une édition déjà générée. `planTransition` (pur) + `applyEditionTransition` (mise à jour conditionnelle sur le statut lu, `conflict` sinon), `publishEdition`, `publishDueEditions` (cron). Table : publish DRAFT|SCHEDULED|BLOCKED(force) → PUBLISHED ; schedule DRAFT|BLOCKED(force) → SCHEDULED ; unschedule SCHEDULED → DRAFT ; unpublish PUBLISHED → DRAFT (vues gardées) ; archive → ARCHIVED. La génération garde GENERATING → DRAFT|BLOCKED|PUBLISHED et SUPERSEDED.
+
+Partage des fichiers (sessions parallèles) :
+- **Lot 3 (admin)** : `app/admin/journal/**` (hors `apercu` existant, réutilisable), `lib/nightJournal/admin/**`, actions serveur admin, édition du contenu et des verrous, régénération (dépublier d'abord), réglage `autoPublish` et `competitions.night_journal` / `theme_key`, statistiques de lecture.
+- **Lot 4 (notification)** : `lib/recaps/**`, `app/api/recaps/route.ts`, `lib/nightJournal/ensure.ts`, gabarit e-mail RESULT, appel de `publishDueEditions`, règle de publication automatique dans `generate.ts` (et ses réglages éventuels dans `parseNightJournalSettings`), séquencement génération → envoi, alerte admin.
+- Migration : chacun la sienne si besoin, timestamps distincts (Lot 3 : `20261223110000`, Lot 4 : `20261223120000`), poussées par Claude au merge.
+
 ## 6. Risques et décisions à valider
 
 1. **Heure** : le push de récap part à **11h** Paris depuis ce matin (`RECAP_SEND_HOUR = 11`), la spec dit 10h. Garder 11h ?
