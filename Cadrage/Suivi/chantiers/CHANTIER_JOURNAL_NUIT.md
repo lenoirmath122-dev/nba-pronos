@@ -1,7 +1,7 @@
 # Chantier — Le Journal de la nuit (Lot 0 : audit et plan, 18/12/2026)
 
 Spec source : Google Drive `spec-journal-nuit-claude-code.md` + `exemple-journal-nuit-2026-12-18.md` (18/12/2026).
-Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR 370), contrat partagé (PR 371), Lot 1b fait (PR 372), Lot 2 fait (PR 373). Lot 1c en cours** : rien migré, rien déployé.
+Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR 370), contrat partagé (PR 371), Lot 1b fait (PR 372), Lot 2 fait (PR 373). Lot 1c fait (PR à merger, migration NON appliquée)** : rien migré, rien déployé.
 
 ## 1. Existant réutilisable
 
@@ -113,6 +113,27 @@ Comportement : une relance sur JSON/schéma invalide ou erreur réseau ; texte r
 - Tests de composants : ajout de `jsdom`, `@testing-library/react`, `@testing-library/dom` (devDependencies) ; environnement jsdom par docblock `// @vitest-environment jsdom`.
 - Le Journal attend « Pari validé », visite guidée et guide d'arrivée ; il passe avant NBA/Xmas Cup, hebdo, récap, badges.
 - Pas de relecture du Journal au retour au premier plan (un seul chargement par montage), à voir au Lot 1c.
+
+
+## 6sexies. Lot 1c — migration + génération, réalisé (18/12/2026)
+
+Migration `20261223100000_night_journal.sql` (**NON appliquée** : à pousser par Mathieu avec `npx supabase db push --remote`, puis vérifier `migration list --remote`). Code : `lib/nightJournal/{load,generate,ensure,view}.ts`, `lib/actions/night-journal.ts`, `components/nightJournal/rpcSource.ts`, branchement dans `app/api/recaps/route.ts` (`ensureNightJournal` dans `after()`).
+
+- **Base** : `competitions.theme_key / night_journal / night_journal_settings` ; `night_journal_editions` (index unique partiel = une édition courante par `(competition_id, recap_date)`), `night_journal_user_editions`, `night_journal_views` ; RLS lecture admin (vues : soi-même) sans policy d'écriture ; RPC `night_journal_reserve` (service_role, atomique, version + SUPERSEDED), `current_night_journal` et `mark_night_journal_seen` (authenticated) ; `delete_account_data` purge vues, éditions perso, jetons et faits.
+- **Chargement** : départage identique à l'appli (`assignRanks` : total, bons vainqueurs, écarts exacts, bracket) ; `subjectInMatch` faux seulement pour la résolution « joueur absent de la feuille ». Le bracket de l'« avant » vient de `user_scores` (les snapshots ne le stockent pas).
+- **Génération** : idempotente, régénération = nouvelle version (l'ancienne en SUPERSEDED, verrous passés au rédacteur, `hidden` repris), édition bloquée = `BLOCKED` sans appel IA, brouillon par défaut (`night_journal_settings.autoPublish`), ne lève jamais. Échec : nouvelle nuit → ligne supprimée (retry au passage suivant) ; régénération → `BLOCKED` avec avertissement. Le paquet de faits stocké a ses pseudos remplacés par des jetons.
+- **Activation** : exige `competitions.night_journal = true` (SQL tant que l'admin du Lot 3 n'existe pas) **et** `NIGHT_JOURNAL_ENABLED=1` (côté joueur).
+
+Écarts et points pour la suite :
+- `night_journal_user_editions.content` est un jsonb (`PersonalEdition`) au lieu des colonnes headline/deck/… du §3.4.
+- Pas de colonnes `provider`/`billing_tier` dans `ai_usage_logs` (Gemini abandonné, §6bis).
+- `after()` : la génération part après la réponse, donc après l'envoi du récap ; le Lot 4 (lien notification → Journal) devra séquencer.
+- `autoShow` : fenêtre de 48 h codée dans la RPC.
+- Régénérer une édition déjà PUBLISHED est refusé (à gérer au Lot 3 : dépublier d'abord).
+- Relecture au retour au premier plan non faite.
+- SQL **jamais exécuté** (pas de Docker ni de base locale, accord de Mathieu requis) : les tests Vitest utilisent un client Supabase simulé (`fakeSupabase.ts`) ; la RPC de réservation y est répliquée en JS. Premier vrai passage : sur la base après `db push`.
+- Aucun appel IA réel.
+- Revue opus (migration) : 6 points corrigés (réservation limitée aux statuts non publiés, interrupteur `night_journal` appliqué à la RPC, joueurs non actifs absents de `names`, `autoShow` bornée par `expires_at`, `attempts` dans la purge, thème validé).
 
 ## 6. Risques et décisions à valider
 

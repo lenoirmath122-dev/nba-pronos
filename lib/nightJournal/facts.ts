@@ -33,15 +33,23 @@ function margin(m: NightMatch): number | null {
   return m.homeScore == null || m.awayScore == null ? null : Math.abs(m.homeScore - m.awayScore);
 }
 
-/** Rangs « compétition » sur les seuls totaux (1, 1, 3), via assignRanks. */
+/** Rangs « compétition » (1, 1, 3) avec le départage du classement de l'appli
+ *  (assignRanks : total, bons vainqueurs, écarts exacts, bracket). Sans champs
+ *  de départage, seul le total compte. `tied` = autre joueur à égalité complète. */
 export function rankByTotal(rows: StandingRow[]): Map<string, { rank: number; total: number; tied: boolean }> {
-  const ranks = assignRanks(
-    rows.map((r) => ({ user_id: r.playerId, total_points: r.total, correct_match_winners: 0, exact_margins: 0, bracket_points: 0 })),
-  );
+  const rankable = rows.map((r) => ({
+    user_id: r.playerId,
+    total_points: r.total,
+    correct_match_winners: r.correctMatchWinners ?? 0,
+    exact_margins: r.exactMargins ?? 0,
+    bracket_points: r.bracketPoints ?? 0,
+  }));
+  const ranks = assignRanks(rankable);
+  const key = (r: (typeof rankable)[number]) => `${r.total_points}|${r.correct_match_winners}|${r.exact_margins}|${r.bracket_points}`;
+  const sizes = new Map<string, number>();
+  for (const r of rankable) sizes.set(key(r), (sizes.get(key(r)) ?? 0) + 1);
   const out = new Map<string, { rank: number; total: number; tied: boolean }>();
-  for (const r of rows) {
-    out.set(r.playerId, { rank: ranks.get(r.playerId)!, total: r.total, tied: rows.filter((x) => x.total === r.total).length > 1 });
-  }
+  for (const r of rankable) out.set(r.user_id, { rank: ranks.get(r.user_id)!, total: r.total_points, tied: (sizes.get(key(r)) ?? 0) > 1 });
   return out;
 }
 

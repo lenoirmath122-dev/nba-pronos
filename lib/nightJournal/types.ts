@@ -56,7 +56,16 @@ export type NightBet = {
 
 export type NightCompetitionBonus = { playerId: string; label: string; pointsAwarded: number };
 
-export type StandingRow = { playerId: string; total: number };
+/** Ligne de classement. Les trois champs de départage sont ceux du classement de
+ *  l'appli (lib/scoring/ranking.ts : bons vainqueurs, écarts exacts, bracket) ;
+ *  absents = 0 (rang sur le seul total, comme au Lot 1a). */
+export type StandingRow = {
+  playerId: string;
+  total: number;
+  correctMatchWinners?: number;
+  exactMargins?: number;
+  bracketPoints?: number;
+};
 
 export type NightInput = {
   nightId: string;
