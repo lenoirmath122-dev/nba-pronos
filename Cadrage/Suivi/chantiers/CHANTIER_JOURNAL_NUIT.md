@@ -1,7 +1,7 @@
 # Chantier — Le Journal de la nuit (Lot 0 : audit et plan, 18/12/2026)
 
 Spec source : Google Drive `spec-journal-nuit-claude-code.md` + `exemple-journal-nuit-2026-12-18.md` (18/12/2026).
-Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR 370), contrat partagé (PR 371), Lot 1b fait (PR 372), Lot 2 fait (PR 373). Lot 1c fait (PR à merger, migration NON appliquée)** : rien migré, rien déployé.
+Statut : **Lot 0 validé (18/12/2026). Lot 1a fait (PR 370), contrat partagé (PR 371), Lot 1b fait (PR 372), Lot 2 fait (PR 373), Lot 3 fait (PR à merger). Lot 1c fait (PR à merger, migration NON appliquée)** : rien migré, rien déployé.
 
 ## 1. Existant réutilisable
 
@@ -143,6 +143,15 @@ Partage des fichiers (sessions parallèles) :
 - **Lot 3 (admin)** : `app/admin/journal/**` (hors `apercu` existant, réutilisable), `lib/nightJournal/admin/**`, actions serveur admin, édition du contenu et des verrous, régénération (dépublier d'abord), réglage `autoPublish` et `competitions.night_journal` / `theme_key`, statistiques de lecture.
 - **Lot 4 (notification)** : `lib/recaps/**`, `app/api/recaps/route.ts`, `lib/nightJournal/ensure.ts`, gabarit e-mail RESULT, appel de `publishDueEditions`, règle de publication automatique dans `generate.ts` (et ses réglages éventuels dans `parseNightJournalSettings`), séquencement génération → envoi, alerte admin.
 - Migration : chacun la sienne si besoin, timestamps distincts (Lot 3 : `20261223110000`, Lot 4 : `20261223120000`), poussées par Claude au merge.
+
+## 6octies. Lot 3 — admin `/admin/journal`, réalisé (18/12/2026)
+
+`app/(admin)/admin/journal/page.tsx` (liste + réglages) et `[editionId]/page.tsx` (détail : statut, avertissements lisibles, actions, aperçu joueur, éditeur, lecture) ; `lib/nightJournal/admin/{edit,settings,present,queries}.ts` ; `lib/actions/admin-night-journal.ts` (`saveNightJournalEdit`, `transitionNightJournalEdition`, `regenerateNightJournal`, `saveNightJournalSettings`) ; `components/admin/nightJournal/*`. Lien dans la rubrique Jeu (`lib/admin/navigation.ts`). Aucune migration, `publish.ts` / `generate.ts` / fichiers du Lot 4 non touchés.
+
+- Retouche : écrit dans `content` (jamais `generated_content`), pseudos `@pseudo` retokenisés, champ retouché → `lockedFields` / rubrique `locked` + `source: "manual"`. Masquer et réordonner ne verrouillent pas (le rédacteur reprend `hidden` ; l'ordre est celui du JSON, une régénération le recalcule). Éditable : DRAFT, BLOCKED, SCHEDULED, PUBLISHED (confirmation si publiée). Le mot de Mathieu n'a pas de verrou (déjà conservé par le rédacteur).
+- Actions : toutes via `applyEditionTransition` ; publier une bloquée = case « relue » + `force`. Régénérer : confirmation côté interface ET paramètre `confirmed` côté serveur, refusée si PUBLISHED/SCHEDULED, limitée à la compétition active et à DRAFT/BLOCKED. Réglages : fusion du jsonb (seul `autoPublish` écrit).
+- Audit : `NIGHT_JOURNAL_EDIT | PUBLISH | SCHEDULE | UNSCHEDULE | UNPUBLISH | ARCHIVE | REGENERATE | SETTINGS` (codes et compteurs, jamais de texte).
+- Écarts : l'aperçu montre les textes ENREGISTRÉS (pas les retouches non sauvegardées) ; « Ma nuit » n'est pas éditable (texte IA/gabarit par joueur, hors périmètre) ; la source des vues est celle de la première ouverture ; pas de vérification visuelle dans le navigateur (pas de base locale ni de connexion admin) ; pas de test de composants React du Lot 3.
 
 ## 6. Risques et décisions à valider
 
