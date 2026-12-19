@@ -8,7 +8,7 @@ export const U2 = "a0000000-0000-4000-8000-000000000002";
 export const U3 = "a0000000-0000-4000-8000-000000000003";
 export const U_TEST = "a0000000-0000-4000-8000-000000000009";
 export const RECAP_DATE = "2026-12-18";
-/** Un instant après 11h Paris le 18/12/2026 (hiver : UTC+1). */
+/** Un instant après 10h Paris le 18/12/2026 (hiver : UTC+1). */
 export const NOW_MS = Date.parse("2026-12-18T10:30:00.000Z");
 
 export const TEAMS = [
@@ -45,7 +45,7 @@ export function nightDb(over: Partial<{ nightJournal: boolean; settings: unknown
     matches: [
       { id: "m1", competition_id: COMP, status: "FINISHED", home_team_id: "BOS", away_team_id: "NYK", home_score: 112, away_score: 104, went_to_ot: false, quarter_scores: null, scheduled_at: "2026-12-18T01:00:00.000Z" },
       { id: "m2", competition_id: COMP, status: "FINISHED", home_team_id: "LAL", away_team_id: "GSW", home_score: 100, away_score: 110, went_to_ot: false, quarter_scores: { homeTeam: [25, 25, 25, 25], awayTeam: [30, 30, 25, 25] }, scheduled_at: "2026-12-18T03:30:00.000Z" },
-      // Hors fenêtre : la veille, et le soir même (après 10h).
+      // Hors fenêtre : la veille, et le soir même (après 9h).
       { id: "m0", competition_id: COMP, status: "FINISHED", home_team_id: "BOS", away_team_id: "LAL", home_score: 90, away_score: 80, went_to_ot: false, quarter_scores: null, scheduled_at: "2026-12-17T01:00:00.000Z" },
     ],
     teams: TEAMS,

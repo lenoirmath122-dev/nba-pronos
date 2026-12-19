@@ -413,7 +413,7 @@ function describeFreeze(result: WeeklyFreezeResult): FreezeWeekActionResult {
 
 // Bouton « Figer la semaine » (classement hebdo, lot 1) : complète le cron
 // (idempotent, même fonction). Prend d'abord le snapshot du jour si besoin (la
-// garde des 10h reste active : avant 10h Paris, rien n'est figé). L'envoi du
+// garde des 10h reste active : avant 9h Paris, rien n'est figé). L'envoi du
 // récap hebdo n'en fait PAS partie : geste séparé, `sendWeeklyRecap`.
 export async function freezeWeeklyRanking(): Promise<FreezeWeekActionResult> {
   // Début de l'action : la durée maximale de la page (300 s) compte depuis ici.

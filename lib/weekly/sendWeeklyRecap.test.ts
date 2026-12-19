@@ -103,7 +103,7 @@ vi.mock("@/lib/push/send", () => ({
 
 import { runWeeklyRecapSend } from "./sendWeeklyRecap";
 
-const MONDAY_26 = Date.parse("2026-10-26T09:00:00Z"); // 10h Paris (CET)
+const MONDAY_26 = Date.parse("2026-10-26T09:00:00Z"); // 10h Paris (CET), après la fin de la nuit (9h)
 
 const snap = (user_id: string, total_points: number) => ({
   user_id,

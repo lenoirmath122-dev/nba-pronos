@@ -15,14 +15,14 @@ const row = (user_id: string, total_points: number, cw: number | null = 0, em: n
 });
 
 describe("weekEndFor", () => {
-  it("lundi à 10h Paris pile ferme la semaine, avant 10h non", () => {
-    expect(weekEndFor(Date.parse("2026-10-19T08:00:00Z"))).toBe("2026-10-19"); // 10h CEST
-    expect(weekEndFor(Date.parse("2026-10-19T07:59:00Z"))).toBe("2026-10-12");
+  it("lundi à 9h Paris pile ferme la semaine, avant 9h non", () => {
+    expect(weekEndFor(Date.parse("2026-10-19T07:00:00Z"))).toBe("2026-10-19"); // 9h CEST
+    expect(weekEndFor(Date.parse("2026-10-19T06:59:00Z"))).toBe("2026-10-12");
   });
 
   it("traverse le changement d'heure du 25/10", () => {
-    expect(weekEndFor(Date.parse("2026-10-26T08:30:00Z"))).toBe("2026-10-19"); // 9h30 CET
-    expect(weekEndFor(Date.parse("2026-10-26T09:00:00Z"))).toBe("2026-10-26"); // 10h CET
+    expect(weekEndFor(Date.parse("2026-10-26T07:30:00Z"))).toBe("2026-10-19"); // 8h30 CET
+    expect(weekEndFor(Date.parse("2026-10-26T08:00:00Z"))).toBe("2026-10-26"); // 9h CET
     expect(weekEndFor(Date.parse("2026-10-25T23:30:00Z"))).toBe("2026-10-19"); // lundi 0h30 Paris
   });
 

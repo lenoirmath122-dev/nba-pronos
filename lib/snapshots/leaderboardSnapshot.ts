@@ -9,7 +9,7 @@ import { recapBoundaryIso } from "@/lib/recaps/period";
 //
 // FIGÉ : une fois la ligne du jour écrite, elle n'est plus jamais modifiée
 // (le lot 1 du classement hebdo calcule « snapshot du lundi n − snapshot du
-// lundi n-1 »). Pris au premier passage après 10h Paris, pas avant ; le
+// lundi n-1 »). Pris au premier passage après 9h Paris, pas avant ; le
 // déclenchement vient du cron Vercel de /api/recaps, la route
 // /api/snapshots/leaderboard servant au secours manuel.
 
@@ -17,8 +17,8 @@ const LATE_AFTER_MS = 3 * 60 * 60 * 1000;
 
 export type LeaderboardSnapshotResult = {
   snapshotted: number;
-  skipped?: "avant 10h" | "déjà figé" | "aucune compétition active" | "aucun score";
-  /** Figé plus de 3 h après 10h Paris : à signaler, pas bloquant. */
+  skipped?: "avant 9h" | "déjà figé" | "aucune compétition active" | "aucun score";
+  /** Figé plus de 3 h après 9h Paris : à signaler, pas bloquant. */
   late?: boolean;
 };
 
@@ -29,10 +29,10 @@ export async function runLeaderboardSnapshot(
   const date = parisDateKey(nowMs);
   const boundaryMs = Date.parse(recapBoundaryIso(date));
 
-  // `force` ne lève que la garde des 10h, jamais le « déjà figé ». Attention :
-  // forcer avant 10h fige le jour trop tôt, sans retour sauf DELETE à la main.
+  // `force` ne lève que la garde des 9h, jamais le « déjà figé ». Attention :
+  // forcer avant 9h fige le jour trop tôt, sans retour sauf DELETE à la main.
   if (!options.force && nowMs < boundaryMs) {
-    return { snapshotted: 0, skipped: "avant 10h" };
+    return { snapshotted: 0, skipped: "avant 9h" };
   }
 
   const supabase = getServiceClient();

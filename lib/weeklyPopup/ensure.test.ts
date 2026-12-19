@@ -3,10 +3,10 @@ import { ensureWeeklyPopupDraft, reserveRegeneration } from "./ensure";
 import { fakeClient, hasFilter, type Call, type Reply } from "./testSupabase";
 
 // Lundi 26/10/2026 : 10h Paris = 09:00Z (heure d'hiver).
-const MONDAY_0900Z = Date.parse("2026-10-26T09:00:00Z");
-const MONDAY_0800Z = Date.parse("2026-10-26T08:00:00Z");
+const MONDAY_BOUNDARY = Date.parse("2026-10-26T08:00:00Z");
+const MONDAY_BEFORE = Date.parse("2026-10-26T07:00:00Z");
 const WEDNESDAY = Date.parse("2026-10-28T12:00:00Z");
-const DEADLINE = MONDAY_0900Z + 270_000;
+const DEADLINE = MONDAY_BOUNDARY + 270_000;
 
 type World = {
   competition?: { id: string; weekly_ranking: boolean; weekly_popup: boolean } | null;
@@ -52,26 +52,26 @@ const ensure = (nowMs: number, deps: ReturnType<typeof setup>["deps"], trigger: 
 describe("ensureWeeklyPopupDraft : pas de génération", () => {
   it("aucune compétition active", async () => {
     const s = setup({ competition: null });
-    expect(await ensure(MONDAY_0900Z, s.deps)).toMatchObject({ action: "none", reason: "aucune compétition active" });
+    expect(await ensure(MONDAY_BOUNDARY, s.deps)).toMatchObject({ action: "none", reason: "aucune compétition active" });
   });
   it("popup désactivée", async () => {
     const s = setup({ competition: { id: "comp", weekly_ranking: true, weekly_popup: false } });
-    expect(await ensure(MONDAY_0900Z, s.deps)).toMatchObject({ reason: "popup désactivée" });
+    expect(await ensure(MONDAY_BOUNDARY, s.deps)).toMatchObject({ reason: "popup désactivée" });
   });
   it("semaine non figée", async () => {
     const s = setup({ frozen: false });
-    expect(await ensure(MONDAY_0900Z, s.deps)).toMatchObject({ reason: "semaine non figée" });
+    expect(await ensure(MONDAY_BOUNDARY, s.deps)).toMatchObject({ reason: "semaine non figée" });
   });
   it.each(["READY", "DOUBTFUL", "PUBLISHED", "SKIPPED", "RETRACTED"])("ligne %s : rien", async (status) => {
     const s = setup({ popup: { id: "popup-1", status, generation_id: "g", generation_started_at: null } });
-    const r = await ensure(MONDAY_0900Z, s.deps);
+    const r = await ensure(MONDAY_BOUNDARY, s.deps);
     expect(r).toMatchObject({ action: "none", reason: "déjà générée", popupId: "popup-1" });
     expect(s.tasks).toHaveLength(0);
   });
   it("GENERATING de moins de 10 min : rien", async () => {
-    const started = new Date(MONDAY_0900Z - 5 * 60_000).toISOString();
+    const started = new Date(MONDAY_BOUNDARY - 5 * 60_000).toISOString();
     const s = setup({ popup: { id: "popup-1", status: "GENERATING", generation_id: "g", generation_started_at: started } });
-    expect(await ensure(MONDAY_0900Z, s.deps)).toMatchObject({ reason: "génération en cours" });
+    expect(await ensure(MONDAY_BOUNDARY, s.deps)).toMatchObject({ reason: "génération en cours" });
     expect(s.tasks).toHaveLength(0);
   });
 });
@@ -79,7 +79,7 @@ describe("ensureWeeklyPopupDraft : pas de génération", () => {
 describe("ensureWeeklyPopupDraft : génération", () => {
   it("ligne absente : réservation (upsert ignoreDuplicates) puis planification", async () => {
     const s = setup();
-    const r = await ensure(MONDAY_0900Z, s.deps);
+    const r = await ensure(MONDAY_BOUNDARY, s.deps);
     expect(r).toEqual({ action: "scheduled", weekEnd: "2026-10-26", popupId: "popup-new" });
     const upsert = s.calls.find((c) => c.op === "upsert")!;
     expect(upsert.upsertOptions).toEqual({ onConflict: "competition_id,week_end_date", ignoreDuplicates: true });
@@ -91,15 +91,15 @@ describe("ensureWeeklyPopupDraft : génération", () => {
 
   it("réservation concurrente (upsert vide) : pas de planification", async () => {
     const s = setup({ upsertRows: [] });
-    const r = await ensure(MONDAY_0900Z, s.deps);
+    const r = await ensure(MONDAY_BOUNDARY, s.deps);
     expect(r).toMatchObject({ action: "none", reason: "réservée par un autre passage" });
     expect(s.tasks).toHaveLength(0);
   });
 
   it("GENERATING de plus de 10 min : reprise avec un nouvel identifiant", async () => {
-    const started = new Date(MONDAY_0900Z - 11 * 60_000).toISOString();
+    const started = new Date(MONDAY_BOUNDARY - 11 * 60_000).toISOString();
     const s = setup({ popup: { id: "popup-1", status: "GENERATING", generation_id: "old", generation_started_at: started } });
-    const r = await ensure(MONDAY_0900Z, s.deps);
+    const r = await ensure(MONDAY_BOUNDARY, s.deps);
     expect(r).toMatchObject({ action: "scheduled", popupId: "popup-1" });
     const update = s.calls.find((c) => c.op === "update")!;
     expect(update.payload).toMatchObject({ generation_id: "gen-new", admin_notified_at: null });
@@ -107,9 +107,9 @@ describe("ensureWeeklyPopupDraft : génération", () => {
   });
 
   it("GENERATING périmé sans generation_id : filtre is.null, jamais eq.null", async () => {
-    const started = new Date(MONDAY_0900Z - 11 * 60_000).toISOString();
+    const started = new Date(MONDAY_BOUNDARY - 11 * 60_000).toISOString();
     const s = setup({ popup: { id: "popup-1", status: "GENERATING", generation_id: null, generation_started_at: started } });
-    const r = await ensure(MONDAY_0900Z, s.deps);
+    const r = await ensure(MONDAY_BOUNDARY, s.deps);
     expect(r.action).toBe("scheduled");
     const update = s.calls.find((c) => c.op === "update")!;
     expect(hasFilter(update, "or", "generation_id.is.null")).toBe(true);
@@ -118,19 +118,19 @@ describe("ensureWeeklyPopupDraft : génération", () => {
 
   it("GENERATING sans date de début : considéré périmé", async () => {
     const s = setup({ popup: { id: "popup-1", status: "GENERATING", generation_id: "old", generation_started_at: null } });
-    expect((await ensure(MONDAY_0900Z, s.deps)).action).toBe("scheduled");
+    expect((await ensure(MONDAY_BOUNDARY, s.deps)).action).toBe("scheduled");
   });
 
-  it("26/10 à 08:00Z (hiver) : la semaine close est encore celle du 19/10, plus de 36 h, rien", async () => {
+  it("26/10 à 07:00Z (hiver) : la semaine close est encore celle du 19/10, plus de 36 h, rien", async () => {
     const s = setup();
-    const r = await ensure(MONDAY_0800Z, s.deps);
+    const r = await ensure(MONDAY_BEFORE, s.deps);
     expect(r).toMatchObject({ action: "none", weekEnd: "2026-10-19", reason: "semaine trop ancienne" });
     expect(s.tasks).toHaveLength(0);
   });
 
   it("26/10 à 09:00Z : la semaine du 26/10 est générée", async () => {
     const s = setup();
-    expect((await ensure(MONDAY_0900Z, s.deps)).weekEnd).toBe("2026-10-26");
+    expect((await ensure(MONDAY_BOUNDARY, s.deps)).weekEnd).toBe("2026-10-26");
     expect(s.tasks).toHaveLength(1);
   });
 
@@ -151,14 +151,14 @@ describe("ensureWeeklyPopupDraft : génération", () => {
 
   it("erreur de lecture : lève avec l'indice de migration", async () => {
     const s = setup({ failTable: "weekly_popups" });
-    await expect(ensure(MONDAY_0900Z, s.deps)).rejects.toThrow(/migration 20261013090000 poussée \?/);
+    await expect(ensure(MONDAY_BOUNDARY, s.deps)).rejects.toThrow(/migration 20261013090000 poussée \?/);
   });
 });
 
 describe("reserveRegeneration", () => {
   it("READY, DOUBTFUL ou SKIPPED repassent à GENERATING", async () => {
     const { client, calls } = fakeClient(() => ({ data: [{ id: "p1" }] }));
-    const r = await reserveRegeneration("p1", MONDAY_0900Z, { client, newId: () => "gen-2" });
+    const r = await reserveRegeneration("p1", MONDAY_BOUNDARY, { client, newId: () => "gen-2" });
     expect(r).toEqual({ ok: true, generationId: "gen-2" });
     expect(hasFilter(calls[0], "in", "status", ["READY", "DOUBTFUL", "SKIPPED"])).toBe(true);
   });
@@ -166,7 +166,7 @@ describe("reserveRegeneration", () => {
   it("GENERATING périmé (y compris sans date) : repris par un filtre or", async () => {
     const replies = [{ data: [] }, { data: [{ id: "p1" }] }];
     const { client, calls } = fakeClient(() => replies.shift() ?? { data: [] });
-    const r = await reserveRegeneration("p1", MONDAY_0900Z, { client, newId: () => "gen-3" });
+    const r = await reserveRegeneration("p1", MONDAY_BOUNDARY, { client, newId: () => "gen-3" });
     expect(r).toEqual({ ok: true, generationId: "gen-3" });
     const stale = calls[1];
     expect(stale.filters.some(([op, column]) => op === "or" && String(column).includes("generation_started_at.is.null"))).toBe(true);
@@ -174,7 +174,7 @@ describe("reserveRegeneration", () => {
 
   it("PUBLISHED, RETRACTED ou génération récente : refusé", async () => {
     const { client } = fakeClient(() => ({ data: [] }));
-    const r = await reserveRegeneration("p1", MONDAY_0900Z, { client });
+    const r = await reserveRegeneration("p1", MONDAY_BOUNDARY, { client });
     expect(r.ok).toBe(false);
   });
 });

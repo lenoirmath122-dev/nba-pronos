@@ -192,7 +192,7 @@ describe("résultat du matin (RESULT)", () => {
 });
 
 describe("résultat du matin : attente du Journal de la nuit", () => {
-  const sendMs = Date.parse("2026-12-18T10:00:00.000Z"); // 11h Paris
+  const sendMs = Date.parse("2026-12-18T09:00:00.000Z"); // 10h Paris
   const windowEndMs = Date.parse("2026-12-18T11:00:00.000Z"); // 12h Paris
   const hold = (journal: "off" | "pending" | "none" | "ready", nowMs: number, over: { sendMs?: number } = {}) =>
     journalEmailHold({ journal, nowMs, sendMs: over.sendMs ?? sendMs, windowEndMs });

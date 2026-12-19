@@ -49,12 +49,12 @@ function handlerFor(options: {
 const row = (i: number) => ({ ...bet({ id: `b${i}`, user_id: U1 }), structured_threshold: "25", calculated_proba: "0.6" });
 
 describe("loadWeekData", () => {
-  it("fenêtre : lundi 10h Paris à lundi 10h Paris, heure d'été puis d'hiver", async () => {
+  it("fenêtre : lundi 9h Paris à lundi 9h Paris, heure d'été puis d'hiver", async () => {
     const { client, calls } = fakeClient(handlerFor({ settled: 1 }));
     const data = await loadWeekData("comp", WEEK_END, { client });
-    // 19/10 10h (CEST) = 08:00Z ; 26/10 10h (CET) = 09:00Z.
-    expect(Date.parse(data.startIso)).toBe(Date.parse("2026-10-19T08:00:00Z"));
-    expect(Date.parse(data.endIso)).toBe(Date.parse("2026-10-26T09:00:00Z"));
+    // 19/10 9h (CEST) = 07:00Z ; 26/10 9h (CET) = 08:00Z.
+    expect(Date.parse(data.startIso)).toBe(Date.parse("2026-10-19T07:00:00Z"));
+    expect(Date.parse(data.endIso)).toBe(Date.parse("2026-10-26T08:00:00Z"));
     const head = calls.find((c) => c.table === "bets" && c.head)!;
     expect(hasFilter(head, "gte", "resolved_at", data.startIso)).toBe(true);
   });

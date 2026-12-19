@@ -20,7 +20,7 @@ describe("ensureNightJournal", () => {
     return { tasks, generate, alert, run: (nowMs: number, force = false) => ensureNightJournal(nowMs, { force, deps }) };
   };
 
-  it("n'agit pas avant la fin de la nuit (10h Paris)", async () => {
+  it("n'agit pas avant la fin de la nuit (9h Paris)", async () => {
     const { run, tasks, generate } = setup();
     expect(await run(boundaryMs - 60_000)).toMatchObject({ action: "none", recapDate: DATE });
     expect(tasks).toHaveLength(0);

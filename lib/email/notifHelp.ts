@@ -83,9 +83,9 @@ export async function runNotifHelpWelcome(
   deps: Deps = {}
 ): Promise<NotifHelpResult> {
   const base: NotifHelpResult = { candidates: 0, sent: 0, failed: 0, ...(options.dryRun ? { dryRun: true } : {}) };
-  // Comme résultat et relance : pas avant 10h Paris.
+  // Comme résultat et relance : pas avant 9h Paris.
   if (!options.force && nowMs < Date.parse(recapBoundaryIso(parisDateKey(nowMs)))) {
-    return { ...base, skipped: "avant 10h (Paris)" };
+    return { ...base, skipped: "avant 9h (Paris)" };
   }
   const { client, send, address } = resolve(deps);
 

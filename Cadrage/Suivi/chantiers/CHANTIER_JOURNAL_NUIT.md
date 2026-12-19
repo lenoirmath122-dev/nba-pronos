@@ -183,3 +183,5 @@ Code : `lib/nightJournal/{ensure,generate,notice,notifyText,alert}.ts`, `lib/rec
 6. **Résolution tardive des bonus** : la VM importe la nuit (sondage toutes les 2 min jusqu'à 8h) mais certains bonus restent `VALIDATED` (non calculables) → mention « provisoire » ou attente selon réglage.
 7. **Coût** : Claude Sonnet 5.5 au tarif du code ≈ 0,02 $/appel ; plafond popup actuel 1 $/jour à étendre au Journal (call sites `journalLigue`, `journalPerso`).
 8. `recap_enabled` contrôle aujourd'hui le push ET le remplacement de l'e-mail : proposer qu'il ne pilote que la notification ; la popup reste visible (réglage profil à libeller).
+
+**18/12/2026 (soir) — Horaires avancés d'une heure** : fin de la nuit / génération du Journal à **9h** Paris (`RECAP_HOUR = 9`), push à **10h** (`RECAP_SEND_HOUR = 10`) ; Mathieu relit et publie entre 9h et 10h. Crons Vercel `/api/recaps` : 7h, 8h, 9h, 10h, 11h UTC. Timer VM `nba-refresh` : passage supplémentaire à 8h05 Paris (bonus entre 8h et 8h30).

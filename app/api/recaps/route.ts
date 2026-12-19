@@ -10,14 +10,15 @@ import { ensureNightJournal } from "@/lib/nightJournal/ensure";
 import { publishDueEditions } from "@/lib/nightJournal/publish";
 
 // Cette route fige aussi le snapshot du classement (une fois par jour, après
-// 10h Paris, jamais réécrit). Crons Vercel à 8h, 9h, 10h et 11h UTC : 10h Paris
-// tombe à 8h UTC en été et 9h UTC en hiver ; le récap part à 11h Paris (9h UTC
-// en été, 10h UTC en hiver), 11h UTC sert de rattrapage.
+// 9h Paris, jamais réécrit). Crons Vercel à 7h, 8h, 9h, 10h et 11h UTC : 9h Paris
+// (fin de la nuit, génération du Journal) tombe à 7h UTC en été et 8h UTC en hiver ;
+// le récap part à 10h Paris (8h UTC en été, 9h UTC en hiver), 10h et 11h UTC
+// servent de rattrapage.
 //
 // Récaps du matin (p3-10) : push journalier, hebdo le lundi. Même garde
 // d'authentification que /api/reminders/* (Bearer SYNC_SECRET, service_role)
 // — déclenché par un cron Vercel (vercel.json, fiable) et par GitHub Actions (secours, souvent en retard de plusieurs heures). `?force=1` ignore la
-// fenêtre 11h-14h (Paris), pour un déclenchement manuel ; la déduplication
+// fenêtre 10h-13h (Paris), pour un déclenchement manuel ; la déduplication
 // (recap_log) s'applique toujours. Exception : en compétition « Match du
 // jour », rien n'est envoyé avant 10h même avec force (le match du jour n'est
 // pas encore publié, voir runRecaps).
@@ -55,7 +56,7 @@ async function handle(request: Request): Promise<Response> {
     const now = Date.now();
     // Figement du classement d'abord (le classement hebdo en dépend), isolé
     // des récaps : l'un qui plante ne bloque pas l'autre. `force` et
-    // `only_owner` ne le concernent pas, il garde sa propre garde des 10h.
+    // `only_owner` ne le concernent pas, il garde sa propre garde des 9h.
     const snapshot = await runLeaderboardSnapshot(now).then(
       (value) => ({ ok: true as const, value }),
       (error: unknown) => ({

@@ -7,18 +7,18 @@ import { generateNightJournal, type GenerateResult } from "./generate";
 
 // Journal de la nuit : déclenchement par le cron /api/recaps, à chaque passage.
 // Aucune heure en dur : tout part de RECAP_SEND_HOUR (heure du push, lib/recaps/period.ts)
-// et de la fin de la nuit (RECAP_HOUR, 10h), donc suit toute décision de les décaler.
+// et de la fin de la nuit (RECAP_HOUR, 9h), donc suit toute décision de les décaler.
 //
 // SÉQUENCEMENT (Lot 4). Le récap doit pouvoir pointer vers une édition prête, sans
 // jamais attendre l'IA au-delà d'un budget borné :
-//  - entre la fin de la nuit et l'heure d'envoi (passage « pré » : 9h UTC en hiver,
-//    8h UTC en été avec les crons Vercel de vercel.json, 8h/9h/10h/11h UTC) : la
+//  - entre la fin de la nuit et l'heure d'envoi (passage « pré » : 8h UTC en hiver,
+//    7h UTC en été avec les crons Vercel de vercel.json, 7h/8h/9h/10h/11h UTC) : la
 //    génération part dans after(), sans bloquer ; l'édition est prête quand le
 //    passage d'envoi arrive une heure plus tard ;
 //  - à l'heure d'envoi et après (passage « envoi ») : si l'édition n'existe pas
-//    (pas de passage pré : RECAP_SEND_HOUR ramené à 10h, cron manqué, génération
+//    (pas de passage pré : cron manqué, génération
 //    en échec) ou est bloquée pour une raison transitoire (résultats pas finis de
-//    calculer à 10h), la génération est attendue SYNCHRONE mais bornée par
+//    calculer à 9h), la génération est attendue SYNCHRONE mais bornée par
 //    JOURNAL_WAIT_MS. Passé ce délai, le récap part sans lien Journal ; le travail
 //    continue dans after() (budget maxDuration de la route) et le Journal s'affichera
 //    quand même dans l'appli.
@@ -56,10 +56,10 @@ export async function ensureNightJournal(
 ): Promise<EnsureNightJournalResult> {
   const recapDate = parisDateKey(nowMs);
   try {
-    // Même un lancement forcé attend la fin de la fenêtre de la nuit (10h) : avant,
+    // Même un lancement forcé attend la fin de la fenêtre de la nuit (9h) : avant,
     // des matchs peuvent être en cours et l'édition naîtrait bloquée.
     if (nowMs < Date.parse(recapBoundaryIso(recapDate))) {
-      return { action: "none", recapDate, reason: "la nuit n'est pas terminée (avant 10h Paris)" };
+      return { action: "none", recapDate, reason: "la nuit n'est pas terminée (avant 9h Paris)" };
     }
     const sendPhase = options.force === true || nowMs >= Date.parse(recapSendIso(recapDate));
     const schedule = options.deps?.schedule ?? ((task: () => Promise<void>) => after(task));

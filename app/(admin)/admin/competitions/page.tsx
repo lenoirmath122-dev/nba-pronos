@@ -57,7 +57,7 @@ export default async function AdminCompetitionsPage() {
               <>
                 <p className={styles.weeklyNote}>
                   {competition.weeklyRanking
-                    ? "Activé : un champion par semaine (lundi 10h → lundi 10h, heure de Paris), figé automatiquement par le cron."
+                    ? "Activé : un champion par semaine (lundi 9h → lundi 9h, heure de Paris), figé automatiquement par le cron."
                     : "Désactivé."}
                 </p>
                 {competition.lastFrozenWeek && (
