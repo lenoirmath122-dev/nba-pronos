@@ -389,3 +389,26 @@ describe("paquet « Ma nuit » : rang", () => {
     expect((packet as { joueurs: { rang: unknown }[] }).joueurs[0].rang).toEqual({ position: r.rang, ex_aequo: r.exAequo, total_points_competition: r.total });
   });
 });
+
+describe("paquet : clés des prono bonus", () => {
+  it("le modèle voit pari_du_joueur / resultat_nba, pas enonce / preuve ; version journal-v4", async () => {
+    const { buildPersonalPacket, buildLeaguePacket } = await import("./anonymize");
+    const { PROMPT_VERSION, SYSTEM_LIGUE, SYSTEM_PERSO } = await import("./prompts");
+    expect(PROMPT_VERSION).toBe("journal-v4");
+    expect(SYSTEM_LIGUE).toContain("PRONO BONUS");
+    expect(SYSTEM_PERSO).toContain("nomme le joueur NBA");
+    const facts = makeFacts();
+    const book = buildCodeBook(facts);
+    const id = Object.keys(facts.joueurs).find((k) => facts.joueurs[k].bonus.length)!;
+    const b = facts.joueurs[id].bonus[0];
+    const perso = JSON.stringify(buildPersonalPacket(facts, [id], [], book).packet);
+    expect(perso).toContain("pari_du_joueur");
+    expect(perso).toContain("resultat_nba");
+    expect(perso).not.toMatch(/"enonce"|"preuve"/);
+    expect(perso).toContain(b.enonce);
+    const ligue = JSON.stringify(buildLeaguePacket(facts, [], book, []).packet);
+    expect(ligue).not.toMatch(/"enonce"|"preuve"/);
+    // Les faits stockés gardent leurs clés.
+    expect(b).toHaveProperty("enonce");
+  });
+});

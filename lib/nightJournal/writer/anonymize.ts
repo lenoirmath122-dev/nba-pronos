@@ -50,6 +50,9 @@ export function scrubText(text: string, facts: NightJournalFacts, book: CodeBook
   return out;
 }
 
+/** Clés des prono bonus renommées pour le modèle (le contenu stocké garde `enonce`/`preuve`). */
+const MODEL_KEY_RENAMES: Record<string, string> = { enonce: "pari_du_joueur", preuve: "resultat_nba" };
+
 /** Copie profonde sans uuid ni pseudo : ids → codes, clés internes retirées. */
 export function scrubValue(value: unknown, facts: NightJournalFacts, book: CodeBook, visible: ReadonlySet<string>): unknown {
   if (typeof value === "string") {
@@ -61,7 +64,7 @@ export function scrubValue(value: unknown, facts: NightJournalFacts, book: CodeB
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .filter(([k]) => !DROPPED_KEYS.has(k))
-        .map(([k, v]) => [k, scrubValue(v, facts, book, visible)]),
+        .map(([k, v]) => [MODEL_KEY_RENAMES[k] ?? k, scrubValue(v, facts, book, visible)]),
     );
   }
   return value;

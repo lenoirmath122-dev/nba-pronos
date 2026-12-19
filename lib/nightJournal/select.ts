@@ -63,7 +63,8 @@ function candidates(facts: NightFacts): Candidate[] {
   const genius = bets
     .filter((b) => b.statut === "réussi" && !mvpIds.includes(b.id) && !b.horsMatch)
     .sort((a, b) => b.points - a.points || (a.proba ?? 1) - (b.proba ?? 1))[0];
-  if (genius && genius.points >= 9) push("coup_de_genie", [genius.id], { bonus: genius, pointsNuit: genius.pointsNuit });
+  const geniusOk = !!genius && genius.points >= 9;
+  if (genius && geniusOk) push("coup_de_genie", [genius.id], { bonus: genius, pointsNuit: genius.pointsNuit });
 
   // Salle des brancards : aucun bon vainqueur, le moins de points
   const brancard = named
@@ -89,7 +90,9 @@ function candidates(facts: NightFacts): Candidate[] {
   }
 
   // Zone Maino : le bonus le plus improbable (< 15 %)
-  const maino = bets.filter((b) => b.proba !== null).sort((a, b) => a.proba! - b.proba!)[0];
+  // Un pari ne sert qu'une rubrique : celui du coup de génie est exclu (joueur + énoncé).
+  const sameBet = (b: { id: string; enonce: string }) => geniusOk && genius!.id === b.id && genius!.enonce === b.enonce;
+  const maino = bets.filter((b) => b.proba !== null && !sameBet(b)).sort((a, b) => a.proba! - b.proba!)[0];
   if (maino && maino.proba! < 0.15) {
     push("zone_maino", [maino.id], {
       bonus: { enonce: maino.enonce, statut: maino.statut, points: maino.points, preuve: maino.preuve },
