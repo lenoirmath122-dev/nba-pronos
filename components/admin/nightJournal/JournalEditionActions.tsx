@@ -1,19 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { regenerateNightJournal, transitionNightJournalEdition, type JournalActionResult } from "@/lib/actions/admin-night-journal";
 import type { EditionStatus } from "@/lib/nightJournal/content";
+import { resendHref } from "@/lib/nightJournal/admin/resend";
 import type { PublishAction } from "@/lib/nightJournal/publish";
 import styles from "./NightJournalAdmin.module.css";
 
-type Props = { editionId: string; status: EditionStatus; blocking: number; hasContent: boolean };
+type Props = { editionId: string; status: EditionStatus; blocking: number; hasContent: boolean; canResend?: boolean };
 
 /** Valeur d'un <input type="datetime-local"> (heure locale de l'admin) → ISO, ou null si vide. */
 const toIso = (v: string): string | null => (v ? new Date(v).toISOString() : null);
 
 /** Publier, programmer, dépublier, archiver, régénérer. Les gestes lourds demandent une confirmation. */
-export function JournalEditionActions({ editionId, status, blocking, hasContent }: Props) {
+export function JournalEditionActions({ editionId, status, blocking, hasContent, canResend = false }: Props) {
   const router = useRouter();
   const [expires, setExpires] = useState("");
   const [publishAt, setPublishAt] = useState("");
@@ -88,6 +90,11 @@ export function JournalEditionActions({ editionId, status, blocking, hasContent 
           <button type="button" className={styles.secondary} disabled={pending} onClick={() => transition("unschedule")}>
             Annuler la programmation
           </button>
+        )}
+        {canResend && (
+          <Link className={styles.secondary} href={resendHref(editionId)}>
+            Renvoyer la notification
+          </Link>
         )}
         {status === "PUBLISHED" && (
           <button type="button" className={styles.danger} disabled={pending} onClick={() => transition("unpublish", "Dépublier ? L'édition disparaît pour les joueurs (les vues sont conservées).")}>

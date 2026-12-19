@@ -1,6 +1,7 @@
 import { BroadcastHistory } from "@/components/admin/notifications/BroadcastHistory";
 import { NotificationComposer } from "@/components/admin/notifications/NotificationComposer";
 import { ADMIN_PUSH_EMAIL_FALLBACK, FALLBACK_ADOPTION_TARGET } from "@/lib/admin-notify/config";
+import { adminClient, readResendPrefill } from "@/lib/nightJournal/admin/queries";
 import { getAdminNotificationsData } from "@/lib/queries/admin-notifications";
 import styles from "./page.module.css";
 
@@ -8,8 +9,12 @@ import styles from "./page.module.css";
 // joueur, incident. Un envoi immédiat est attendu dans la requête de cette page.
 export const maxDuration = 300;
 
-export default async function AdminNotificationsPage() {
+export default async function AdminNotificationsPage({ searchParams }: { searchParams: Promise<{ journal?: string | string[] }> }) {
+  const { journal } = await searchParams;
+  const editionId = typeof journal === "string" ? journal : undefined;
   const data = await getAdminNotificationsData();
+  // Renvoi du Journal : seulement si l'édition est publiée et non expirée, sinon formulaire vierge.
+  const prefill = editionId && data.available ? await readResendPrefill(adminClient(), editionId).catch(() => null) : null;
   const { fresh, upToDate } = data.devices;
   const adoption = fresh === 0 ? 0 : Math.round((upToDate / fresh) * 100);
 
@@ -21,7 +26,12 @@ export default async function AdminNotificationsPage() {
         <p className={styles.notice}>Indisponible : la migration 20261219090000 n&apos;est pas encore poussée.</p>
       ) : (
         <>
-          <NotificationComposer players={data.players} templates={data.templates} />
+          <NotificationComposer
+            key={prefill ? editionId : "blank"}
+            players={data.players}
+            templates={data.templates}
+            prefill={prefill ?? undefined}
+          />
 
           <section className={styles.card}>
             <h3 className={styles.sectionTitle}>Historique</h3>

@@ -110,6 +110,7 @@ export default async function AdminJournalEditionPage({ params }: { params: Prom
           status={status}
           blocking={blocking.length}
           hasContent={content !== null}
+          canResend={detail.canResend}
         />
       </section>
 
