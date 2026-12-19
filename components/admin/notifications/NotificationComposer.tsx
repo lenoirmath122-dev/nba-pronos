@@ -44,18 +44,22 @@ const CUSTOM = "__custom";
 type Props = {
   players: { id: string; pseudo: string }[];
   templates: TemplateItem[];
+  /** Renvoi du Journal de la nuit : champs pré-remplis, destinataires à choisir (jamais « tous »). */
+  prefill?: { title: string; body: string; url: string };
 };
 
-export function NotificationComposer({ players, templates }: Props) {
+export function NotificationComposer({ players, templates, prefill }: Props) {
   const [kind, setKind] = useState<BroadcastKind>("annonce");
-  const [targetType, setTargetType] = useState<TargetType>("all");
+  const [targetType, setTargetType] = useState<TargetType>(prefill ? "users" : "all");
   const [playerIds, setPlayerIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
+  const [title, setTitle] = useState(prefill?.title ?? "");
+  const [body, setBody] = useState(prefill?.body ?? "");
   const [emailBody, setEmailBody] = useState("");
-  const [link, setLink] = useState<string>(LINK_OPTIONS[0].url);
-  const [customLink, setCustomLink] = useState("");
+  const [link, setLink] = useState<string>(
+    prefill ? (LINK_OPTIONS.some((o) => o.url === prefill.url) ? prefill.url : CUSTOM) : LINK_OPTIONS[0].url,
+  );
+  const [customLink, setCustomLink] = useState(prefill && !LINK_OPTIONS.some((o) => o.url === prefill.url) ? prefill.url : "");
   const [channels, setChannels] = useState<BroadcastChannels>("auto");
   const [scheduledLocal, setScheduledLocal] = useState("");
   const [templateId, setTemplateId] = useState("");
@@ -119,6 +123,12 @@ export function NotificationComposer({ players, templates }: Props) {
     <>
       <section className={styles.card}>
         <h3 className={styles.sectionTitle}>Nouveau message</h3>
+        {prefill && (
+          <p className={styles.hint}>
+            Renvoi du Journal de la nuit : titre, texte et lien sont pré-remplis. Choisis les joueurs destinataires avant
+            d&apos;envoyer.
+          </p>
+        )}
         <div className={styles.form}>
           {templates.length > 0 && (
             <label className={styles.field}>

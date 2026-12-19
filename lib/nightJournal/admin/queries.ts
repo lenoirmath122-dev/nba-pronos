@@ -7,6 +7,7 @@ import type { EditionStatus, JournalEditionContent, PersonalEdition, ThemeKey } 
 import { isThemeKey } from "../content";
 import { parseNightJournalSettings, type NightJournalSettings } from "../generate";
 import type { NightWarning } from "../types";
+import { buildResendPrefill, canResendNotification, type ResendPrefill } from "./resend";
 import { attemptsTotals, splitWarnings, viewStats, type ViewStats } from "./present";
 
 // Journal de la nuit, Lot 3 : lectures de l'admin (service_role : les tables
@@ -148,6 +149,8 @@ export type EditionDetail = {
   users: Map<string, UserRow>;
   personals: { userId: string; scenario: string; edition: PersonalEdition }[];
   stats: ViewStats & { concerned: number; viewers: number };
+  /** Édition publiée et non expirée : la notification peut être renvoyée. */
+  canResend: boolean;
   costUsd: number;
   fallbacks: number;
 };
@@ -181,9 +184,25 @@ export async function readEditionDetail(client: Client, id: string): Promise<Edi
     users,
     personals,
     stats: { ...stats, concerned: personals.length, viewers: new Set(views.map((v) => v.user_id)).size },
+    canResend: edition.content !== null && canResendNotification(edition.status, edition.expires_at, Date.now()),
     costUsd: totals.costUsd,
     fallbacks: totals.fallbacks,
   };
 }
 
 export const adminClient = (): Client => getServiceClient();
+
+/** Pré-remplissage de l'envoi admin pour une édition publiée (null si introuvable, non publiée ou expirée). */
+export async function readResendPrefill(client: Client, editionId: string): Promise<ResendPrefill | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(editionId)) return null;
+  const edition = await readEdition(client, editionId);
+  if (!edition?.content || !canResendNotification(edition.status, edition.expires_at, Date.now())) return null;
+  const raw = edition.content.league.titre;
+  const ids = [...raw.matchAll(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi)].map((m) => m[0]);
+  const users = await readUsers(client, ids);
+  // Notification joueur : la discrétion est respectée (contrairement à `adminUsers`).
+  const info = new Map<string, TokenUserInfo>(
+    [...users].filter(([, u]) => u.status === "ACTIVE").map(([id, u]) => [id, { pseudo: u.pseudo, popupMentionsOptOut: u.optOut }]),
+  );
+  return buildResendPrefill(raw, info);
+}
