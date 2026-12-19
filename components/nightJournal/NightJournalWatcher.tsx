@@ -5,6 +5,7 @@ import { useIsValidatedDialogOpen } from "@/components/ui/ValidatedDialog";
 import { useIsGuidedTourOpen, useIsOnboardingGuideOpen, useSetNightJournalPhase } from "@/components/weeklyPopup/WeeklyPopupProvider";
 import { journalSourceFromSearch, type JournalSource } from "@/lib/nightJournal/notifyText";
 import { NightJournalPopup } from "./NightJournalPopup";
+import { setJournalReopener } from "./reopenStore";
 import { rpcSource } from "./rpcSource";
 import type { NightJournalPayload, NightJournalSource } from "./types";
 
@@ -59,7 +60,7 @@ function seenThisSession(p: NightJournalPayload): boolean {
 
 export function NightJournalWatcher({ enabled, source = rpcSource }: { enabled: boolean; source?: NightJournalSource }) {
   const [pending, setPending] = useState<NightJournalPayload | null>(null);
-  const openedFromRef = useRef<JournalSource | null>(null);
+  const openedFromRef = useRef<JournalSource | "history" | null>(null);
   // Lu une seule fois : si l'effet se relance avant la fin du délai, le lien n'est pas perdu.
   const deepLinkRef = useRef<JournalSource | null | undefined>(undefined);
   const setPhase = useSetNightJournalPhase();
@@ -86,6 +87,16 @@ export function NightJournalWatcher({ enabled, source = rpcSource }: { enabled: 
         result = null;
       }
       if (cancelled) return;
+      // Bouton « Revoir le Journal » de l'Actualité : même édition, sans nouvel appel.
+      const loaded = result;
+      setJournalReopener(
+        loaded
+          ? () => {
+              openedFromRef.current = "history";
+              setPending(loaded);
+            }
+          : null,
+      );
       if (result && deepLinkRef.current) {
         openedFromRef.current = deepLinkRef.current;
         deepLinkRef.current = null;
@@ -96,6 +107,7 @@ export function NightJournalWatcher({ enabled, source = rpcSource }: { enabled: 
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      setJournalReopener(null);
     };
   }, [enabled, setPhase]);
 

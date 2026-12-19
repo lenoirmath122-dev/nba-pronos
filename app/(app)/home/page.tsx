@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/home/EmptyState";
 import { MarkFeedSeen } from "@/components/home/MarkFeedSeen";
 import { PushPrompt } from "@/components/home/PushPrompt";
 import { NightCard } from "@/components/news/NightCard";
+import { ReopenJournalButton } from "@/components/nightJournal/ReopenJournalButton";
 import { ChatPreview } from "@/components/news/ChatPreview";
 import styles from "./page.module.css";
 
@@ -51,6 +52,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       <h1 className={styles.srOnly}>Actualité</h1>
       <MarkFeedSeen latestAt={latestFeedAt} />
       <HomeHeader header={header} />
+      <ReopenJournalButton />
       {/* Activation des notifications (p3-13) — ne rend rien une fois
           l'appareil abonné, voir PushPrompt.tsx. */}
       <PushPrompt preference={notificationPreference} />
