@@ -97,4 +97,24 @@ describe("sélection", () => {
     expect(m.categories.length).toBe(5);
     expect(new Set(m.featured).size).toBe(m.featured.length);
   });
+
+  it("un même pari ne sert qu'une rubrique (cas du 19/12 : coup de génie + zone maino)", () => {
+    const f = computeNightFacts(night({
+      players: [player("g"), player("x")],
+      predictions: [pred("g", wrong), pred("x", { pointsAwarded: 20 })],
+      bets: [
+        bet("g", { pointsAwarded: 12, proba: 0.05, description: "Doncic marque plus de 40 points", resolutionReason: "Luka Dončić a marqué 42 points." }),
+        bet("x", { status: "LOST", pointsAwarded: 0, proba: 0.1, description: "Un autre pari improbable", resolutionReason: "raté" }),
+      ],
+      ...standings({ g: 1, x: 1 }, { g: 3, x: 9 }),
+    }));
+    const rub = selectRubriques(f, []);
+    const genie = rub.find((r) => r.categorie === "coup_de_genie")!;
+    const maino = rub.find((r) => r.categorie === "zone_maino");
+    expect((genie.faits.bonus as { enonce: string }).enonce).toBe("Doncic marque plus de 40 points");
+    expect(maino?.joueurs).toEqual(["x"]);
+    // Aucun pari (joueur + énoncé) n'apparaît dans deux rubriques.
+    const keys = rub.flatMap((r) => (r.faits.bonus ? [`${r.joueurs[0]}|${(r.faits.bonus as { enonce: string }).enonce}`] : []));
+    expect(new Set(keys).size).toBe(keys.length);
+  });
 });
