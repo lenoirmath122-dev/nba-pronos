@@ -24,6 +24,13 @@ describe("assertTestIsolation", () => {
 });
 
 describe("guardFetch", () => {
+  it("refuse le cache Vercel partagé entre préversions, laisse le site s'appeler lui-même", async () => {
+    const original = vi.fn(async () => new Response("ok")) as unknown as typeof fetch;
+    const guarded = guardFetch(original, allowedHosts({ VERCEL_URL: "un-deploiement.vercel.app", SUSPENSE_CACHE_URL: "dub1.suspense-cache.vercel-infra.com" }));
+    await expect(guarded("https://dub1.suspense-cache.vercel-infra.com/v1/x")).rejects.toThrow("bloqué");
+    await expect(guarded("https://un-deploiement.vercel.app/play")).resolves.toBeInstanceOf(Response);
+  });
+
   it("bloque la production et les services externes, laisse passer la base de test", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const original = vi.fn(async () => new Response("ok"));

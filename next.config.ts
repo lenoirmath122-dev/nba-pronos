@@ -67,6 +67,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Version de test : aucun cache, chaque page montre l'état exact de la base de test.
+  ...(testEnv ? { cacheMaxMemorySize: 0 } : {}),
   // sharp (binaire natif) doit rester hors du bundle serveur.
   serverExternalPackages: ["sharp"],
   // Le traçage de Vercel oubliait la lib partagée libvips (ERR_DLOPEN_FAILED en prod,

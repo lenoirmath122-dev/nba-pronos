@@ -13,15 +13,20 @@ function hostOf(value: string | undefined): string | null {
   }
 }
 
+// Cache de données de Vercel (unstable_cache) : commun à TOUTES les préversions du
+// projet, or les autres lisent la base de production. Volontairement refusé, sans
+// trace dans les journaux ; Next lit alors la base à chaque fois (cf. cacheMaxMemorySize).
+const SHARED_CACHE = /(^|\.)suspense-cache\.vercel-infra\.com$/;
+
 export function allowedHosts(env: Record<string, string | undefined> = process.env): Set<string> {
   const hosts = [
     TEST_SUPABASE_HOST,
     hostOf(TEST_SITE_URL),
     "localhost",
     "127.0.0.1",
-    // Cache de données interne de Vercel (unstable_cache) et le déploiement lui-même.
-    hostOf(env.SUSPENSE_CACHE_URL),
+    // Le site qui s'appelle lui-même (rendu après une redirection).
     hostOf(env.VERCEL_URL),
+    hostOf(env.VERCEL_BRANCH_URL),
   ];
   return new Set(hosts.filter((h): h is string => h !== null));
 }
@@ -42,7 +47,7 @@ export function guardFetch(original: typeof fetch, allowed: Set<string>): typeof
     if (!isAllowedOutbound(url, allowed)) {
       const host = hostOf(url) ?? "adresse invalide";
       // Hôte seul : jamais l'URL complète (jetons possibles).
-      console.warn(`[test-env] sortie bloquée vers ${host}`);
+      if (!SHARED_CACHE.test(host)) console.warn(`[test-env] sortie bloquée vers ${host}`);
       throw new Error(`Version de test : appel vers ${host} bloqué.`);
     }
     return original(input, init);
