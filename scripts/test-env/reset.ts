@@ -112,6 +112,11 @@ async function main() {
   ]);
   if (journal.action !== "generated" || journal.status !== "PUBLISHED") throw new Error(`Journal de la nuit : ${JSON.stringify(journal)}`);
 
+  // Liste interne lue sans ordre par l'appli : triée pour un état identique à chaque fois.
+  const edition = must("lecture du Journal", await db.from("night_journal_editions").select("facts_snapshot").eq("id", journal.editionId).single()) as { facts_snapshot: { mentionnables?: string[] } };
+  const facts = { ...edition.facts_snapshot, mentionnables: [...(edition.facts_snapshot.mentionnables ?? [])].sort() };
+  must("tri du Journal", await db.from("night_journal_editions").update({ facts_snapshot: facts }).eq("id", journal.editionId));
+
   // Contrôle : le classement calculé par la base = celui du jeu de données.
   const scores = must("classement", await db.from("user_scores").select("user_id, total_points, correct_match_winners, exact_margins").eq("competition_id", data.competitionId)) as { user_id: string; total_points: number; correct_match_winners: number; exact_margins: number }[];
   const expected = new Map(data.finalStandings.map((r) => [r.user_id, r]));
