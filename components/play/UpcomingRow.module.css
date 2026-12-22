@@ -95,9 +95,8 @@
   gap: var(--space-2);
 }
 
-/* Rangée dédiée au stepper d'écart. Même colonne que .teams (grid-column: 1,
-   jamais pleine largeur de .topRow) et centrée dedans : reste alignée entre
-   les 2 boutons équipe, sans être décalée par la colonne icônes à droite. */
+/* Stepper d'écart centré (étape 2). grid-* : la carte d'exemple du guide
+   (DemoMatchCard) le place encore dans la grille .topRow. */
 .stepperRow {
   grid-column: 1;
   grid-row: 2;
@@ -105,11 +104,60 @@
   justify-content: center;
 }
 
+/* Logo à côté du sigle, ou au-dessus quand la place manque (320 px). */
 .teamButtonMain {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
+  max-width: 100%;
+}
+
+.teamLabel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.teamName {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: normal;
+  color: var(--color-text-secondary);
+}
+
+.legend,
+.stepHint,
+.reason,
+.draftNotice {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.legend {
+  font-size: var(--font-size-xs);
+}
+
+.stepHint,
+.reason,
+.draftNotice {
+  font-size: var(--font-size-sm);
+}
+
+.reason {
+  text-align: center;
+}
+
+.draftNotice strong {
+  color: var(--color-text-primary);
+}
+
+.stepInactive .stepLabel {
+  color: var(--color-text-secondary);
 }
 
 .teamButton {
@@ -120,7 +168,7 @@
   gap: var(--space-1);
   min-height: var(--tap-target-min);
   min-width: 0;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2);
   background: var(--color-surface-inset);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
@@ -162,11 +210,23 @@
   color: var(--color-loss);
 }
 
-/* Côte à côte, n'apparaît qu'une fois un vainqueur choisi. */
+/* Côte à côte : carte d'exemple du guide (DemoMatchCard) seulement. */
 .actions {
   display: flex;
   flex-direction: row;
   gap: var(--space-2);
+}
+
+/* Valider puis brouillon, en pleine largeur. */
+.actionsStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.actionsStack > button {
+  flex: none;
+  padding-block: var(--space-2);
 }
 
 .secondary {
@@ -331,23 +391,6 @@
 }
 
 .dialogCancel:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.dialogSecondary {
-  min-height: var(--tap-target-min);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-strong);
-  background: transparent;
-  color: var(--color-text-primary);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  cursor: pointer;
-}
-
-.dialogSecondary:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
