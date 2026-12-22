@@ -18,7 +18,7 @@ export const MARGIN_NEEDS_WINNER = "Choisis d\u2019abord ton vainqueur.";
 export const VALIDATE_NEEDS_MARGIN = "Choisis un écart pour pouvoir valider.";
 
 export function marginQuestion(teamName: string): string {
-  return `Les ${teamNickname(teamName)} gagnent de combien ?`;
+  return `Les ${teamNickname(teamName)} gagnent de combien\u00a0?`;
 }
 
 /** Ce que devient un brouillon enregistré au coup d'envoi : complet, il compte
