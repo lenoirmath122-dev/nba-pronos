@@ -1,5 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
+import { isTestEnv } from "@/lib/testEnv/config";
 import { parseRssArticles, TRASHTALK_FEED_URL, type FeedArticle } from "./trashtalk";
 
 // Lecture réseau du flux TrashTalk (p3-11), mise en cache 30 min : l'Accueil
@@ -25,6 +26,7 @@ async function fetchTrashTalkArticles(): Promise<FeedArticle[]> {
 const cachedTrashTalkArticles = unstable_cache(fetchTrashTalkArticles, ["trashtalk-feed"], { revalidate: 1800 });
 
 export async function getTrashTalkArticles(): Promise<FeedArticle[]> {
+  if (isTestEnv()) return [];
   try {
     return await cachedTrashTalkArticles();
   } catch {

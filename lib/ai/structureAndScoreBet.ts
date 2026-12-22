@@ -50,6 +50,8 @@ import {
 import type { BetCategory } from "@/lib/labels/bets";
 import { COMPARISON_PLAYER_STAT_CODES, COMPARISON_TEAM_STAT_CODES } from "./comparisonCodes";
 import { resolveKnownRosters, type KnownRosters } from "./roster";
+import { isTestEnv } from "@/lib/testEnv/config";
+import { simulateBetEvaluation } from "@/lib/testEnv/simulateBet";
 import { DAILY_COST_CAP_USD, getTodaySpendUsd } from "./usageTracking";
 import { buildCalculabilityDiagnosis, type AiTrace, type NotCalculableReason } from "./notCalculableReason";
 
@@ -390,6 +392,8 @@ export async function structureAndScoreBet(
   matchId: string | null = null,
   options: { confirmPlayerNotInMatch?: boolean; confirmVagueBet?: boolean } = {},
 ): Promise<StructureAndScoreOutcome> {
+  // Version de test : évaluation simulée, aucun appel à l'IA ni au service de probas.
+  if (isTestEnv()) return simulateBetEvaluation({ betId, description, seriesId, scope, matchId, options });
   const supabase = await getServerClient();
   /** Route notée dans le diagnostic ; "GENERAL>X" après une seconde chance. */
   let diagnosisRoute: string = routeBetDescription(description);

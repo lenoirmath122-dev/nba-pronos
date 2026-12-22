@@ -2,7 +2,7 @@ import { ShowcaseProvider } from "@/components/badges/ShowcaseProvider";
 import { getRowShowcases } from "@/lib/queries/badges";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { HOME_TITLE, pageMetadata } from "@/lib/seo";
+import { HOME_TITLE, TAB_HOME_TITLE, pageMetadata } from "@/lib/seo";
 import { competitionTagline, getPlayUpcoming } from "@/lib/queries/play";
 import { EmptyState } from "@/components/home/EmptyState";
 import { PlayTabs } from "@/components/play/PlayTabs";
@@ -31,7 +31,7 @@ import styles from "./page.module.css";
 const base = pageMetadata({ title: "Jouer", path: "/play" });
 export const metadata: Metadata = {
   ...base,
-  title: { absolute: HOME_TITLE },
+  title: { absolute: TAB_HOME_TITLE },
   openGraph: { ...base.openGraph, title: HOME_TITLE },
   twitter: { ...base.twitter, title: HOME_TITLE },
 };

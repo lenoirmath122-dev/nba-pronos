@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { isTestEnv } from "@/lib/testEnv/config";
+import { testAccessGate } from "@/lib/testEnv/accessGate";
 
 // Garde d'AUTHENTIFICATION uniquement (a-t-on une session ?) — T6a §4.1.
 // L'autorisation fine (rôle, statut) reste en base (RLS + is_admin(), T3),
@@ -27,6 +29,14 @@ function hasSupabaseSessionCookie(request: NextRequest) {
 }
 
 export async function proxy(request: NextRequest) {
+  // Version de test : rien ne passe sans le lien d'accès, routes API comprises.
+  if (isTestEnv()) {
+    const closed = testAccessGate(request);
+    if (closed) return closed;
+  }
+  // Les routes API ne passent ici que pour la garde ci-dessus (voir `matcher`).
+  if (request.nextUrl.pathname.startsWith("/api/")) return NextResponse.next();
+
   let response = NextResponse.next({ request });
 
   // Économie de CPU Vercel (alerte quota Fluid Active CPU du 05/11/2026) : un
@@ -129,5 +139,7 @@ function routeGuard(
 export const config = {
   matcher: [
     "/((?!api/|_vercel/|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|js|css|map|txt|xml|json|woff2?|ttf|mp4|webm)$).*)",
+    // Branche de test uniquement : garde d'accès aussi sur les routes API.
+    "/api/:path*",
   ],
 };

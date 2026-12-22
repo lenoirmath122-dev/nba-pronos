@@ -1,5 +1,7 @@
 import "server-only";
 import { createUnsubscribeToken, type UnsubscribeScope } from "./unsubscribe";
+import { isTestEnv } from "@/lib/testEnv/config";
+import { interceptEmail } from "@/lib/testEnv/mailbox";
 
 // Envoi d'e-mails planifiés via l'API HTTP de Resend (1B). Le SMTP de Supabase
 // Auth (modèles de validation / connexion) est configuré à part.
@@ -36,6 +38,7 @@ export async function sendEmail(
   // null pour la relance : compte en attente, aucune préférence à couper.
   unsubscribe: { userId: string; scope: UnsubscribeScope } | null
 ): Promise<string> {
+  if (isTestEnv()) return interceptEmail(email);
   const link = unsubscribe ? unsubscribeUrl(unsubscribe.userId, unsubscribe.scope) : null;
   const response = await fetch(RESEND_URL, {
     method: "POST",
@@ -69,6 +72,10 @@ export type BatchItem = {
 /** Jusqu'à 100 e-mails en un appel (limite de débit Resend). Renvoie les index
  *  refusés ; lève si tout le lot échoue. */
 export async function sendEmailBatch(items: BatchItem[]): Promise<number[]> {
+  if (isTestEnv()) {
+    for (const { email } of items) await interceptEmail(email);
+    return [];
+  }
   const response = await fetch(`${RESEND_URL}/batch`, {
     method: "POST",
     headers: {

@@ -1,5 +1,6 @@
 import "server-only";
 import webpush from "web-push";
+import { isTestEnv } from "@/lib/testEnv/config";
 
 // Envoi Web Push (rappels ciblés, backlog) — réservé aux routes /api/reminders/*
 // (service_role). L'import "server-only" fait échouer la compilation si ce
@@ -61,6 +62,8 @@ export async function sendPushToSubscriptions(
   payload: PushPayload,
   options: { ttlSeconds?: number } = {}
 ): Promise<{ deadSubscriptionIds: string[] }> {
+  // Version de test : aucun push ne part (web-push n'utilise pas fetch).
+  if (isTestEnv()) return { deadSubscriptionIds: [] };
   ensureConfigured();
 
   const deadSubscriptionIds: string[] = [];

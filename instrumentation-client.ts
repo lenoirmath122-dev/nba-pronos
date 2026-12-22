@@ -7,7 +7,7 @@ import * as Sentry from "@sentry/nextjs";
 // pour une app de ce trafic, coût de quota Sentry et d'empreinte vie privée
 // pour un gain marginal sur ce projet -- à ajouter séparément si le besoin
 // se confirme.
-Sentry.init({
+if (process.env.NEXT_PUBLIC_TEST_ENV !== "1") Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   tracesSampleRate: process.env.NODE_ENV === "development" ? 1.0 : 0.1,
 });

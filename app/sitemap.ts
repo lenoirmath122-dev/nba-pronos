@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/seo";
+import { isTestEnv } from "@/lib/testEnv/config";
 
 // Pages publiques indexables uniquement (pas de /players*, pas des pages
 // d'authentification secondaires, pas de zone privée). `lastModified` est une
@@ -76,6 +77,7 @@ const PAGES: {
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  if (isTestEnv()) return [];
   return PAGES.map((p) => ({
     url: `${SITE_URL}${p.path}`,
     lastModified: new Date(p.lastModified),

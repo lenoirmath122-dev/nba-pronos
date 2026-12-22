@@ -7,12 +7,15 @@ import {
   OG_IMAGE,
   SITE_NAME,
   SITE_URL,
+  TAB_HOME_TITLE,
+  TITLE_PREFIX,
   TWITTER_CARD,
 } from "@/lib/seo";
 import { VisitTracker } from "@/components/funnel/VisitTracker";
 import { VercelAnalytics } from "@/components/funnel/VercelAnalytics";
 import { ConsentBanner } from "@/components/consent/ConsentBanner";
 import { MetaPixel } from "@/components/consent/MetaPixel";
+import { isTestEnv } from "@/lib/testEnv/config";
 import "./globals.css";
 
 // Police unique pour tout le texte de lecture (--font-ui), auto-hébergée par
@@ -38,7 +41,7 @@ const oswald = Oswald({
 // toujours avec « sans argent réel » (test lib/seo.test.ts).
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: HOME_TITLE, template: `%s · ${SITE_NAME}` },
+  title: { default: TAB_HOME_TITLE, template: `${TITLE_PREFIX}%s · ${SITE_NAME}` },
   description: DEFAULT_DESCRIPTION,
   openGraph: {
     title: HOME_TITLE,
@@ -87,14 +90,14 @@ export default function RootLayout({
         {/* D4/PERF (11-performances.md §5) : Web Vitals réels jamais mesurés
             faute d'accès navigateur en audit — RUM via Vercel (déploiement
             existant), aucun code de collecte à maintenir. */}
-        <SpeedInsights />
+        {!isTestEnv() && <SpeedInsights />}
         {/* Visites / pages vues (Vercel Web Analytics) : sans cookie, donc pas de
             bandeau de consentement. À activer aussi côté dashboard Vercel. Les
             navigateurs admins (cookie pb_internal) ne sont pas comptés. */}
-        <VercelAnalytics />
+        {!isTestEnv() && <VercelAnalytics />}
         {/* Meta Pixel : chargé seulement après « Accepter » sur le bandeau. */}
         <ConsentBanner />
-        <MetaPixel />
+        {!isTestEnv() && <MetaPixel />}
       </body>
     </html>
   );

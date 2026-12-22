@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/seo";
 // Modèles des e-mails planifiés (1B). Module pur : aucune lecture de base ni
 // d'environnement, tout arrive en paramètre. Mise en page à tables, styles en
 // ligne, une seule colonne de 560 px max : lisible dans Gmail, Outlook et
@@ -71,7 +72,7 @@ ${rows ? `<tr><td style="padding:0 24px 8px;font-family:Arial,Helvetica,sans-ser
 </table></td></tr></table></body></html>`;
 }
 
-const DEFAULT_MANAGE_URL = "https://panierballon.fr/profile/notifications";
+const DEFAULT_MANAGE_URL = `${SITE_URL}/profile/notifications`;
 
 const PUSH_TITLE = "Recevoir des notifications push à la place";
 const PUSH_STEPS =

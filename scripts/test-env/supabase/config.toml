@@ -1,0 +1,42 @@
+# Réglages de la SEULE base de test. Envoi :
+#   npx supabase config push --workdir scripts/test-env --remote=oagqjpkcfzosinsslcga
+project_id = "nba-pronos-test"
+
+[api]
+schemas = ["public", "graphql_public", "test_env"]
+
+[auth]
+site_url = "https://test.panierballon.fr"
+additional_redirect_urls = ["https://test.panierballon.fr/**"]
+enable_signup = true
+
+[auth.rate_limit]
+email_sent = 1000
+token_verifications = 300
+sign_in_sign_ups = 300
+token_refresh = 1000
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+max_frequency = "5s"
+
+# Serveur volontairement inexistant (domaine réservé .invalid) : le crochet
+# ci-dessous intercepte tout ; s'il était coupé, rien ne pourrait partir.
+# Le déclarer permet aussi de lever la limite de 2 e-mails par heure.
+[auth.email.smtp]
+enabled = true
+host = "smtp.panier-ballon-test.invalid"
+port = 587
+user = "aucun-envoi"
+pass = "aucun-envoi"
+admin_email = "aucun-envoi@panier-ballon-test.invalid"
+sender_name = "Panier Ballon"
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[auth.hook.send_email]
+enabled = true
+uri = "pg-functions://postgres/test_env/capture_auth_email"

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { SITE_URL } from "@/lib/seo";
 import { PublicNavAccount } from "./PublicNavAccount";
 import { PublicLegalBar } from "./PublicLegalBar";
 import styles from "./PublicNav.module.css";
@@ -19,7 +20,7 @@ export function PublicNav({ legal = true }: { legal?: boolean } = {}) {
   return (
     <>
       <nav className={styles.bar} aria-label="Navigation">
-        <a href="https://panierballon.fr/" className={styles.brand}>
+        <a href={`${SITE_URL}/`} className={styles.brand}>
           <Image src="/brand/logo-horizontal.svg" alt="Panier Ballon" width={128} height={24} unoptimized className={styles.brandLogo} />
         </a>
         <div className={styles.links}>

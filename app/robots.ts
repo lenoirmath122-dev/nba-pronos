@@ -1,10 +1,12 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/seo";
+import { isTestEnv } from "@/lib/testEnv/config";
 
 // Zones privées et pages techniques exclues. /players n'est PAS en Disallow :
 // un Disallow empêcherait le robot de lire leur `noindex` (voir leurs
 // métadonnées), et une URL déjà liée pourrait être indexée sans contenu.
 export default function robots(): MetadataRoute.Robots {
+  if (isTestEnv()) return { rules: { userAgent: "*", disallow: "/" } };
   return {
     rules: {
       userAgent: "*",

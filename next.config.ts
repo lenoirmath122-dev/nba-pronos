@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 import path from "path";
 import { withSentryConfig } from "@sentry/nextjs/config";
+import { assertTestIsolation, isTestEnv } from "./lib/testEnv/config";
+
+// Le build s'arrête si la version de test vise une autre base que la sienne.
+assertTestIsolation(process.env);
+const testEnv = isTestEnv();
 
 // connect-src doit couvrir le VRAI Supabase utilisé, pas seulement le
 // domaine hébergé de prod -- en local/CI (e2e, Playwright), NEXT_PUBLIC_
@@ -40,9 +45,9 @@ const securityHeaders = [
       // dans la console (constaté 09/09/2026), sans casser l'app (React
       // n'utilise jamais eval() en production, le message le dit lui-même).
       // connect.facebook.net : Meta Pixel (fbevents.js), chargé après consentement.
-      `script-src 'self' 'unsafe-inline' https://connect.facebook.net${process.env.NODE_ENV !== "production" ? " 'unsafe-eval'" : ""}`,
+      `script-src 'self' 'unsafe-inline'${testEnv ? "" : " https://connect.facebook.net"}${process.env.NODE_ENV !== "production" ? " 'unsafe-eval'" : ""}`,
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: https:",
+      testEnv ? `img-src 'self' data: blob: ${supabaseOrigin}` : "img-src 'self' data: https:",
       "font-src 'self' data:",
       // https://*.sentry.io : découvert manquant en creusant le flake e2e
       // ci-dessus (07/09/2026) -- le sous-domaine d'ingestion est propre à
@@ -52,12 +57,13 @@ const securityHeaders = [
       // était bloqué depuis son intégration (PR #50) -- jamais remarqué car
       // la vérification de bout en bout avait utilisé une route API (erreur
       // CÔTÉ SERVEUR, jamais soumise à la CSP du navigateur).
-      `connect-src 'self' ${supabaseOrigin} ${supabaseWsOrigin} https://api.anthropic.com https://*.sentry.io https://connect.facebook.net https://www.facebook.com`,
+      `connect-src 'self' ${supabaseOrigin} ${supabaseWsOrigin}${testEnv ? "" : " https://api.anthropic.com https://*.sentry.io https://connect.facebook.net https://www.facebook.com"}`,
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
     ].join("; "),
   },
+  ...(testEnv ? [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] : []),
 ];
 
 const nextConfig: NextConfig = {

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { HOME_TITLE, pageMetadata } from "@/lib/seo";
+import { HOME_TITLE, TAB_HOME_TITLE, pageMetadata } from "@/lib/seo";
 import { HomePlay } from "@/components/publicHome/HomePlay";
 import { NbaCupPopupWatcher } from "@/components/nbaCupPopup/NbaCupPopupWatcher";
 import { getPublicHomeData, type LastResult } from "@/lib/publicHome/query";
@@ -18,7 +18,7 @@ export const revalidate = 60;
 const base = pageMetadata({ title: "Accueil", path: "/" });
 export const metadata: Metadata = {
   ...base,
-  title: { absolute: HOME_TITLE },
+  title: { absolute: TAB_HOME_TITLE },
   openGraph: { ...base.openGraph, title: HOME_TITLE },
   twitter: { ...base.twitter, title: HOME_TITLE },
 };
