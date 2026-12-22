@@ -40,7 +40,13 @@ export function placeBubble(spot: Box, viewport: Viewport, gap = BUBBLE_GAP): Bu
   if (spaceBelow >= spaceAbove) {
     return { side: "below", top: Math.min(viewport.height, spot.top + spot.height + gap) };
   }
-  return { side: "above", bottom: Math.min(viewport.height, viewport.height - spot.top + gap) };
+  // Cible sous l'écran (défilement pas fini) : la bulle reste visible, jamais plus bas que le bord.
+  return { side: "above", bottom: Math.max(gap, Math.min(viewport.height, viewport.height - spot.top + gap)) };
+}
+
+/** Cible entièrement hors de l'écran (au-dessus ou en dessous). */
+export function isOffScreen(target: { top: number; height: number }, viewportHeight: number): boolean {
+  return target.top + target.height <= 0 || target.top >= viewportHeight;
 }
 
 /** Cible trop haute pour être centrée avec la bulle à côté : on montre son début. */
