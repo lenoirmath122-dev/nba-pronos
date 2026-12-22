@@ -240,8 +240,9 @@
      qu'en dessous de lui : la ligne garde presque sa hauteur d'origine. */
   .lensSubline {
     display: flex;
+    flex-wrap: wrap;
     flex-basis: 100%;
-    gap: var(--space-2);
+    column-gap: var(--space-2);
     margin-top: -0.9rem;
     padding-left: calc(var(--leaderboard-avatar-size) + var(--space-2));
     white-space: nowrap;
@@ -274,7 +275,7 @@
   line-height: 1;
 }
 
-/* Ligne dépliée (§6) : sous-totaux publics + « dont Écarts » + correction.
+/* Ligne dépliée (§6) : addition du total + « dont Écarts » + correction.
    Indentation recalculée sur la largeur ACTUELLE de .colRank (3.25rem
    depuis l'ajout de la tendance de rang, 13/08/2026 — était 2.25rem). */
 .detail {
@@ -285,46 +286,38 @@
   gap: var(--space-2);
 }
 
-/* Sous-totaux : redite pure sur desktop (les 4 colonnes de détail sont déjà
-   visibles en permanence dans la ligne, cf. .colDetail) — masquée entière au
-   dessus de 767px, ne laissant dans le bandeau que ce qui est inédit
-   (écarts exacts, tendance, correction). Sur mobile la grille reste utile
-   (3 des 4 colonnes sont masquées dans la ligne, cf. .colDetail:not(.colActive)
-   plus bas) : auto-fit pour ne pas laisser un 4e emplacement vide quand
-   .subtotalActive retire le sous-total déjà surligné dans la ligne. Règle de
-   base AVANT la media query : même spécificité, l'ordre source tranche. */
-.subtotals {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
-  gap: var(--space-3);
+/* Le total en addition : un terme par ligne, la somme en dernier. */
+.sum {
+  max-width: 20rem;
+  margin: 0;
 }
 
-@media (min-width: 768px) {
-  .subtotals {
-    display: none;
-  }
-}
-
-.subtotal {
+.sumLine {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.subtotalActive {
-  display: none;
-}
-
-.subtotalLabel {
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--color-border-hair);
   font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }
 
-.subtotalValue {
+.sumLine dd {
+  margin: 0;
   font-variant-numeric: tabular-nums;
   font-family: var(--font-numeric);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.sumTotal {
+  border-bottom: none;
+}
+
+.sumTotal dt,
+.sumTotal dd {
+  font-weight: var(--font-weight-semibold);
   color: var(--color-text-primary);
 }
 
