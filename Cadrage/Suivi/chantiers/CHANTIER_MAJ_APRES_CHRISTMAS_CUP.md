@@ -125,3 +125,9 @@ Si besoin de réduire : lots 1, 2 et 4 d'abord, lot 3 dès qu'il est prêt.
 - Lots 2 et 3 touchent la carte de match : le lot 3 part du lot 2 mergé.
 - Retour arrière : revert du merge. La migration n'ouvre qu'un droit : l'ancien code continue de marcher avec elle.
 - Non vérifié : écart 19e / 21e entre classement et profil ; stats OKC-DET qui ne se chargent pas.
+
+## Avancement (22/12/2026)
+
+- Lots 1, 2 et 4 réunis dans `feat/maj-apres-xmas` et en ligne sur test.panierballon.fr ; migration du chat appliquée à la base de test seulement.
+- Corrigé pendant la vérification : bulle du guide écrasée ou hors écran, cartes d'équipe inégales, débordements à 320 px.
+- À traiter au lot 3 : étape 5 du guide, bulle à faire défiler à 375 × 667 ; à 320 px, la ligne de résultat (`LockedRow`) élargit la page à 363 px (défaut antérieur aux lots, présent en production).
