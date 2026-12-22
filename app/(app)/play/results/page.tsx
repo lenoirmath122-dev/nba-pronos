@@ -47,7 +47,7 @@ export default async function PlayResultsPage({ searchParams }: { searchParams: 
 
   if (!data) {
     return (
-      <div className={`${styles.page} photo-page`}>
+      <div className={`${styles.page} photo-page`} data-tour-page="/play/results">
         <div className={`${styles.header} glass-card`}>
           <h1 className={styles.title}>Jouer</h1>
         </div>
@@ -74,7 +74,7 @@ export default async function PlayResultsPage({ searchParams }: { searchParams: 
 
   return (
     <ShowcaseProvider showcases={showcases}>
-    <div className={`${styles.page} photo-page`}>
+    <div className={`${styles.page} photo-page`} data-tour-page="/play/results">
       <div className={`${styles.header} glass-card`}>
         <h1 className={styles.title}>Jouer</h1>
         <BracketEntry />

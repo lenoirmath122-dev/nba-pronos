@@ -21,7 +21,20 @@ export async function getMyNightJournal(editionId?: string): Promise<NightJourna
   if (error || !data) return null;
   const raw = data as CurrentNightJournalRaw;
   if (!raw.editionId || !raw.content) return null;
-  return toNightJournalPayload(raw);
+  const payload = toNightJournalPayload(raw);
+  // Jamais d'ouverture automatique avant le premier résultat du joueur (un
+  // nouveau n'y lirait que les autres). Le lien d'une notification et
+  // « Revoir » n'utilisent pas `autoShow`.
+  if (payload?.view.autoShow) {
+    const { data: scored } = await supabase
+      .from("match_predictions")
+      .select("id")
+      .eq("user_id", user.id)
+      .not("scored_at", "is", null)
+      .limit(1);
+    if (!scored?.length) payload.view.autoShow = false;
+  }
+  return payload;
 }
 
 /** Marque l'édition vue pour le joueur de la session (idempotent). */

@@ -3,6 +3,7 @@ import {
   resolveTier,
   nextThreshold,
   TIERED_BADGE_THRESHOLDS,
+  veteranThresholds,
   LADDER_BADGE_THRESHOLD,
   type BadgeId,
   type BadgeTier,
@@ -25,7 +26,7 @@ import { resolveShowcase } from "@/lib/badges/showcase";
 // Fidèle, cf. lib/badges/thresholds.ts).
 
 export type BadgeDisplay =
-  | { kind: "tiered"; id: TieredBadgeId; label: string; description: string; value: number; tier: BadgeTier | null; nextThreshold: number | null; pinned: boolean }
+  | { kind: "tiered"; id: TieredBadgeId; label: string; description: string; value: number; tier: BadgeTier | null; nextThreshold: number | null; thresholds?: readonly number[]; pinned: boolean }
   | { kind: "binary"; id: "COMPLETISTE" | "SOCIABLE"; label: string; description: string; unlocked: boolean; pinned: boolean }
   | { kind: "ladderStep"; id: LadderBadgeId; label: string; description: string; level: 1 | 2 | 3 | 4 | 5; value: number; unlocked: boolean; threshold: number; pinned: boolean };
 
@@ -194,7 +195,7 @@ function buildProfileBadges(
 
   for (const id of Object.keys(tieredValues) as TieredBadgeId[]) {
     const value = tieredValues[id];
-    const thresholds = TIERED_BADGE_THRESHOLDS[id];
+    const thresholds = id === "VETERAN" ? veteranThresholds(profileRow?.created_at) : TIERED_BADGE_THRESHOLDS[id];
     badgeById.set(id, {
       kind: "tiered",
       id,
@@ -203,6 +204,7 @@ function buildProfileBadges(
       value,
       tier: resolveTier(value, thresholds),
       nextThreshold: nextThreshold(value, thresholds),
+      thresholds,
       pinned: isPinned(id),
     });
   }

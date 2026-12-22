@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PLAY_TOUR_STEPS, TOUR_TARGETS, visibleTourSteps } from "./steps";
+import { MARGIN_BONUS_DISPLAY_TIERS, MATCH_WINNER_POINTS } from "@/lib/scoring/engine";
+import { baremeRows, PLAY_TOUR_STEPS, TOUR_TARGETS, tourStepBody, visibleTourSteps } from "./steps";
 
 describe("PLAY_TOUR_STEPS", () => {
   it("ids uniques (c'est l'id qui est mémorisé pour reprendre)", () => {
@@ -12,13 +13,14 @@ describe("PLAY_TOUR_STEPS", () => {
     for (const step of PLAY_TOUR_STEPS) expect(known.has(step.target)).toBe(true);
   });
 
-  it("10 étapes dans l'ordre du plan, sur les bonnes pages", () => {
+  it("les étapes dans l'ordre du plan, sur les bonnes pages", () => {
     expect(PLAY_TOUR_STEPS.map((step) => [step.id, step.route])).toEqual([
       ["match-card", "/play"],
       ["match-winner", "/play"],
       ["match-margin", "/play"],
       ["match-bareme", "/play"],
       ["match-validate", "/play"],
+      ["match-bet", "/play"],
       ["bracket-entry", "/play"],
       ["tab-results", "/play"],
       ["result-row", "/play/results"],
@@ -32,9 +34,10 @@ describe("PLAY_TOUR_STEPS", () => {
     expect(step?.kind === "action" && step.advanceOnRoute).toBe("/play/results");
   });
 
-  it("ligues facultatives, démo du rang Résultats, texte invité pour la barre d'onglets", () => {
+  it("démo des ligues et du rang Résultats, texte invité pour la barre d'onglets", () => {
     const byId = Object.fromEntries(PLAY_TOUR_STEPS.map((step) => [step.id, step]));
-    expect(byId["league-scope"].optional).toBe(true);
+    expect(byId["league-scope"].optional).toBeFalsy();
+    expect(byId["league-scope"].demo).toBe("league");
     expect(byId["result-row"].demo).toBe("result");
     expect(byId["tab-bar"].guestBody).toBeTruthy();
   });
@@ -42,12 +45,12 @@ describe("PLAY_TOUR_STEPS", () => {
   it("le bracket est facultatif (sauté hors NBA Cup), les étapes du match ont une démo", () => {
     const byId = Object.fromEntries(PLAY_TOUR_STEPS.map((step) => [step.id, step]));
     expect(byId["bracket-entry"].optional).toBe(true);
-    for (const id of ["match-card", "match-winner", "match-margin", "match-validate"]) {
+    for (const id of ["match-card", "match-winner", "match-margin", "match-validate", "match-bet"]) {
       expect(byId[id].demo).toBe("match");
     }
   });
 
-  it("écart : le geste fait apparaître « Continuer » (on peut ajuster plusieurs fois)", () => {
+  it("écart : le geste fait apparaître « Suivant » (on peut ajuster plusieurs fois)", () => {
     const margin = PLAY_TOUR_STEPS.find((step) => step.id === "match-margin");
     expect(margin?.kind === "action" && margin.confirmGesture).toBe(true);
     const winner = PLAY_TOUR_STEPS.find((step) => step.id === "match-winner");
@@ -60,8 +63,49 @@ describe("PLAY_TOUR_STEPS", () => {
     if (validate?.kind === "choice") expect(validate.guestPrimaryLabel).toContain("compte");
   });
 
-  it("aucune étape conditionnelle : mêmes étapes pour invités et comptes", () => {
-    const guest = visibleTourSteps(PLAY_TOUR_STEPS, { isGuest: true, hasLeagues: false, nbaCupActive: false });
-    expect(guest).toHaveLength(PLAY_TOUR_STEPS.length);
+  it("10 étapes hors NBA Cup, 11 pendant (bracket), invités comme comptes", () => {
+    for (const isGuest of [true, false]) {
+      const off = visibleTourSteps(PLAY_TOUR_STEPS, { isGuest, hasLeagues: false, nbaCupActive: false });
+      expect(off).toHaveLength(10);
+      expect(off.map((step) => step.id)).not.toContain("bracket-entry");
+      const cup = visibleTourSteps(PLAY_TOUR_STEPS, { isGuest, hasLeagues: true, nbaCupActive: true });
+      expect(cup).toHaveLength(11);
+    }
+  });
+});
+
+describe("barème de la bulle", () => {
+  it("tiré du moteur de calcul : vainqueur, chaque palier d'écart, mauvais vainqueur", () => {
+    const rows = baremeRows();
+    expect(rows[0].value).toBe(`${MATCH_WINNER_POINTS} pts`);
+    expect(rows.slice(1, -1)).toEqual(
+      MARGIN_BONUS_DISPLAY_TIERS.map((tier) => ({ label: tier.label, value: `+${tier.points}` }))
+    );
+    expect(rows.at(-1)).toEqual({ label: "Mauvais vainqueur", value: "0 pt" });
+  });
+});
+
+describe("tourStepBody", () => {
+  const byId = Object.fromEntries(PLAY_TOUR_STEPS.map((step) => [step.id, step]));
+  const situation = { demo: false, busy: false, isGuest: false, maxBetPoints: 15 };
+
+  it("« Pas de match ouvert » seulement quand la page n'a aucun match", () => {
+    const card = byId["match-card"];
+    expect(tourStepBody(card, situation)).not.toContain("Pas de match");
+    expect(tourStepBody(card, { ...situation, demo: true })).toContain("Pas de match ouvert");
+    expect(tourStepBody(card, { ...situation, demo: true, busy: true })).not.toContain("Pas de match");
+  });
+
+  it("prono perso : points maximum de la compétition, facultatif, sans pénalité", () => {
+    const body = tourStepBody(byId["match-bet"], situation);
+    expect(body).toContain("jusqu'à 15 pts");
+    expect(body).toContain("facultatif");
+    expect(body).toContain("tu ne perds rien");
+    expect(tourStepBody(byId["match-bet"], { ...situation, maxBetPoints: 25 })).toContain("25 pts");
+  });
+
+  it("Entre amis sans ligue : renvoie à « Inviter un ami », invité compris", () => {
+    expect(tourStepBody(byId["league-scope"], { ...situation, demo: true })).toContain("Inviter un ami");
+    expect(tourStepBody(byId["league-scope"], { ...situation, demo: true, isGuest: true })).toContain("compte");
   });
 });

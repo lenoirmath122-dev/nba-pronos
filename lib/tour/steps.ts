@@ -1,6 +1,7 @@
 // Visite guidée « projecteur » (chantier CHANTIER_GUIDE_INTERACTIF) : types et
 // étapes. Le moteur (components/tour/GuidedTour.tsx) ne connaît que ces types.
-// Étapes 1-6 sur /play, 7-9 sur /play/results, 10 sur n'importe quelle page.
+// 10 étapes (11 pendant la NBA Cup, avec le bracket) : /play, puis
+// /play/results, puis la barre du bas sur n'importe quelle page.
 
 import { MARGIN_BONUS_DISPLAY_TIERS, MATCH_WINNER_POINTS } from "@/lib/scoring/engine";
 
@@ -20,19 +21,27 @@ type TourStepBase = {
   target: string;
   title: string;
   body: string;
-  /** Texte pour un invité, à la place de `body`. */
+  /** Texte pour un invité, à la place de `body` (et de `demoBody`). */
   guestBody?: string;
+  /** Tableau affiché sous le texte (barème). */
+  table?: readonly TourTableRow[];
   /** Étape masquée quand la condition est fausse. */
   when?: (context: TourContext) => boolean;
   /**
    * Cible absente : l'étape se joue sur une maquette rendue par le guide,
    * gestes jamais enregistrés. `match` = match générique pronostiquable
-   * (DemoMatchCard, aucun match ouvert) ; `result` = rang Résultats d'exemple
-   * (DemoResultRow, aucun match terminé).
+   * (DemoMatchCard, aucune carte à pronostiquer) ; `result` = rang Résultats
+   * d'exemple (DemoResultRow, aucun match terminé) ; `league` = ligues
+   * d'exemple (DemoLeagueRow, joueur sans ligue).
    */
-  demo?: "match" | "result";
+  demo?: "match" | "result" | "league";
   /** Texte en mode démo, à la place de `body`. */
   demoBody?: string;
+  /** Démo alors que la page a des matchs (tous validés ou commencés) : on ne
+   *  dit pas « pas de match ». */
+  demoBusyBody?: string;
+  /** Cible remontée en haut de l'écran pour que la bulle tienne dessous. */
+  scrollBlock?: "start";
   /** Cible absente : l'étape est sautée sans rien montrer (ex. bracket hors NBA Cup). */
   optional?: boolean;
 };
@@ -52,18 +61,18 @@ export type TourActionStep = TourStepBase & {
   advanceOn?: TourEventName;
   advanceOnRoute?: string;
   /**
-   * Le geste n'avance pas tout seul : il fait apparaître « Continuer », et le
+   * Le geste n'avance pas tout seul : il fait apparaître « Suivant », et le
    * joueur peut encore ajuster (écart : plusieurs appuis sur + / −, saisie).
    */
   confirmGesture?: boolean;
   /**
    * Consigne une fois le geste fait (ou l'étape revisitée avec « Retour ») :
-   * « Continuer » est proposé. Défaut : DEFAULT_DONE_HINT.
+   * « Suivant » est proposé. Défaut : DEFAULT_DONE_HINT.
    */
   doneHint?: string;
 };
 
-export const DEFAULT_DONE_HINT = "Touche « Continuer » pour passer à la suite.";
+export const DEFAULT_DONE_HINT = "Touche « Suivant » pour passer à la suite.";
 
 /**
  * Étape à deux choix (« Valider maintenant » / « Plus tard ») : le premier
@@ -102,6 +111,7 @@ export const TOUR_TARGETS = {
   matchMargin: "match-margin",
   matchBareme: "match-bareme",
   matchValidate: "match-validate",
+  matchBet: "match-bet",
   bracketEntry: "bracket-entry",
   tabResults: "tab-results",
   resultRow: "result-row",
@@ -109,9 +119,18 @@ export const TOUR_TARGETS = {
   tabBar: "tab-bar",
 } as const;
 
-const maxMarginBonus = MARGIN_BONUS_DISPLAY_TIERS[0]?.points ?? 0;
+export type TourTableRow = { label: string; value: string };
 
-/** Étapes de la visite (1-6 /play, 7-9 /play/results, 10 partout). */
+/** Barème complet d'un prono de match, lu dans le moteur de calcul. */
+export function baremeRows(): TourTableRow[] {
+  return [
+    { label: "Bon vainqueur", value: `${MATCH_WINNER_POINTS} pts` },
+    ...MARGIN_BONUS_DISPLAY_TIERS.map((tier) => ({ label: tier.label, value: `+${tier.points}` })),
+    { label: "Mauvais vainqueur", value: "0 pt" },
+  ];
+}
+
+/** Étapes de la visite (/play, puis /play/results, puis partout). */
 export const PLAY_TOUR_STEPS: readonly TourStep[] = [
   {
     id: "match-card",
@@ -123,6 +142,8 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     demo: "match",
     demoBody:
       "Pour chaque match NBA, tu choisis le vainqueur et l'écart de points. Pas de match ouvert en ce moment : on s'entraîne sur un match d'exemple, rien n'est enregistré.",
+    demoBusyBody:
+      "Pour chaque match NBA, tu choisis le vainqueur et l'écart de points. On te montre sur un match d'exemple, rien n'est enregistré.",
   },
   {
     id: "match-winner",
@@ -132,7 +153,7 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     advanceOn: TOUR_EVENTS.winnerPicked,
     title: "Qui gagne ?",
     body: "Touche l'équipe qui, selon toi, va gagner.",
-    doneHint: "Tu peux changer d'équipe, puis « Continuer ».",
+    doneHint: "Tu peux changer d'équipe, puis « Suivant ».",
     demo: "match",
   },
   {
@@ -144,7 +165,7 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     confirmGesture: true,
     title: "De combien ?",
     body: "Choisis l'écart avec « + » et « − », ou touche la case pour taper un nombre.",
-    doneHint: "Ajuste si tu veux, puis « Continuer ».",
+    doneHint: "Ajuste si tu veux, puis « Suivant ».",
     demo: "match",
   },
   {
@@ -153,7 +174,8 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     target: TOUR_TARGETS.matchBareme,
     kind: "info",
     title: "Le barème",
-    body: `Bon vainqueur : ${MATCH_WINNER_POINTS} pts. Plus l'écart est juste, plus tu gagnes de bonus (jusqu'à +${maxMarginBonus}). Ce bouton « ? » te le rappelle à tout moment.`,
+    body: "Bon vainqueur, puis un bonus selon l'écart. Le bouton « ? » te le rappelle à tout moment.",
+    table: baremeRows(),
   },
   {
     id: "match-validate",
@@ -166,10 +188,18 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     requestEvent: TOUR_EVENTS.validateRequest,
     advanceOn: TOUR_EVENTS.pronoValidated,
     title: "Valider ou garder en brouillon",
-    body: "Un prono validé n'est plus modifiable. Tu peux aussi l'enregistrer en brouillon et le valider plus tard, avant le coup d'envoi.",
+    body: "Validé, ton prono ne change plus et tu vois ceux des autres. En brouillon, tu peux encore le changer ; s'il est complet, il compte au coup d'envoi.",
     demo: "match",
-    demoBody:
-      "Sur un vrai match, tu valides ici ton prono (il n'est alors plus modifiable) ou tu le gardes en brouillon jusqu'au coup d'envoi.",
+    scrollBlock: "start",
+  },
+  {
+    id: "match-bet",
+    route: "/play",
+    target: TOUR_TARGETS.matchBet,
+    kind: "info",
+    title: "Ton prono perso",
+    body: "C'est facultatif. Tu inventes un prono sur un joueur ou une équipe, et tu peux gagner jusqu'à {max} pts. Raté, tu ne perds rien.",
+    demo: "match",
   },
   {
     id: "bracket-entry",
@@ -178,6 +208,7 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     kind: "info",
     title: "Le bracket NBA Cup",
     body: "Pronostique aussi tout le tableau de la NBA Cup, des quarts à la finale. C'est par ici.",
+    when: (context) => context.nbaCupActive,
     optional: true,
   },
   {
@@ -188,7 +219,7 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     advanceOnRoute: "/play/results",
     title: "Tes résultats",
     body: "Une fois le match commencé, ton prono passe dans « Résultats ». Touche l'onglet.",
-    doneHint: "Touche l'onglet ou « Continuer ».",
+    doneHint: "Touche l'onglet ou « Suivant ».",
   },
   {
     id: "result-row",
@@ -207,8 +238,12 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     target: TOUR_TARGETS.leagueScope,
     kind: "info",
     title: "Entre amis",
-    body: "Filtre par ligue pour comparer tes pronos à ceux de tes amis.",
-    optional: true,
+    body: "Touche une ligue pour ne voir que les pronos de tes amis.",
+    guestBody:
+      "Avec un compte, tu joues entre amis dans une ligue : « Inviter un ami » envoie le lien pour la rejoindre.",
+    demo: "league",
+    demoBody:
+      "Voici un exemple. Pour avoir ta ligue, touche « Inviter un ami » dans Classement, Chat ou Profil : tu la crées et tu envoies le lien.",
   },
   {
     id: "tab-bar",
@@ -222,6 +257,18 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
       "Classement et chat sont ouverts à tous. Crée ton compte pour suivre l'actualité, rejoindre une ligue et garder tes pronos. Bon jeu !",
   },
 ];
+
+/** Texte de la bulle selon la situation du joueur. */
+export function tourStepBody(
+  step: TourStep,
+  situation: { demo: boolean; busy: boolean; isGuest: boolean; maxBetPoints: number }
+): string {
+  const { demo, busy, isGuest } = situation;
+  let body = step.body;
+  if (isGuest && step.guestBody) body = step.guestBody;
+  else if (demo) body = (busy ? step.demoBusyBody : undefined) ?? step.demoBody ?? step.body;
+  return body.replace("{max}", String(situation.maxBetPoints));
+}
 
 export function tourTargetSelector(target: string): string {
   return `[data-tour="${target}"]`;

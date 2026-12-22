@@ -253,3 +253,9 @@ body {
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
+
+/* Visite guidée (components/tour) : un peu d’air au-dessus d’une cible remontée
+   en haut de l’écran, pour que la découpe reste entière. */
+[data-tour] {
+  scroll-margin-top: 8px;
+}

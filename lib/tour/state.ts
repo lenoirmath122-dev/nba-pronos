@@ -68,8 +68,8 @@ export function advanceTourProgress(index: number, stepIds: readonly string[]): 
 }
 
 /**
- * Bouton « Retour » : étape précédente, en sautant celles passées faute de
- * cible (bracket hors NBA Cup, ligues sans ligue). `null` s'il n'y en a pas.
+ * Bouton « Précédent » : étape précédente, en sautant celles passées faute de
+ * cible (bracket sans point d'entrée). `null` s'il n'y en a pas.
  */
 export function previousTourIndex(
   index: number,
@@ -144,6 +144,36 @@ export function isTourPendingFrom(raw: string | null, disabled: boolean): boolea
 
 export function isTourPending(): boolean {
   return isTourPendingFrom(readTourRaw(), isTourDisabled());
+}
+
+/**
+ * Guide montré pendant cette visite (onglet du navigateur) : les annonces
+ * attendent la visite suivante, même après « C'est parti » ou « Passer ».
+ */
+export const TOUR_SHOWN_SESSION_KEY = "tour:shown-this-visit";
+
+export function markTourShownThisVisit(): void {
+  try {
+    if (window.sessionStorage.getItem(TOUR_SHOWN_SESSION_KEY) === "1") return;
+    window.sessionStorage.setItem(TOUR_SHOWN_SESSION_KEY, "1");
+  } catch {
+    return;
+  }
+  for (const listener of listeners) listener();
+}
+
+function isTourShownThisVisit(): boolean {
+  try {
+    return window.sessionStorage.getItem(TOUR_SHOWN_SESSION_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Les popups d'annonce attendent : guide à faire, ou montré pendant cette visite. */
+export function isTourHoldingPopups(): boolean {
+  if (isTourDisabled()) return false;
+  return isTourPending() || isTourShownThisVisit();
 }
 
 /**
