@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MARGIN_BONUS_DISPLAY_TIERS, MATCH_WINNER_POINTS } from "@/lib/scoring/engine";
-import { baremeRows, PLAY_TOUR_STEPS, TOUR_TARGETS, tourStepBody, visibleTourSteps } from "./steps";
+import { baremeRows, hasBracketStep, PLAY_TOUR_STEPS, TOUR_TARGETS, tourStepBody, visibleTourSteps } from "./steps";
 
 describe("PLAY_TOUR_STEPS", () => {
   it("ids uniques (c'est l'id qui est mémorisé pour reprendre)", () => {
@@ -42,7 +42,7 @@ describe("PLAY_TOUR_STEPS", () => {
     expect(byId["tab-bar"].guestBody).toBeTruthy();
   });
 
-  it("le bracket est facultatif (sauté hors NBA Cup), les étapes du match ont une démo", () => {
+  it("le bracket est facultatif (sauté sans point d'entrée), les étapes du match ont une démo", () => {
     const byId = Object.fromEntries(PLAY_TOUR_STEPS.map((step) => [step.id, step]));
     expect(byId["bracket-entry"].optional).toBe(true);
     for (const id of ["match-card", "match-winner", "match-margin", "match-validate", "match-bet"]) {
@@ -63,14 +63,20 @@ describe("PLAY_TOUR_STEPS", () => {
     if (validate?.kind === "choice") expect(validate.guestPrimaryLabel).toContain("compte");
   });
 
-  it("10 étapes hors NBA Cup, 11 pendant (bracket), invités comme comptes", () => {
-    for (const isGuest of [true, false]) {
-      const off = visibleTourSteps(PLAY_TOUR_STEPS, { isGuest, hasLeagues: false, nbaCupActive: false });
-      expect(off).toHaveLength(10);
-      expect(off.map((step) => step.id)).not.toContain("bracket-entry");
-      const cup = visibleTourSteps(PLAY_TOUR_STEPS, { isGuest, hasLeagues: true, nbaCupActive: true });
-      expect(cup).toHaveLength(11);
-    }
+  it.each([
+    ["NBA_CUP", false, 11],
+    ["NBA_CUP", true, 11],
+    ["PLAYOFFS", false, 11],
+    // Playoffs : la page Bracket est réservée aux comptes, l'invité n'a pas l'entrée.
+    ["PLAYOFFS", true, 10],
+    ["DAILY_MATCH", false, 10],
+    ["DAILY_MATCH", true, 10],
+    [null, false, 10],
+  ] as const)("%s, invité %s : %i étapes", (type, isGuest, count) => {
+    const bracketAvailable = hasBracketStep(type, isGuest);
+    const steps = visibleTourSteps(PLAY_TOUR_STEPS, { isGuest, hasLeagues: false, bracketAvailable });
+    expect(steps).toHaveLength(count);
+    expect(steps.some((step) => step.id === "bracket-entry")).toBe(count === 11);
   });
 });
 

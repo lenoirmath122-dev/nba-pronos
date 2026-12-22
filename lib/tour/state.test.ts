@@ -97,15 +97,15 @@ describe("étapes", () => {
       kind: "info",
       title: "Cup",
       body: "",
-      when: (context) => context.nbaCupActive,
+      when: (context) => context.bracketAvailable,
     },
     { id: "nav", route: "*", target: "tab-bar", kind: "action", title: "Nav", body: "", advanceOn: "tour:winner-picked" },
   ];
-  const context = { isGuest: false, hasLeagues: false, nbaCupActive: false };
+  const context = { isGuest: false, hasLeagues: false, bracketAvailable: false };
 
   it("filtre les étapes conditionnelles", () => {
     expect(visibleTourSteps(steps, context).map((s) => s.id)).toEqual(["a", "nav"]);
-    expect(visibleTourSteps(steps, { ...context, nbaCupActive: true }).map((s) => s.id)).toEqual([
+    expect(visibleTourSteps(steps, { ...context, bracketAvailable: true }).map((s) => s.id)).toEqual([
       "a",
       "cup",
       "nav",

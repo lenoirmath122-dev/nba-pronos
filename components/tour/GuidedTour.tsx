@@ -53,7 +53,7 @@ const PAGE_WAIT_MS = 10000;
 const SCROLL_CHECKS_MS = [900, 2000, 3500];
 
 const TOUR_UI_ATTRIBUTE = "data-tour-ui";
-/** Étape 6 : une fois vue, la popup NBA Cup ne revient plus (NbaCupPopupWatcher). */
+/** Étape bracket : vue en NBA Cup, la popup NBA Cup ne revient plus (NbaCupPopupWatcher). */
 const BRACKET_STEP_ID = "bracket-entry";
 const OTHER_DIALOG_SELECTOR = `[aria-modal="true"]:not([${TOUR_UI_ATTRIBUTE}]), [data-consent-banner]`;
 const NO_DEMO: Record<DemoKind, boolean> = { match: false, result: false, league: false };
@@ -99,10 +99,12 @@ type GuidedTourProps = {
   isGuest: boolean;
   /** Points maximum d'un prono perso dans la compétition en cours. */
   maxBetPoints: number;
+  /** NBA Cup : l'étape bracket vue dispense de la popup NBA Cup. */
+  marksBracketSeen?: boolean;
   onEnd?: (outcome: "done" | "skipped") => void;
 };
 
-export function GuidedTour({ steps, isGuest, maxBetPoints, onEnd }: GuidedTourProps) {
+export function GuidedTour({ steps, isGuest, maxBetPoints, marksBracketSeen = false, onEnd }: GuidedTourProps) {
   const pathname = usePathname();
   const router = useRouter();
   // `undefined` = rendu serveur / hydratation : on ne sait pas encore, on ne montre rien.
@@ -257,6 +259,7 @@ export function GuidedTour({ steps, isGuest, maxBetPoints, onEnd }: GuidedTourPr
           demo={stepDemo}
           isGuest={isGuest}
           maxBetPoints={maxBetPoints}
+          marksBracketSeen={marksBracketSeen}
           revisit={index < furthestIndex}
           onAdvance={advance}
           onBack={canGoBack ? back : undefined}
@@ -416,6 +419,7 @@ type TourStepViewProps = {
   demo: boolean;
   isGuest: boolean;
   maxBetPoints: number;
+  marksBracketSeen: boolean;
   /** Étape déjà passée (on y est revenu par « Précédent ») : geste déjà fait. */
   revisit: boolean;
   onAdvance: () => void;
@@ -433,6 +437,7 @@ function TourStepView({
   demo,
   isGuest,
   maxBetPoints,
+  marksBracketSeen,
   revisit,
   onAdvance,
   onBack,
@@ -457,8 +462,8 @@ function TourStepView({
   // Bracket NBA Cup montré par le guide : plus besoin de la popup NBA Cup.
   const targetShown = rect !== null;
   useEffect(() => {
-    if (step.id === BRACKET_STEP_ID && targetShown) markTourBracketSeen();
-  }, [step.id, targetShown]);
+    if (marksBracketSeen && step.id === BRACKET_STEP_ID && targetShown) markTourBracketSeen();
+  }, [marksBracketSeen, step.id, targetShown]);
 
   // Bulle à l'écran : les annonces attendront la visite suivante.
   const shown = layout !== null && (rect !== null || timedOut);

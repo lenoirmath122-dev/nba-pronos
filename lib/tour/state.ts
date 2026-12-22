@@ -177,7 +177,8 @@ export function isTourHoldingPopups(): boolean {
 }
 
 /**
- * Étape 6 (bracket NBA Cup) vue : la popup NBA Cup ne s'affiche plus, le
+ * Étape bracket vue en NBA Cup (jamais en playoffs : la popup de la NBA Cup
+ * suivante doit rester) : la popup NBA Cup ne s'affiche plus, le
  * guide a déjà montré le bracket. Clé à part, gardée quand on revoit le guide.
  */
 export const TOUR_BRACKET_SEEN_KEY = "tour:seen:bracket-entry";

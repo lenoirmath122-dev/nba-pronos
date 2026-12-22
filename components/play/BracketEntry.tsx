@@ -61,8 +61,8 @@ export async function BracketEntry() {
     <Link
       href="/play/bracket"
       className={styles.entry}
-      // Étape « bracket » du guide : seulement en période NBA Cup (sinon sautée).
-      data-tour={data.competitionType === "NBA_CUP" ? TOUR_TARGETS.bracketEntry : undefined}
+      // Étape « bracket » du guide (NBA Cup et playoffs).
+      data-tour={TOUR_TARGETS.bracketEntry}
     >
       <span className={styles.label}>Bracket</span>
       {pendingCount > 0 && (

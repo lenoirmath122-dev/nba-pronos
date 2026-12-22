@@ -1,15 +1,17 @@
 // Visite guidée « projecteur » (chantier CHANTIER_GUIDE_INTERACTIF) : types et
 // étapes. Le moteur (components/tour/GuidedTour.tsx) ne connaît que ces types.
-// 10 étapes (11 pendant la NBA Cup, avec le bracket) : /play, puis
+// 10 étapes (11 en NBA Cup et en playoffs, avec le bracket) : /play, puis
 // /play/results, puis la barre du bas sur n'importe quelle page.
 
+import { hasBracket, type CompetitionType } from "@/lib/competitions/types";
 import { MARGIN_BONUS_DISPLAY_TIERS, MATCH_WINNER_POINTS } from "@/lib/scoring/engine";
 
 /** Ce que le guide sait du joueur pour décider d'afficher une étape. */
 export type TourContext = {
   isGuest: boolean;
   hasLeagues: boolean;
-  nbaCupActive: boolean;
+  /** Point d'entrée Bracket présent pour ce joueur (hasBracketStep). */
+  bracketAvailable: boolean;
 };
 
 type TourStepBase = {
@@ -42,7 +44,7 @@ type TourStepBase = {
   demoBusyBody?: string;
   /** Cible remontée en haut de l'écran pour que la bulle tienne dessous. */
   scrollBlock?: "start";
-  /** Cible absente : l'étape est sautée sans rien montrer (ex. bracket hors NBA Cup). */
+  /** Cible absente : l'étape est sautée sans rien montrer (ex. bracket sans point d'entrée). */
   optional?: boolean;
 };
 
@@ -118,6 +120,15 @@ export const TOUR_TARGETS = {
   leagueScope: "league-scope",
   tabBar: "tab-bar",
 } as const;
+
+/**
+ * L'étape bracket : NBA Cup et playoffs, jamais en Match du jour. En playoffs,
+ * un invité n'a pas l'entrée Bracket (lib/queries/bracket-fill.ts) : pas d'étape.
+ */
+export function hasBracketStep(type: CompetitionType | null, isGuest: boolean): boolean {
+  if (type === null || !hasBracket(type)) return false;
+  return !isGuest || type === "NBA_CUP";
+}
 
 export type TourTableRow = { label: string; value: string };
 
@@ -206,9 +217,9 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     route: "/play",
     target: TOUR_TARGETS.bracketEntry,
     kind: "info",
-    title: "Le bracket NBA Cup",
-    body: "Pronostique aussi tout le tableau de la NBA Cup, des quarts à la finale. C'est par ici.",
-    when: (context) => context.nbaCupActive,
+    title: "Le bracket",
+    body: "Le tableau entier, jusqu'à la finale : ton bracket est par ici.",
+    when: (context) => context.bracketAvailable,
     optional: true,
   },
   {

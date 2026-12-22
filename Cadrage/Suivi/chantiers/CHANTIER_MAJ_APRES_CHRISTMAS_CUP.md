@@ -59,8 +59,10 @@ Fichiers : `lib/tour/steps.ts`, `lib/tour/state.ts`, `components/tour/GuidedTour
 `components/consent/ConsentBanner.tsx`, `components/xmasCupPopup/`, `components/nightJournal/NightJournalWatcher.tsx`.
 1. Les 10 étapes : tes pronos, vainqueur, écart, barème, valider ou brouillon, **prono perso (nouvelle)**, résultats,
    score et points, entre amis, barre du bas.
-2. Bracket : étape retirée de la suite normale, présente seulement en `NBA_CUP` (11 étapes alors). Garder
-   `TOUR_BRACKET_SEEN_KEY`.
+2. Bracket : étape présente en `NBA_CUP` et en `PLAYOFFS` (11 étapes), absente en `DAILY_MATCH` (10)
+   (correction de l'utilisateur, 22/12 : « le bracket doit apparaître en NBA Cup et en playoff »). En
+   playoffs, un invité n'a pas l'entrée Bracket (page réservée aux comptes) : 10 étapes. Seule la NBA Cup
+   marque `TOUR_BRACKET_SEEN_KEY` (popup NBA Cup).
 3. Barème : le tableau complet, tiré de `MATCH_WINNER_POINTS` et `MARGIN_BONUS_DISPLAY_TIERS`
    (`lib/scoring/engine.ts`), jamais recopié à la main. Vérifier la règle affichée en Match du jour.
 4. Prono perso : facultatif, points maximum selon la compétition (15 en Match du jour), aucune pénalité si raté.

@@ -6,7 +6,7 @@ import { PLAY_TOUR_STEPS, TOUR_EVENTS, TOUR_TARGETS, visibleTourSteps } from "@/
 import { GuidedTour } from "./GuidedTour";
 
 // Parcours complet du guide, aller et retour, sur de fausses pages : avec et
-// sans match, avec et sans ligue, en NBA Cup et hors NBA Cup. La mise en page
+// sans match, avec et sans ligue, avec et sans bracket. La mise en page
 // (375 / 320 px) ne se teste pas ici : jsdom ne calcule aucune taille.
 
 const nav = vi.hoisted(() => {
@@ -123,8 +123,8 @@ const scenarios: Scenario[] = [true, false].flatMap((matches) =>
 );
 
 describe("GuidedTour : parcours aller et retour", () => {
-  it.each(scenarios)("matchs $matches, ligue $leagues, NBA Cup $cup", async (scenario) => {
-    const steps = visibleTourSteps(PLAY_TOUR_STEPS, { isGuest: false, hasLeagues: false, nbaCupActive: scenario.cup });
+  it.each(scenarios)("matchs $matches, ligue $leagues, bracket $cup", async (scenario) => {
+    const steps = visibleTourSteps(PLAY_TOUR_STEPS, { isGuest: false, hasLeagues: false, bracketAvailable: scenario.cup });
     render(
       <>
         <FakePage {...scenario} />
@@ -160,7 +160,7 @@ describe("GuidedTour : une fenêtre à la fois", () => {
     const banner = document.createElement("div");
     banner.setAttribute("data-consent-banner", "");
     document.body.appendChild(banner);
-    const steps = visibleTourSteps(PLAY_TOUR_STEPS, { isGuest: true, hasLeagues: false, nbaCupActive: false });
+    const steps = visibleTourSteps(PLAY_TOUR_STEPS, { isGuest: true, hasLeagues: false, bracketAvailable: false });
     render(
       <>
         <FakePage matches leagues={false} cup={false} />
@@ -172,5 +172,24 @@ describe("GuidedTour : une fenêtre à la fois", () => {
     await act(async () => banner.remove());
     await wait();
     expect(title()).toBe("Chaque soir, tes pronos");
+  });
+});
+
+describe("GuidedTour : popup NBA Cup", () => {
+  it.each([
+    [true, "1"],
+    [false, null],
+  ])("bracket montré, marquage %s", async (marksBracketSeen, stored) => {
+    window.localStorage.setItem("tour:play:v1", "step:bracket-entry");
+    const steps = visibleTourSteps(PLAY_TOUR_STEPS, { isGuest: false, hasLeagues: false, bracketAvailable: true });
+    render(
+      <>
+        <FakePage matches leagues cup />
+        <GuidedTour steps={steps} isGuest={false} maxBetPoints={15} marksBracketSeen={marksBracketSeen} />
+      </>
+    );
+    await wait();
+    expect(title()).toBe("Le bracket");
+    expect(window.localStorage.getItem("tour:seen:bracket-entry")).toBe(stored);
   });
 });
