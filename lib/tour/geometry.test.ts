@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bubbleMaxHeight, isTallTarget, MIN_BUBBLE_HEIGHT, placeBubble, spotlightBox } from "./geometry";
+import { bubbleMaxHeight, isOffScreen, isTallTarget, MIN_BUBBLE_HEIGHT, placeBubble, spotlightBox } from "./geometry";
 
 const viewport = { width: 390, height: 844 };
 
@@ -46,6 +46,21 @@ describe("placeBubble", () => {
 
   it("égalité de place : en dessous", () => {
     expect(placeBubble({ top: 400, left: 0, width: 390, height: 44 }, viewport, 0).side).toBe("below");
+  });
+});
+
+describe("cible hors de l'écran", () => {
+  it("bulle gardée dans l'écran quand la cible est plus bas", () => {
+    expect(placeBubble({ top: 1011, left: 0, width: 377, height: 0 }, { width: 377, height: 812 }, 12)).toEqual({
+      side: "above",
+      bottom: 12,
+    });
+  });
+
+  it("détecte une cible au-dessus ou en dessous", () => {
+    expect(isOffScreen({ top: 1011, height: 600 }, 812)).toBe(true);
+    expect(isOffScreen({ top: -700, height: 600 }, 812)).toBe(true);
+    expect(isOffScreen({ top: 700, height: 600 }, 812)).toBe(false);
   });
 });
 

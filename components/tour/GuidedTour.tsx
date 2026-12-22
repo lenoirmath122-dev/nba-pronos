@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { FocusTrap } from "@/components/ui/FocusTrap";
-import { bubbleMaxHeight, isTallTarget, placeBubble, spotlightBox, type Box, type Viewport } from "@/lib/tour/geometry";
+import { bubbleMaxHeight, isOffScreen, isTallTarget, placeBubble, spotlightBox, type Box, type Viewport } from "@/lib/tour/geometry";
 import {
   advanceTourProgress,
   isTourDisabled,
@@ -38,6 +38,8 @@ import styles from "./GuidedTour.module.css";
 const TARGET_WAIT_MS = 4000;
 /** Délai avant de conclure qu'une cible « démo » ou « facultative » n'est pas sur la page. */
 const MISSING_WAIT_MS = 1200;
+/** Contrôles après le défilement : un changement de page peut l'interrompre et laisser la cible hors écran. */
+const SCROLL_CHECKS_MS = [900, 2000, 3500];
 
 const TOUR_UI_ATTRIBUTE = "data-tour-ui";
 /** Étape 6 : une fois vue, la popup NBA Cup ne revient plus (NbaCupPopupWatcher). */
@@ -255,6 +257,16 @@ function useTargetLayout(
       if (frame === 0) frame = window.requestAnimationFrame(measure);
     }
 
+    // Rattrapage sans animation, en nombre limité : on ne lutte pas contre le joueur qui défile.
+    const scrollChecks = SCROLL_CHECKS_MS.map((delay) =>
+      window.setTimeout(() => {
+        const element = document.querySelector<HTMLElement>(selector);
+        if (!element || !isOffScreen(element.getBoundingClientRect(), window.innerHeight)) return;
+        const tall = isTallTarget(element.getBoundingClientRect().height, window.innerHeight);
+        element.scrollIntoView({ block: tall ? "start" : "center", behavior: "auto" });
+      }, delay)
+    );
+
     schedule();
     const missingTimer = onMissing
       ? window.setTimeout(() => {
@@ -275,6 +287,7 @@ function useTargetLayout(
 
     return () => {
       if (frame !== 0) window.cancelAnimationFrame(frame);
+      scrollChecks.forEach((id) => window.clearTimeout(id));
       window.clearTimeout(missingTimer);
       window.clearTimeout(timer);
       observer.disconnect();
