@@ -11,6 +11,7 @@
     "test:coverage": "vitest run --coverage",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "playwright test",
+    "test:reset": "node --no-warnings --import ./scripts/test-env/register.mjs scripts/test-env/reset.ts",
     "check:static-routes": "node scripts/check-static-routes.mjs"
   },
   "dependencies": {
