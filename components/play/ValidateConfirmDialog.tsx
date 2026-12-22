@@ -26,22 +26,23 @@ export function PendingLabel({ label }: { label: string }) {
 
 type ValidateConfirmDialogProps = {
   matchId: string;
+  /** Le prono en toutes lettres (« CLE bat PHI de 5 pts ? »). */
+  title: string;
   isUnsaved: boolean;
   isPending: boolean;
   pendingAction: "draft" | "validate" | null;
   onClose: () => void;
-  onSaveDraft: () => void;
   onValidate: () => void;
   onValidateDefinitively: () => void;
 };
 
 export function ValidateConfirmDialog({
   matchId,
+  title,
   isUnsaved,
   isPending,
   pendingAction,
   onClose,
-  onSaveDraft,
   onValidate,
   onValidateDefinitively,
 }: ValidateConfirmDialogProps) {
@@ -55,46 +56,25 @@ export function ValidateConfirmDialog({
         onClose={onClose}
       >
         <p id={`validate-title-${matchId}`} className={styles.dialogTitle}>
-          Valider ce prono ?
+          {title}
         </p>
-        {isUnsaved ? (
-          <>
-            <p className={styles.dialogBody}>
-              Attention, ton brouillon n&rsquo;est pas encore enregistré. Une fois validé, le prono
-              n&rsquo;est plus modifiable — enregistre-le d&rsquo;abord si tu veux pouvoir revenir dessus.
-            </p>
-            <div className={styles.dialogActions}>
-              <button type="button" className={styles.dialogCancel} onClick={onClose} disabled={isPending}>
-                Retour
-              </button>
-              <button type="button" className={styles.dialogSecondary} onClick={onSaveDraft} disabled={isPending}>
-                {isPending && pendingAction === "draft" ? (
-                  <PendingLabel label="Enregistrement…" />
-                ) : (
-                  "Enregistrer le brouillon"
-                )}
-              </button>
-              <button type="button" className={styles.dialogConfirm} onClick={onValidateDefinitively} disabled={isPending}>
-                {isPending && pendingAction === "validate" ? <PendingLabel label="Validation…" /> : "Valider définitivement"}
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className={styles.dialogBody}>
-              Une fois validé, il n&rsquo;est plus modifiable — et tu verras (comme les autres joueurs) les
-              pronos déjà déposés sur ce match.
-            </p>
-            <div className={styles.dialogActions}>
-              <button type="button" className={styles.dialogCancel} onClick={onClose} disabled={isPending}>
-                Annuler
-              </button>
-              <button type="button" className={styles.dialogConfirm} onClick={onValidate} disabled={isPending}>
-                {isPending && pendingAction === "validate" ? <PendingLabel label="Validation…" /> : "Valider"}
-              </button>
-            </div>
-          </>
-        )}
+        <p className={styles.dialogBody}>
+          Une fois validé, ton prono ne change plus. Tu verras alors ceux des autres.
+        </p>
+        <div className={styles.dialogActions}>
+          {/* Saisie pas encore enregistrée : on l'enregistre puis on la valide. */}
+          <button
+            type="button"
+            className={styles.dialogConfirm}
+            onClick={isUnsaved ? onValidateDefinitively : onValidate}
+            disabled={isPending}
+          >
+            {isPending && pendingAction === "validate" ? <PendingLabel label="Validation…" /> : "Oui, je valide"}
+          </button>
+          <button type="button" className={styles.dialogCancel} onClick={onClose} disabled={isPending}>
+            Revenir
+          </button>
+        </div>
       </FocusTrap>
     </Backdrop>,
     document.body

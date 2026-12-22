@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getServerClient } from "@/lib/supabase/server";
 import {
   DIRECT_CHANNEL_PREFIX,
+  directChannelKey,
   getChatMessages,
   getDirectPeerReadAt,
   getChatRoster,
@@ -14,7 +15,8 @@ import {
   chatScopeKey,
   type ChatScope,
 } from "@/lib/queries/chat";
-import { getMyLeagues, resolveLeagueScope } from "@/lib/queries/leagues";
+import { getMyLeagues, resolveLeagueScope, toInvitableLeagues } from "@/lib/queries/leagues";
+import { TeamEmailToggle } from "@/components/chat/TeamEmailToggle";
 import { ChatChannelList } from "@/components/chat/ChatChannelList";
 import { ChatSubscriber } from "@/components/chat/ChatSubscriber";
 import { CHAT_PREFILL_MAX_LENGTH } from "@/lib/news/night";
@@ -75,9 +77,13 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
   if (!canal) {
     // Relue ici plutôt que reprise du layout : celui-ci n'est pas relu à
     // chaque navigation, la liste doit montrer les messages arrivés depuis.
-    const [activity, threads] = await Promise.all([getRecentChatActivity(), getDirectThreads()]);
+    const [activity, threads, invitableLeagues] = await Promise.all([
+      getRecentChatActivity(),
+      getDirectThreads(),
+      toInvitableLeagues(myLeagues),
+    ]);
     // Fils privés (06/12/2026) : un admin voit le pseudo du joueur ; le joueur
-    // voit « Équipe Panier Ballon » (au plus un fil, le sien, ouvert par un admin).
+    // voit « Équipe Panier Ballon » (au plus un fil, le sien).
     const rosterById = new Map(roster.map((u) => [u.id, u]));
     const directThreads = threads.map((thread) => {
       const peer = rosterById.get(thread.peerId);
@@ -103,10 +109,15 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
           activity={activity}
           directThreads={directThreads}
           newDirectCandidates={newDirectCandidates}
+          invitableLeagues={invitableLeagues}
+          showTeamEntry={!isCurrentUserAdmin && threads.length === 0}
         />
       </div>
     );
   }
+
+  // « Écrire à l'équipe » (Aide, liste des canaux) : le fil privé du joueur.
+  if (canal === "equipe") redirect(`/chat?canal=${directChannelKey(user.id)}`);
 
   let scope: ChatScope;
   let channelName: string;
@@ -115,15 +126,11 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
     channelName = "Général";
   } else if (canal.startsWith(DIRECT_CHANNEL_PREFIX)) {
     // Fil privé : un admin ouvre celui de n'importe quel joueur (non admin) ;
-    // un joueur n'ouvre que le sien, et seulement si un admin l'a commencé.
+    // un joueur n'ouvre que le sien, qu'il peut commencer lui-même.
     const peerId = canal.slice(DIRECT_CHANNEL_PREFIX.length);
     const peer = roster.find((u) => u.id === peerId);
     if (!peer || peer.isAdmin) redirect("/chat");
-    if (!isCurrentUserAdmin) {
-      if (peerId !== user.id) redirect("/chat");
-      const threads = await getDirectThreads();
-      if (threads.length === 0) redirect("/chat");
-    }
+    if (!isCurrentUserAdmin && peerId !== user.id) redirect("/chat");
     scope = { type: "DIRECT", peerId };
     channelName = isCurrentUserAdmin ? `Privé · ${peer.pseudo}` : "Équipe Panier Ballon";
   } else {
@@ -140,6 +147,11 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
   const showcases = Object.fromEntries(
     await getRowShowcases([...new Set(messages.map((m) => m.userId))], 1).catch(() => new Map())
   );
+  // Fil du joueur avec l'équipe : accueil et case « me prévenir par e-mail ».
+  const isTeamThread = scope.type === "DIRECT" && !isCurrentUserAdmin;
+  const { data: emailPref } = isTeamThread
+    ? await supabase.from("users").select("email_chat_enabled").eq("id", user.id).maybeSingle<{ email_chat_enabled: boolean }>()
+    : { data: null };
 
   return (
     <div className={`${styles.page} photo-page`}>
@@ -149,6 +161,8 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
         </Link>
         <h1 className={styles.title}>{channelName}</h1>
       </div>
+
+      {emailPref && <TeamEmailToggle initialEnabled={emailPref.email_chat_enabled} />}
 
       <ShowcaseProvider showcases={showcases}>
       <ChatSubscriber
@@ -160,6 +174,7 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
         currentUserId={user!.id}
         isCurrentUserAdmin={isCurrentUserAdmin}
         initialText={initialText}
+        emptyText={isTeamThread ? "Salut ! Pose ta question ici, on te répond dès que possible." : undefined}
       />
       </ShowcaseProvider>
     </div>

@@ -34,7 +34,7 @@ test("connexion -> soumission d'un pronostic -> déconnexion", async ({ page }, 
   // Tap sur le logo du vainqueur (nom unique à ce match) : choisit le
   // vainqueur -- la carte n'a plus de dépliage (16/09/2026), son contenu est
   // toujours affiché. Le stepper "Augmenter l'écart" et les actions
-  // "Valider le prono"/"Enregistrer le brouillon" n'apparaissent qu'une fois
+  // "Valider : …"/"Garder en brouillon" n'apparaissent qu'une fois
   // ce choix fait, mais chaque carte porte les siens : locators scopés à
   // `row`, pas page-level (plusieurs matchs sont visibles simultanément).
   const row = matchRow(page, match2.homeTeamName);
@@ -47,9 +47,9 @@ test("connexion -> soumission d'un pronostic -> déconnexion", async ({ page }, 
   await increaseMargin.click();
 
   const dialog = page.getByRole("alertdialog");
-  await clickUntilVisible(row.getByRole("button", { name: "Valider le prono" }), dialog);
-  await expect(dialog).toContainText("Valider ce prono ?");
-  await dialog.getByRole("button", { name: "Valider définitivement" }).click();
+  await clickUntilVisible(row.getByRole("button", { name: /^Valider : .+ de 3 pts$/ }), dialog);
+  await expect(dialog).toContainText(/bat \S+ de 3 pts \?/);
+  await dialog.getByRole("button", { name: "Oui, je valide" }).click();
 
   // Popup « Prono validé » (04/10/2026) : rappelle le prono figé, reste
   // affichée jusqu'au « OK ».

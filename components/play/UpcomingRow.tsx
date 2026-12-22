@@ -4,7 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import type { UpcomingMatchRow as UpcomingMatchRowData } from "@/lib/queries/play";
 import { TeamLogo } from "@/components/ui/TeamLogo";
 import { useValidatedDialog } from "@/components/ui/ValidatedDialog";
-import { formatPronoRecap } from "@/lib/labels/pronos";
+import {
+  draftNotice,
+  formatPronoRecap,
+  marginQuestion,
+  MARGIN_NEEDS_WINNER,
+  TEAM_FORM_LEGEND,
+  teamNickname,
+  VALIDATE_NEEDS_MARGIN,
+} from "@/lib/labels/pronos";
 import { useSuccessFlash } from "@/lib/hooks/useSuccessFlash";
 import flashStyles from "@/components/ui/SuccessFlash.module.css";
 import { MarginStepper } from "./MarginStepper";
@@ -31,8 +39,9 @@ import styles from "./UpcomingRow.module.css";
 // être monté/démonté à la demande.
 //
 // Ordre vertical de la carte (22/10/2026) : heure (+ affiche du match si prono
-// validé) → équipes + icône participation, ou bande « Mon prono » si validé →
-// actions brouillon/valider → zone « Mon pari » (MatchBetZone).
+// validé) → « 1 · Ton vainqueur » (équipes + icône participation), « 2 · Écart
+// de points » (toujours visible), ou bande « Mon prono » si validé → actions
+// valider/brouillon → « 3 · Bonus facultatif » (MatchBetZone).
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
@@ -177,6 +186,19 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
   const validatedPick =
     recap !== null && match.myMargin !== null ? { abbreviation: recap, margin: match.myMargin } : null;
 
+  const winnerTeam = [match.homeTeam, match.awayTeam].find((team) => team.id === winner);
+  const loserTeam = winnerTeam?.id === match.homeTeam.id ? match.awayTeam : match.homeTeam;
+  const pickRecap =
+    winnerTeam && margin !== null
+      ? formatPronoRecap(winnerTeam.abbreviation, loserTeam.abbreviation, margin)
+      : null;
+  // Brouillon tel qu'enregistré : le message se tait dès que la saisie s'en écarte.
+  const showDraftNotice = match.myWinnerTeamId !== null && !isUnsaved;
+  const hasForm = [match.homeForm, match.awayForm].some((form) => form && form.last5.length > 0);
+  const marginLabelId = `margin-label-${match.matchId}`;
+  const marginHintId = `margin-hint-${match.matchId}`;
+  const reasonId = `validate-reason-${match.matchId}`;
+
   // Seule raison de fermeture possible sur une carte à venir : quota de 3
   // paris atteint sur la série (Playoffs). Un coup d'envoi qui passe pendant
   // que la carte est ouverte est refusé par le serveur (erreur sous le champ).
@@ -184,7 +206,7 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
     match.betSlot.mode === "SERIES_QUOTA" &&
     !match.betSlot.hasBetOnThisMatch &&
     match.betSlot.usedSlots >= match.betSlot.totalSlots;
-  const shortTeamName = match.homeTeam.name.split(" ").at(-1) ?? match.homeTeam.name;
+  const shortTeamName = teamNickname(match.homeTeam.name);
   // Repères du guide sur les seules cartes encore pronostiquables : le guide
   // éclaire la première (querySelector), jamais une carte déjà validée.
   const tourable = !validatedPick && !isReadOnly;
@@ -275,7 +297,10 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
                   >
                     <span className={styles.teamButtonMain}>
                       <TeamLogo abbreviation={team.abbreviation} alt={team.name} size={32} />
-                      {team.abbreviation}
+                      <span className={styles.teamLabel}>
+                        {team.abbreviation}
+                        <span className={styles.teamName}>{teamNickname(team.name)}</span>
+                      </span>
                     </span>
                     {form && <FormStrokes last5={form.last5} />}
                   </button>
@@ -283,19 +308,37 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
               </div>
 
               <div className={styles.iconColumn}>{participation}</div>
-
-              {winner !== null && !isReadOnly && (
-                <div className={styles.stepperRow} data-tour={tourable ? TOUR_TARGETS.matchMargin : undefined}>
-                  <MarginStepper
-                    value={margin}
-                    onChange={(next) => {
-                      setMargin(next);
-                      if (next !== null) emitTourEvent(TOUR_EVENTS.marginPicked);
-                    }}
-                  />
-                </div>
-              )}
             </div>
+            {!isReadOnly && hasForm && <p className={styles.legend}>{TEAM_FORM_LEGEND}</p>}
+          </div>
+        )}
+
+        {/* Étape 2 toujours visible, même sans vainqueur (demande de
+            l'utilisateur) : on voit dès l'ouverture qu'un écart sera demandé. */}
+        {!isReadOnly && (
+          <div
+            className={winnerTeam ? styles.pickStep : `${styles.pickStep} ${styles.stepInactive}`}
+            role="group"
+            aria-labelledby={marginLabelId}
+            aria-describedby={marginHintId}
+          >
+            <p id={marginLabelId} className={styles.stepLabel}>
+              2 · Écart de points
+            </p>
+            <p id={marginHintId} className={styles.stepHint}>
+              {winnerTeam ? marginQuestion(winnerTeam.name) : MARGIN_NEEDS_WINNER}
+            </p>
+            {winnerTeam && (
+              <div className={styles.stepperRow} data-tour={tourable ? TOUR_TARGETS.matchMargin : undefined}>
+                <MarginStepper
+                  value={margin}
+                  onChange={(next) => {
+                    setMargin(next);
+                    if (next !== null) emitTourEvent(TOUR_EVENTS.marginPicked);
+                  }}
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -305,29 +348,41 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
           </p>
         )}
 
-        {/* Brouillon/Valider n'apparaissent qu'une fois un vainqueur choisi
-            (14/09/2026, à la demande de l'utilisateur), côte à côte. */}
+        {/* Valider/Brouillon n'apparaissent qu'une fois un vainqueur choisi
+            (14/09/2026, à la demande de l'utilisateur). */}
         {winner !== null && !isReadOnly && (
           <div
             ref={actionsRef}
-            className={styles.actions}
+            className={styles.actionsStack}
             data-tour={tourable ? TOUR_TARGETS.matchValidate : undefined}
           >
-            <button type="button" className={styles.secondary} onClick={handleSaveDraft} disabled={isPending}>
-              {isPending && pendingAction === "draft" && !showValidateConfirm ? (
-                <PendingLabel label="Enregistrement…" />
-              ) : (
-                "Enregistrer le brouillon"
-              )}
-            </button>
+            {!isComplete && (
+              <p id={reasonId} className={styles.reason}>
+                {VALIDATE_NEEDS_MARGIN}
+              </p>
+            )}
             <button
               type="button"
               className={styles.primary}
               onClick={() => setShowValidateConfirm(true)}
               disabled={isPending || !isComplete}
+              aria-describedby={isComplete ? undefined : reasonId}
             >
-              Valider le prono
+              {pickRecap ? `Valider : ${pickRecap}` : "Valider mon prono"}
             </button>
+            <button type="button" className={styles.secondary} onClick={handleSaveDraft} disabled={isPending}>
+              {isPending && pendingAction === "draft" ? (
+                <PendingLabel label="Enregistrement…" />
+              ) : (
+                "Garder en brouillon"
+              )}
+            </button>
+            {showDraftNotice && (
+              <p className={styles.draftNotice}>
+                <strong>Brouillon enregistré.</strong>{" "}
+                {draftNotice(match.myMargin !== null, match.daily?.time ?? formatKickoff(match.scheduledAt))}
+              </p>
+            )}
           </div>
         )}
 
@@ -357,11 +412,11 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
       {showValidateConfirm && (
         <ValidateConfirmDialog
           matchId={match.matchId}
+          title={pickRecap ? `${pickRecap} ?` : "Valider ce prono ?"}
           isUnsaved={isUnsaved}
           isPending={isPending}
           pendingAction={pendingAction}
           onClose={() => setShowValidateConfirm(false)}
-          onSaveDraft={handleSaveDraft}
           onValidate={handleValidate}
           onValidateDefinitively={handleValidateDefinitively}
         />

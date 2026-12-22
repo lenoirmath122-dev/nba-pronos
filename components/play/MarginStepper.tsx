@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import styles from "./MarginStepper.module.css";
 
 // Stepper d'écart (§6, acté 23/07/2026 ; revu le 02/08/2026, puis relogé le
@@ -10,8 +10,8 @@ import styles from "./MarginStepper.module.css";
 // afficher — sans directive "use client" propre, toujours rendu via un
 // ancêtre "use client" (UpcomingRow), même mécanisme que NodeCard.
 //
-// Règles non négociables inchangées : case VIDE au départ (jamais 0, jamais
-// pré-rempli) ; "+" sur case vide pose 1 ; tap sur la valeur ouvre la saisie
+// Règles non négociables inchangées : case VIDE au départ (un tiret, jamais 0,
+// jamais pré-rempli) ; "+" sur case vide pose 1 ; tap sur la valeur ouvre la saisie
 // libre (pavé numérique natif, <input type="number" inputMode="numeric">).
 type MarginStepperProps = {
   value: number | null;
@@ -20,6 +20,16 @@ type MarginStepperProps = {
 
 export function MarginStepper({ value, onChange }: MarginStepperProps) {
   const [isEditing, setIsEditing] = useState(false);
+  // Sortie de la saisie au clavier (Entrée, Échap) : le focus revient sur la
+  // valeur au lieu de repartir au début de la page.
+  const valueRef = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  useEffect(() => {
+    if (isEditing || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    valueRef.current?.focus();
+  }, [isEditing]);
+  const spokenValue = value === null ? "pas encore choisi" : `${value} point${value > 1 ? "s" : ""}`;
 
   const minusDisabled = value === null || value <= 1;
   const plusDisabled = value !== null && value >= 50;
@@ -57,22 +67,28 @@ export function MarginStepper({ value, onChange }: MarginStepperProps) {
           // eslint-disable-next-line jsx-a11y/no-autofocus
           autoFocus
           onBlur={(event) => commit(event.target.value)}
+          aria-label="Écart de points, de 1 à 50"
           onKeyDown={(event) => {
+            if (event.key !== "Enter" && event.key !== "Escape") return;
+            // Sans ça, Entrée « cliquerait » aussitôt la valeur qui reprend le focus.
+            event.preventDefault();
+            restoreFocus.current = true;
             if (event.key === "Enter") commit((event.target as HTMLInputElement).value);
-            if (event.key === "Escape") setIsEditing(false);
+            else setIsEditing(false);
           }}
         />
       ) : (
         <button
+          ref={valueRef}
           type="button"
           className={styles.value}
           onClick={() => setIsEditing(true)}
-          aria-label="Saisir l'écart au pavé numérique"
+          aria-label={`Écart de points : ${spokenValue}. Saisir au pavé numérique`}
         >
           {/* "+" pas "−" (même convention que le badge de statut,
               UpcomingRow.tsx) : cette valeur est toujours l'écart de
               victoire de l'équipe déjà choisie, jamais un score brut. */}
-          <span className={styles.valueText}>{value !== null ? `+${value}` : ""}</span>
+          <span className={styles.valueText}>{value !== null ? `+${value}` : "–"}</span>
         </button>
       )}
 
@@ -85,6 +101,11 @@ export function MarginStepper({ value, onChange }: MarginStepperProps) {
       >
         +
       </button>
+
+      {/* Annonce la nouvelle valeur après « − » / « + » (le focus reste sur le bouton). */}
+      <span className={styles.srOnly} aria-live="polite">
+        Écart de points : {spokenValue}
+      </span>
     </div>
   );
 }

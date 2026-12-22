@@ -113,56 +113,72 @@ type ServiceClient = ReturnType<typeof getServiceClient>;
 
 /** Fil privé (décision 06/12/2026 : pastille + push, pas de sourdine) :
  *  message d'un admin -> le joueur ; réponse du joueur -> tous les admins.
- *  Le joueur suit sa préférence de notification comme pour le reste du chat ;
- *  les admins reçoivent toujours le push. */
+ *  Les admins reçoivent toujours le push. Le joueur le reçoit si sa préférence
+ *  est PUSH ; sans abonnement push (ou avec une autre préférence), la réponse
+ *  de l'équipe part par e-mail s'il a `email_chat_enabled`. */
 async function notifyDirect(supabase: ServiceClient, message: NewChatMessage): Promise<void> {
   if (!message.peerId) return;
   const authorIsPeer = message.authorId === message.peerId;
 
-  let recipientIds: string[];
+  let pushIds: string[];
+  let emailIds: string[];
   if (authorIsPeer) {
     const { data } = await supabase.from("users").select("id").eq("role", "ADMIN").eq("status", "ACTIVE");
-    recipientIds = (data ?? []).map((r) => r.id as string).filter((id) => id !== message.authorId);
+    pushIds = (data ?? []).map((r) => r.id as string).filter((id) => id !== message.authorId);
+    emailIds = pushIds;
   } else {
     const { data } = await supabase
       .from("users")
-      .select("id")
+      .select("id, notification_preference, email_chat_enabled")
       .eq("id", message.peerId)
-      .eq("status", "ACTIVE")
-      .eq("notification_preference", "PUSH");
-    recipientIds = (data ?? []).map((r) => r.id as string);
+      .eq("status", "ACTIVE");
+    const peers = (data ?? []) as { id: string; notification_preference: string; email_chat_enabled: boolean }[];
+    pushIds = peers.filter((p) => p.notification_preference === "PUSH").map((p) => p.id);
+    emailIds = peers.filter((p) => p.email_chat_enabled).map((p) => p.id);
   }
-  if (recipientIds.length === 0) return;
+  if (pushIds.length === 0 && emailIds.length === 0) return;
 
-  const { data: subsData } = await supabase
-    .from("push_subscriptions")
-    .select("id, user_id, endpoint, p256dh_key, auth_key")
-    .in("user_id", recipientIds);
-  const subscriptions = (subsData ?? []) as (PushSubscriptionRow & { user_id: string })[];
+  let subscriptions: (PushSubscriptionRow & { user_id: string })[] = [];
+  if (pushIds.length > 0) {
+    const { data: subsData } = await supabase
+      .from("push_subscriptions")
+      .select("id, user_id, endpoint, p256dh_key, auth_key")
+      .in("user_id", pushIds);
+    subscriptions = (subsData ?? []) as (PushSubscriptionRow & { user_id: string })[];
+  }
+
+  // Le push d'abord : un abonnement mort (404/410) ne compte pas comme un push,
+  // son propriétaire doit recevoir l'e-mail.
+  let dead = new Set<string>();
+  if (subscriptions.length > 0) {
+    try {
+      const { deadSubscriptionIds } = await sendPushToSubscriptions(subscriptions, {
+        title: authorIsPeer ? `Message privé de ${message.authorPseudo}` : "Message privé",
+        body: authorIsPeer ? truncate(message.body) : `${message.authorPseudo} : ${truncate(message.body)}`,
+        url: `/chat?canal=dm-${message.peerId}`,
+      });
+      dead = new Set(deadSubscriptionIds);
+      if (deadSubscriptionIds.length > 0) {
+        await supabase.from("push_subscriptions").delete().in("id", deadSubscriptionIds);
+      }
+    } catch (error) {
+      console.error("notifyDirect: push en échec non bloquant", error);
+    }
+  }
 
   // Sans abonnement push : mail « X t'a écrit » (au plus un par 24 h, non bloquant).
-  const withPush = new Set(subscriptions.map((s) => s.user_id));
-  for (const recipientId of recipientIds.filter((id) => !withPush.has(id))) {
+  const withPush = new Set(subscriptions.filter((s) => !dead.has(s.id)).map((s) => s.user_id));
+  for (const recipientId of emailIds.filter((id) => !withPush.has(id))) {
     try {
       await sendChatMessageEmail({
         recipientId,
         authorPseudo: message.authorPseudo,
         preview: truncate(message.body),
         peerId: message.peerId,
+        teamReply: !authorIsPeer,
       });
     } catch (error) {
       console.error("notifyDirect: mail d'activation en échec non bloquant", error);
     }
-  }
-  if (subscriptions.length === 0) return;
-
-  const { deadSubscriptionIds } = await sendPushToSubscriptions(subscriptions, {
-    title: authorIsPeer ? `Message privé de ${message.authorPseudo}` : "Message privé",
-    body: authorIsPeer ? truncate(message.body) : `${message.authorPseudo} : ${truncate(message.body)}`,
-    url: `/chat?canal=dm-${message.peerId}`,
-  });
-
-  if (deadSubscriptionIds.length > 0) {
-    await supabase.from("push_subscriptions").delete().in("id", deadSubscriptionIds);
   }
 }

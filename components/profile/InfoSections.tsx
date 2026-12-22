@@ -21,6 +21,9 @@ export function DataSection() {
 export function HelpSection() {
   return (
     <section className={`${styles.section} glass-card`}>
+      <Link href="/chat?canal=equipe" className={styles.helpLink}>
+        Écrire à l&apos;équipe
+      </Link>
       <Link href="/regles" className={styles.helpLink}>
         Règles du jeu
       </Link>

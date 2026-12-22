@@ -196,7 +196,7 @@ export function MatchBetZone({
       <div className={styles.zone}>
         <div className={styles.head}>
           <label htmlFor={fieldId} className={styles.label}>
-            2 · Bonus facultatif : ton prono perso
+            3 · Bonus facultatif : ton prono perso
           </label>
           <span className={styles.meta}>jusqu&rsquo;à {maxPoints} pts</span>
         </div>
