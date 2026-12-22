@@ -329,7 +329,7 @@ export function buildDataset(nowMs: number, stats: NbaStats, teams: TeamRow[]) {
         const scoredAt = m.status === "FINISHED" ? new Date(Date.parse(m.at) + 3 * 3_600_000).toISOString() : null;
         predictions.push({
           id: uid(`prono:${key}`), competition_id: competitionId, user_id: userId(p.slug), match_id: m.id, predicted_winner_team_id: row.predictedWinnerTeamId,
-          predicted_margin: margin, status: upcoming ? "VALIDATED" : "LOCKED", validated_at: placedAt, is_auto_validated: false,
+          predicted_margin: margin, status: "VALIDATED", validated_at: placedAt, is_auto_validated: false,
           is_winner_correct: score.isWinnerCorrect, margin_diff: score.marginDiff, winner_points: score.winnerPoints, margin_bonus_points: score.marginBonusPoints,
           scored_at: scoredAt, created_at: placedAt, updated_at: scoredAt ?? placedAt,
         });

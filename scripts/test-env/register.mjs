@@ -22,6 +22,10 @@ function withExtension(base) {
 
 registerHooks({
   resolve(specifier, context, next) {
+    // Le calcul des badges lit la base par la session du joueur : ici, par le client de réinitialisation.
+    if (specifier === "@/lib/supabase/server" && context.parentURL?.endsWith("/lib/queries/badges.ts")) {
+      return { url: `data:text/javascript,${encodeURIComponent("export const getServerClient = async () => globalThis.__testEnvDb;")}`, shortCircuit: true };
+    }
     if (specifier in STUBS) return { url: `data:text/javascript,${encodeURIComponent(STUBS[specifier])}`, shortCircuit: true };
     let base = null;
     if (specifier.startsWith("@/")) base = path.join(ROOT, specifier.slice(2));

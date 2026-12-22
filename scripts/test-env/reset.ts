@@ -4,6 +4,8 @@ import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { TEST_SITE_URL } from "@/lib/testEnv/config";
 import { generateNightJournal } from "@/lib/nightJournal/generate";
+import { seenSnapshot } from "@/lib/badges/display";
+import { getShowcaseBadges } from "@/lib/queries/badges";
 import { boxScoreSheetSchema } from "@/lib/boxScores/schema";
 import { recapBoundaryIso } from "@/lib/recaps/period";
 import { ADMIN, PLAYERS, THOMAS } from "./content";
@@ -55,7 +57,7 @@ function passwords(): { player: string; admin: string } {
   const admin = read("MOT_DE_PASSE_ADMIN") ?? fresh();
   writeFileSync(CREDENTIALS_FILE, [
     "# Version de test de Panier Ballon : ne jamais committer (ignoré par Git).",
-    `LIEN_ACCES=${TEST_SITE_URL}/?cle=${env.TEST_ACCESS_KEY ?? ""}`,
+    `LIEN_ACCES=${TEST_SITE_URL}/?cle=${env.TEST_ACCESS_KEY ?? ""}${env.TEST_VERCEL_SHARE ? `&_vercel_share=${env.TEST_VERCEL_SHARE}` : ""}`,
     `BOITE_DE_TEST=${TEST_SITE_URL}/boite-test`,
     `JOUEUR_REGULIER=${THOMAS}@example.com`,
     `MOT_DE_PASSE_JOUEURS=${player}`,
@@ -135,6 +137,13 @@ async function main() {
   });
   if (scores.length !== PLAYERS.length || wrong.length) throw new Error(`Classement incohérent : ${scores.length} joueurs, ${wrong.length} écart(s).`);
 
+  // Badges déjà gagnés = déjà vus : un joueur régulier ne les voit pas défiler à sa connexion.
+  (globalThis as { __testEnvDb?: unknown }).__testEnvDb = db;
+  const badges = await getShowcaseBadges(PLAYERS.map((p) => uid(`joueur:${p.slug}`)));
+  must("badges vus", await db.from("user_seen_state").insert(
+    [...badges].map(([user_id, b]) => ({ user_id, key: "badges-seen", value: JSON.stringify(seenSnapshot(b.badges)), updated_at: recapBoundaryIso(data.day) })),
+  ));
+
   await refreshSite();
 
   const print = must("empreinte", await db.schema("test_env").rpc("fingerprint")) as Record<string, unknown>;
@@ -152,11 +161,15 @@ async function refreshSite() {
   const site = process.env.TEST_RESET_SITE_URL ?? TEST_SITE_URL;
   if (!env.TEST_ACCESS_KEY) return console.log("Caches du site : non vidés (TEST_ACCESS_KEY absente).");
   try {
-    const res = await fetch(`${site}/api/test-env/refresh`, {
-      method: "POST",
-      headers: { cookie: `pb_test_acces=${createHash("sha256").update(env.TEST_ACCESS_KEY).digest("hex")}` },
-      signal: AbortSignal.timeout(20_000),
-    });
+    const signal = AbortSignal.timeout(20_000);
+    const cookies = [`pb_test_acces=${createHash("sha256").update(env.TEST_ACCESS_KEY).digest("hex")}`];
+    // Protection Vercel des préversions : le lien partageable donne un cookie de passage.
+    const share = process.env.TEST_RESET_SHARE ?? env.TEST_VERCEL_SHARE;
+    if (share) {
+      const pass = await fetch(`${site}/robots.txt?_vercel_share=${share}`, { redirect: "manual", signal });
+      cookies.push(...pass.headers.getSetCookie().map((c) => c.split(";")[0]));
+    }
+    const res = await fetch(`${site}/api/test-env/refresh`, { method: "POST", headers: { cookie: cookies.join("; ") }, redirect: "manual", signal });
     console.log(res.ok ? "Caches du site : vidés." : `Caches du site : NON vidés (réponse ${res.status}).`);
   } catch {
     console.log("Caches du site : NON vidés (site injoignable). Relance la commande plus tard, ou attends 10 minutes.");
