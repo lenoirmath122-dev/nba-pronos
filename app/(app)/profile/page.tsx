@@ -5,7 +5,8 @@ import { getServerClient } from "@/lib/supabase/server";
 import { getProfileData } from "@/lib/queries/profile";
 import { getProfileBadges, getRowShowcases } from "@/lib/queries/badges";
 import { getCompetitionHistory } from "@/lib/queries/history";
-import { getMyLeagues } from "@/lib/queries/leagues";
+import { getMyLeagues, toInvitableLeagues } from "@/lib/queries/leagues";
+import { InviteFriend } from "@/components/invite/InviteFriend";
 import { getProfileMenuSummary } from "@/lib/actions/profileMenu";
 import { SubPageShell } from "@/components/ui/SubPageShell";
 import { isBadgeUnlocked } from "@/lib/badges/display";
@@ -64,9 +65,12 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     ...(summary?.bestRank != null ? [{ label: `Meilleur rang #${summary.bestRank}` }] : []),
   ];
 
-  // Une seule lecture par onglet affiché.
+  // Une seule lecture par onglet affiché. Les ligues servent aussi à
+  // « Inviter un ami », présent sur tous les onglets.
   const history = tab === "historique" ? await getCompetitionHistory() : null;
-  const leagues = tab === "ligues" ? await getMyLeagues() : null;
+  const myLeagues = await getMyLeagues();
+  const leagues = tab === "ligues" ? myLeagues : null;
+  const invitableLeagues = await toInvitableLeagues(myLeagues);
 
   return (
     <SubPageShell title="Mon profil">
@@ -87,6 +91,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         editHref="/profile/modifier"
         badgesHref="/profile?tab=badges"
       />
+      <InviteFriend leagues={invitableLeagues} />
       <ProfileTabsNav active={tab} />
 
       {sp.profileError && (

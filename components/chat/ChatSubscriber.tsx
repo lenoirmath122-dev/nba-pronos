@@ -44,6 +44,8 @@ type ChatSubscriberProps = {
   isCurrentUserAdmin: boolean;
   /** Texte pré-rempli du champ de saisie (`/chat?citer=`). */
   initialText?: string;
+  /** Texte affiché tant que le canal n'a aucun message. */
+  emptyText?: string;
 };
 
 /** Remplace (ou retire si `emoji` est null) la réaction d'un joueur. */
@@ -52,7 +54,7 @@ function withReaction(reactions: ChatReaction[], userId: string, emoji: string |
   return emoji === null ? others : [...others, { userId, emoji }];
 }
 
-export function ChatSubscriber({ seed, initialPeerReadAt = null, roster, scope, currentUserId, isCurrentUserAdmin, initialText }: ChatSubscriberProps) {
+export function ChatSubscriber({ seed, initialPeerReadAt = null, roster, scope, currentUserId, isCurrentUserAdmin, initialText, emptyText }: ChatSubscriberProps) {
   const isGuest = currentUserId === null;
   const requireAuth = useRequireAuth();
   const [messages, setMessages] = useState<ChatMessage[]>(seed);
@@ -224,7 +226,7 @@ export function ChatSubscriber({ seed, initialPeerReadAt = null, roster, scope, 
     <div className={styles.wrap}>
       <div className={styles.list} aria-live="polite">
         {messages.length === 0 ? (
-          <p className={styles.empty}>Aucun message pour l&apos;instant. Lance la discussion !</p>
+          <p className={styles.empty}>{emptyText ?? "Aucun message pour l'instant. Lance la discussion !"}</p>
         ) : (
           messages.map((message, index) => (
             <Fragment key={message.id}>

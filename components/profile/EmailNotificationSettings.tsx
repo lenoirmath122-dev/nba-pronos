@@ -28,7 +28,7 @@ const ITEMS: { category: EmailCategory; label: string; hint: string; coveredByPu
   {
     category: "chat",
     label: "Messages du chat",
-    hint: "Un récap par heure au plus, jamais la nuit.",
+    hint: "Un récap par heure au plus, jamais la nuit, et les réponses de l'équipe (au plus un e-mail par 24 h).",
     coveredByPush: true,
   },
   {
