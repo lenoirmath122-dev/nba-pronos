@@ -8,6 +8,8 @@ export type Viewport = { width: number; height: number };
 export const SPOTLIGHT_PADDING = 6;
 /** Écart entre la découpe et la bulle (px). */
 export const BUBBLE_GAP = 12;
+/** Hauteur sous laquelle la bulle (texte + boutons) n'est plus utilisable (px). */
+export const MIN_BUBBLE_HEIGHT = 240;
 
 /** Découpe = cible + marge, rognée à l'écran (une cible plus haute que l'écran ne déborde pas). */
 export function spotlightBox(target: Box, viewport: Viewport, padding = SPOTLIGHT_PADDING): Box {
@@ -28,14 +30,22 @@ export type BubblePlacement =
  * Bulle en dessous de la découpe si la place y est au moins égale à celle du
  * dessus, sinon au-dessus. Sa hauteur réelle n'est pas connue ici : le CSS
  * limite sa hauteur à la place disponible.
+ * Cible trop haute pour laisser une place utilisable (carte de match sur
+ * mobile) : bulle en bas de l'écran, par-dessus la cible.
  */
 export function placeBubble(spot: Box, viewport: Viewport, gap = BUBBLE_GAP): BubblePlacement {
   const spaceAbove = spot.top;
   const spaceBelow = viewport.height - (spot.top + spot.height);
+  if (Math.max(spaceAbove, spaceBelow) - gap * 2 < MIN_BUBBLE_HEIGHT) return { side: "above", bottom: gap };
   if (spaceBelow >= spaceAbove) {
     return { side: "below", top: Math.min(viewport.height, spot.top + spot.height + gap) };
   }
   return { side: "above", bottom: Math.min(viewport.height, viewport.height - spot.top + gap) };
+}
+
+/** Cible trop haute pour être centrée avec la bulle à côté : on montre son début. */
+export function isTallTarget(targetHeight: number, viewportHeight: number): boolean {
+  return (viewportHeight - targetHeight) / 2 - SPOTLIGHT_PADDING - BUBBLE_GAP * 2 < MIN_BUBBLE_HEIGHT;
 }
 
 /** Place disponible pour la bulle (px), pour limiter sa hauteur. */

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { FocusTrap } from "@/components/ui/FocusTrap";
-import { bubbleMaxHeight, placeBubble, spotlightBox, type Box, type Viewport } from "@/lib/tour/geometry";
+import { bubbleMaxHeight, isTallTarget, placeBubble, spotlightBox, type Box, type Viewport } from "@/lib/tour/geometry";
 import {
   advanceTourProgress,
   isTourDisabled,
@@ -239,7 +239,8 @@ function useTargetLayout(
       const element = document.querySelector<HTMLElement>(selector);
       if (element && !scrolled) {
         scrolled = true;
-        element.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+        const tall = isTallTarget(element.getBoundingClientRect().height, window.innerHeight);
+        element.scrollIntoView({ block: tall ? "start" : "center", behavior: reduceMotion ? "auto" : "smooth" });
       }
       if (element) found = true;
       const box = element?.getBoundingClientRect();

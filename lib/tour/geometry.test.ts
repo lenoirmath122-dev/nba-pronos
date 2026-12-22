@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bubbleMaxHeight, placeBubble, spotlightBox } from "./geometry";
+import { bubbleMaxHeight, isTallTarget, MIN_BUBBLE_HEIGHT, placeBubble, spotlightBox } from "./geometry";
 
 const viewport = { width: 390, height: 844 };
 
@@ -46,6 +46,19 @@ describe("placeBubble", () => {
 
   it("égalité de place : en dessous", () => {
     expect(placeBubble({ top: 400, left: 0, width: 390, height: 44 }, viewport, 0).side).toBe("below");
+  });
+});
+
+describe("cible trop haute pour laisser une place à la bulle", () => {
+  it("bulle en bas de l'écran, par-dessus la cible, avec une hauteur utilisable", () => {
+    const placement = placeBubble({ top: 110, left: 0, width: 375, height: 600 }, { width: 375, height: 812 }, 12);
+    expect(placement).toEqual({ side: "above", bottom: 12 });
+    expect(bubbleMaxHeight(placement, { width: 375, height: 812 }, 12)).toBeGreaterThanOrEqual(MIN_BUBBLE_HEIGHT);
+  });
+
+  it("carte de match : montrée par le début ; bouton : centré", () => {
+    expect(isTallTarget(600, 812)).toBe(true);
+    expect(isTallTarget(44, 667)).toBe(false);
   });
 });
 

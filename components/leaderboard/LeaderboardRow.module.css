@@ -360,3 +360,11 @@
   display: inline-flex;
   align-items: center;
 }
+
+/* Très petit écran : même gouttière réduite pour l'en-tête et les lignes,
+   sinon le sous-total sous le pseudo touche la pastille du total. */
+@media (max-width: 359px) {
+  .row {
+    gap: var(--space-1);
+  }
+}
