@@ -90,3 +90,20 @@ export async function getMyLeagues(): Promise<MyLeague[]> {
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** Ligues vers lesquelles on peut inviter : celles du joueur (le code n'est lu
+ *  que pour un membre, RLS), moins les ligues fermées par l'admin, que
+ *  join_league refuserait. */
+export async function toInvitableLeagues(leagues: MyLeague[]): Promise<{ id: string; name: string; code: string }[]> {
+  if (leagues.length === 0) return [];
+  const supabase = await getServerClient();
+  const { data } = await supabase
+    .from("leagues")
+    .select("id")
+    .in("id", leagues.map((league) => league.id))
+    .not("closed_at", "is", null);
+  const closed = new Set((data ?? []).map((row) => row.id as string));
+  return leagues
+    .filter((league) => league.code !== "" && !closed.has(league.id))
+    .map(({ id, name, code }) => ({ id, name, code }));
+}

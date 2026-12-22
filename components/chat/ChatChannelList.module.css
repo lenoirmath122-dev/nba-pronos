@@ -136,3 +136,14 @@
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
 }
+
+.teamLabel {
+  display: flex;
+  flex-direction: column;
+}
+
+.teamLabel small {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: normal;
+}

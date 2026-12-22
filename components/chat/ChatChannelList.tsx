@@ -4,6 +4,8 @@ import { directChannelKey, type ChatActivity, type MutedChannels } from "@/lib/q
 import { ChatNotificationToggle } from "./ChatNotificationToggle";
 import { ChatUnreadBadge } from "./ChatUnreadBadge";
 import { CreateLeagueCard } from "./CreateLeagueCard";
+import { InviteFriend } from "@/components/invite/InviteFriend";
+import type { InviteLeague } from "@/lib/invite/invite";
 import styles from "./ChatChannelList.module.css";
 
 // Liste de canaux (addendum SPEC_CHAT_V0_1.md, 27/08/2026 -- demande
@@ -23,13 +25,18 @@ type ChatChannelListProps = {
   directThreads: DirectThreadRow[];
   /** Admin seulement : joueurs à qui ouvrir un nouveau fil privé. */
   newDirectCandidates?: { id: string; pseudo: string }[];
+  invitableLeagues: InviteLeague[];
+  /** Joueur sans fil avec l'équipe : ligne « Équipe Panier Ballon » pour
+   *  l'ouvrir. S'il en a un, il figure déjà dans `directThreads`. */
+  showTeamEntry: boolean;
 };
 
 export type DirectThreadRow = { peerId: string; label: string; avatarUrl: string | null };
 
-export function ChatChannelList({ myLeagues, muted, activity, directThreads, newDirectCandidates }: ChatChannelListProps) {
+export function ChatChannelList({ myLeagues, muted, activity, directThreads, newDirectCandidates, invitableLeagues, showTeamEntry }: ChatChannelListProps) {
   return (
     <div className={styles.list}>
+      <InviteFriend leagues={invitableLeagues} />
       {directThreads.map((thread) => {
         const channel = directChannelKey(thread.peerId);
         return (
@@ -92,6 +99,16 @@ export function ChatChannelList({ myLeagues, muted, activity, directThreads, new
           />
         </div>
       ))}
+      {showTeamEntry && (
+        <div className={`${styles.row} glass-card`}>
+          <Link href="/chat?canal=equipe" className={styles.rowLink}>
+            <span className={styles.teamLabel}>
+              Équipe Panier Ballon
+              <small>Une question, un souci ? Écris-nous</small>
+            </span>
+          </Link>
+        </div>
+      )}
       <CreateLeagueCard />
     </div>
   );

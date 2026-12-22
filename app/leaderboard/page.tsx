@@ -4,7 +4,8 @@ import { getRowShowcases } from "@/lib/queries/badges";
 import { PlayerIdentity } from "@/components/player/PlayerIdentity";
 import { PlayerBadges } from "@/components/player/PlayerBadges";
 import { getWeeklyLeaderboard } from "@/lib/queries/weeklyLeaderboard";
-import { getMyLeagues } from "@/lib/queries/leagues";
+import { getMyLeagues, toInvitableLeagues } from "@/lib/queries/leagues";
+import { InviteFriend } from "@/components/invite/InviteFriend";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { LAST_SCOPE_COOKIE } from "@/lib/leaderboard/lastScope";
@@ -89,6 +90,12 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
   ]);
   const weeklyActive = activeCompetition ? await readWeeklyRankingFlag(supabase, activeCompetition.id) : false;
   const view = parseView(vue, tri, ordre, weeklyActive);
+  // « Inviter un ami » : joueurs connectés seulement.
+  const invite = user ? (
+    <div className={styles.invite}>
+      <InviteFriend leagues={await toInvitableLeagues(myLeagues)} />
+    </div>
+  ) : null;
 
   // Sans ligue dans l'URL, on rouvre la dernière ligue consultée (cookie).
   // Sans ligue ou sans cookie : Général, comme avant.
@@ -138,6 +145,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
 
           <LeaderboardViewTabs active="semaine" leagueId={weekly.scopeLeagueId} />
           <LeagueScopeChips myLeagues={myLeagues} activeLeagueId={weekly.scopeLeagueId} sortKey="total" vue="semaine" />
+          {invite}
 
           <p className={styles.period}>
             Depuis {formatDayLabel(weekly.weekStart)} 9 h · {weekly.countdown}
@@ -220,6 +228,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
                 qu'il n'y a pas de classement — le tableau (et ses en-têtes
                 triables) reste, lui, absent. */}
             <LeagueScopeChips myLeagues={myLeagues} activeLeagueId={data.scopeLeagueId} sortKey={sortKey} sortDirection={sortDirection} />
+            {invite}
             <EmptyState title="Aucune compétition en cours" subtitle="La prochaine arrive bientôt." />
           </>
         ) : (
@@ -246,6 +255,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
               sortDirection={sortDirection}
               vue={tabsVue}
             />
+            {invite}
 
             {data.rows.length === 0 ? (
               <EmptyState
