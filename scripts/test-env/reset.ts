@@ -24,7 +24,16 @@ assertAllowedTarget(url, serviceKey);
 
 process.env.NEXT_PUBLIC_SUPABASE_URL = url;
 process.env.SUPABASE_SERVICE_ROLE_KEY = serviceKey;
-const db = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+// L'appli lit plusieurs tables sans ordre : en cas d'égalité, le podium du
+// Journal changerait d'une fois à l'autre. On impose l'ordre ici, sans toucher à l'appli.
+const ORDER_KEYS: Record<string, string> = { user_scores: "user_id", leaderboard_snapshots: "user_id", users: "id", match_predictions: "id", bets: "id" };
+const orderedFetch: typeof fetch = (input, init) => {
+  const target = new URL(String(input instanceof Request ? input.url : input));
+  const key = ORDER_KEYS[target.pathname.split("/rest/v1/")[1] ?? ""];
+  if (key && (init?.method ?? "GET") === "GET" && !target.searchParams.has("order")) target.searchParams.set("order", `${key}.asc`);
+  return fetch(target, init);
+};
+const db = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: orderedFetch } });
 
 function must<T>(label: string, result: { data: T; error: { message: string } | null } | { data: T; error: null }): T {
   if (result.error) throw new Error(`${label} : ${result.error.message}`);
