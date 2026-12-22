@@ -34,7 +34,7 @@ function detailColClass(column: SortKey, sortKey: SortKey): string {
 // couleur de sa vue. Masqué en desktop, où toutes les colonnes sont visibles.
 const LENS_SUBLINE: { key: SortKey; label: string; points: (row: RowData) => number }[] = [
   { key: "total", label: "Général", points: (row) => row.totalPoints },
-  { key: "matchesBets", label: "Matchs + pronos perso", points: (row) => row.matchesPoints + row.betsPoints },
+  { key: "matchesBets", label: "Matchs + perso", points: (row) => row.matchesPoints + row.betsPoints },
   { key: "bracket", label: "Bracket", points: (row) => row.bracketPoints },
 ];
 
