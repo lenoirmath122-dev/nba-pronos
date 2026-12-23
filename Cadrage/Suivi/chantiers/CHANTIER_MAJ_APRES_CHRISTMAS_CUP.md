@@ -142,3 +142,10 @@ Si besoin de réduire : lots 1, 2 et 4 d'abord, lot 3 dès qu'il est prêt.
 - Guide essayé et validé par l'utilisateur le 23/12.
 - **En attente** : lot 5, lancé par l'utilisateur plus tard. Message et grille prêts : `C:\dev\Panel-test\LOT5_MESSAGE_TESTEURS.md`. Remettre la base de test à zéro juste avant.
 - Mise en ligne, constat du 23/12 : `main` n'a rien de plus que `feat/maj-apres-xmas` (fusion directe, à revérifier) ; une seule migration, `20261224090000_chat_direct_player_opens.sql`, à appliquer juste avant ; caler `VETERAN_LEGACY_BEFORE` ; ne jamais fusionner `test-utilisateurs` dans `main`.
+
+## Tests 2 : menus Profil (décidé le 23/12/2026)
+Panel : https://claude.ai/artifact/WSFMQLbyoqUre9im1QXkig (copie locale de la page : `C:\dev\Panel-test\panel\index.html`). Onglets « Tests 1 : l'appli » / « Tests 2 : menus Profil », chacun « avant » / « après corrections » (champs `serie` et `phase` des rapports).
+1. **Avant corrections** : lot 2 joué par Claude, un joueur à la fois (la base de test est commune et remise à zéro à chaque fois), chacun dans sa session Sonnet : Inès, Karim, Thomas, Léa, Gérard, Sofia, Nadia.
+2. Bilan, choix des corrections avec l'utilisateur, corrections sur la branche de travail puis sur le site de test. Jamais en production.
+3. **Après corrections** : rejouer le lot 2 ET tout le lot 1 (6 joueurs), phase « apres », pour comparer et vérifier que rien n'est cassé.
+4. Ensuite seulement, lot 5 (vraies personnes).
