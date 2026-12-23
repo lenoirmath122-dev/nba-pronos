@@ -187,3 +187,8 @@ fieldset.card {
   border-radius: var(--radius-md);
   background: var(--color-surface-raised);
 }
+
+/* Dans une carte (colonne), la base de 12rem deviendrait une hauteur. */
+.card > .field {
+  flex: none;
+}
