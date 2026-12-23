@@ -1,6 +1,6 @@
 # Chantier — Créer une compétition de A à Z dans l'admin
 
-> Demande du 23/12/2026. Découpage accepté par l'utilisateur, **plan à valider, rien n'est codé.**
+> Demande du 23/12/2026. Découpage accepté par l'utilisateur, **plan validé le 23/12/2026.**
 > Le barème, les formats inédits (type Combo de Noël) et les règlements avec lots restent dans le code.
 > Mêmes règles que `CHANTIER_HABILLAGE_SEMAINES.md` : site de test seulement, rien en production, jamais `main`.
 
@@ -81,8 +81,17 @@ Plan validé par l'utilisateur le 23/12/2026. Il a demandé cette précision ava
 
 **Playoffs.** 16 équipes, 8 affiches Est / Ouest, 4 tours, au meilleur des 7. Réglables : affiches, habillage, textes. Fixes : arbre, échéance (premier match), barème, 3 pronos perso par série + 1 sur la série.
 
-### Options proposées, à arbitrer par l'utilisateur
+### Options (arbitrées le 23/12/2026 : 1 et 2 incluses au lot B, 3 et 4 plus tard)
 1. Filtre par équipe et « prendre tous ses matchs » dans le choix des matchs (lot B, peu de risque) : recommandé.
 2. Pronos perso activables ou non par compétition (lot B ; garde à mettre aussi dans `save_bet` et la politique `bets_insert`).
 3. Soirée combo sur n'importe quel soir à plusieurs matchs, au lieu du seul 25/12 (chantier à part : touche les points).
 4. Playoffs lancés à partir d'un tour plus tardif (chantier à part : arbre, affiches connues, barème). Repli sans code : Match du jour sur les matchs de playoffs.
+
+## 8. Matchs choisis d'après les équipes de la semaine (lot B, Match du jour)
+- Pour le Match du jour, l'étape Semaines passe AVANT l'étape Matchs : les équipes de la semaine servent à préremplir.
+- Réglage par compétition, modifiable semaine par semaine : à la main / équipes de la semaine / tirage au hasard.
+- « Équipes de la semaine » coche tous les matchs où joue au moins une des 1 à 3 équipes. Un match entre deux d'entre elles compte une fois. Option : un seul match par soir (priorité au duel entre équipes de la semaine, sinon tirage entre leurs matchs).
+- Soir où aucune ne joue : laissé vide par défaut, ou un match tiré au hasard (au choix).
+- C'est une proposition : l'admin voit la liste, ajoute ou retire, puis confirme. Rien n'est publié sans son accord.
+- Changer les équipes d'une semaine propose de recalculer, sans écraser les choix faits à la main ni toucher un match déjà publié ou pronostiqué.
+- Rattacher un match à sa semaine avec la fonction de semaine existante : la nuit du dimanche au lundi appartient à la semaine qui se termine.
