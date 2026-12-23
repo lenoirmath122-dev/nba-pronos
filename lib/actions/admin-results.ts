@@ -16,7 +16,7 @@ import { recomputeBracketDeadline } from "@/lib/competitions/bracketDeadline";
 // §3). AUCUNE policy RLS d'INSERT n'existe sur `matches` (même trouvaille
 // que `series` au lot 1, admin-competitions.ts) : session admin
 // re-vérifiée (getServerClient + is_admin()) PUIS tout le reste en
-// service_role — même patron que `createCompetition`.
+// service_role — même patron que la clôture de compétition.
 
 export type ActionResult = { success: true } | { success: false; error: string };
 
