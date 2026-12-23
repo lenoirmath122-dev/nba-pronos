@@ -10,6 +10,7 @@ import { invalidateAllCommonData } from "@/lib/cache/commonData";
 import { isCompetitionType } from "@/lib/competitions/types";
 import { CRON_MIN_REMAINING } from "@/lib/dailyMatch/draw";
 import { parisDateKey } from "@/lib/dates/paris";
+import { plural } from "@/lib/labels/plural";
 import { calendarFetcher } from "@/lib/drafts/calendar";
 import { attachCupGames } from "@/lib/drafts/cup";
 import { competitionDays, deriveCalendar, loadDays, manualEmptyNights, missingItems, scheduleChanges } from "@/lib/drafts/rules";
@@ -154,7 +155,7 @@ export async function loadCalendar(input: {
   const count = Object.keys(loaded.days).length;
   if (count === 0) return { success: false, error: loaded.stopped ?? "Rien à charger." };
   const written = await writeDraft(session, row, { ...payload, calendarDays: { ...payload.calendarDays, ...loaded.days } });
-  return written.success ? { ...written, message: loaded.stopped ?? `${count} jour(s) chargé(s).` } : written;
+  return written.success ? { ...written, message: loaded.stopped ?? `${plural(count, "jour chargé", "jours chargés")}.` } : written;
 }
 
 /** Matchs choisis à relire avant le lancement. */
@@ -309,7 +310,7 @@ export async function addMatches(day: string, games: CalendarGame[]): Promise<Si
   if (error) return { success: false, error: error.message };
   invalidateAllCommonData();
   revalidatePath("/", "layout");
-  return { success: true, message: "Match(s) ajouté(s)." };
+  return { success: true, message: parsed.data.length > 1 ? "Matchs ajoutés." : "Match ajouté." };
 }
 
 export async function removeMatch(matchId: string): Promise<SimpleResult> {

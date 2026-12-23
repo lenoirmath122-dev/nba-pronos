@@ -6,6 +6,7 @@ import { addMatches, loadNight, removeMatch, updateCompetitionText, type SimpleR
 import { parisDateTimeLabel } from "@/lib/dates/paris";
 import type { CalendarGame } from "@/lib/drafts/schema";
 import type { ActiveProgram, DraftTeam } from "@/lib/queries/admin-drafts";
+import { plural } from "@/lib/labels/plural";
 import { dayLabel, gameLabel } from "./labels";
 import styles from "./drafts.module.css";
 
@@ -119,7 +120,7 @@ export function ActiveProgramEditor({ program, teams }: { program: ActiveProgram
                   )
                 }
               >
-                Ajouter {chosen.length} match(s)
+                Ajouter {plural(chosen.length, "match")}
               </button>
             )}
           </div>

@@ -140,7 +140,7 @@ export default async function PlayUpcomingPage({ searchParams }: { searchParams?
         </>
       )}
 
-      <LiveTicker liveScores={data.liveScores} days={data.days} />
+      <LiveTicker liveScores={data.liveScores} days={data.days} cupStartsAt={data.cupStartsAt} />
     </div>
     </ShowcaseProvider>
   );

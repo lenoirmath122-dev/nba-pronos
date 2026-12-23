@@ -252,6 +252,8 @@ export type PlayUpcomingData = {
   liveScores: LiveScore[];
   readyCount: number;
   quotas: QuotaSummary[];
+  /** Échéance du bracket d'une NBA Cup (compte à rebours du bandeau) ; null sinon. */
+  cupStartsAt?: string | null;
 };
 
 export type PlayResultsData = {
@@ -434,6 +436,7 @@ export async function getPlayUpcoming(): Promise<PlayUpcomingData | null> {
     liveScores,
     readyCount,
     quotas,
+    cupStartsAt: competition.type === "NBA_CUP" ? competition.bracket_deadline : null,
   };
 }
 

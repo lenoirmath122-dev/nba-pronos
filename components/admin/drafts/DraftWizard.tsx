@@ -20,6 +20,7 @@ import {
   WeeksStep,
   type StepProps,
 } from "./steps";
+import { plural } from "@/lib/labels/plural";
 import { dayLabel } from "./labels";
 import styles from "./drafts.module.css";
 
@@ -268,7 +269,7 @@ export function DraftWizard({ draft, context, initialStep }: { draft: Draft; con
               {check && partial && (
                 <>
                   <p className={styles.error}>
-                    {check.error ?? "Vérification incomplète."} {check.unverified.length} jour(s) non relu(s).
+                    {check.error ?? "Vérification incomplète."} {plural(check.unverified.length, "jour non relu", "jours non relus")}.
                   </p>
                   <label className={styles.check}>
                     <input type="checkbox" checked={acceptUnverified} onChange={(e) => setAcceptUnverified(e.target.checked)} />
