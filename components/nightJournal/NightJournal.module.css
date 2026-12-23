@@ -160,6 +160,26 @@
   text-transform: uppercase;
 }
 
+.week {
+  padding: 0 var(--space-4) var(--space-2);
+}
+
+.weekName {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.weekLine {
+  display: flex;
+  height: 3px;
+}
+
+.weekLine span {
+  flex: 1;
+}
+
 .close {
   flex: none;
   min-height: var(--tap-target-min);

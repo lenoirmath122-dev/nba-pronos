@@ -22,8 +22,16 @@ export async function readCurrentWeekTheme(
   competitionId: string,
   nowMs: number = Date.now(),
 ): Promise<WeekTheme | null> {
+  return readWeekTheme(supabase, competitionId, currentWeekEndDate(nowMs));
+}
+
+/** Semaine publiée repérée par le lundi qui la clôt. */
+export async function readWeekTheme(
+  supabase: SupabaseServerClient,
+  competitionId: string,
+  weekEndDate: string,
+): Promise<WeekTheme | null> {
   try {
-    const weekEndDate = currentWeekEndDate(nowMs);
     const { data, error } = await supabase
       .from("weekly_themes")
       .select("name, question, team_abbreviations")

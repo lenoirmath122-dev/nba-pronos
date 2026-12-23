@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentWeekEndDate, weekRangeLabel } from "./week";
+import { currentWeekEndDate, journalWeekEndDate, weekRangeLabel } from "./week";
 
 describe("currentWeekEndDate", () => {
   it("change le lundi à 9h, heure de Paris", () => {
@@ -16,5 +16,13 @@ describe("weekRangeLabel", () => {
 
   it("n'écrit le mois qu'une fois sinon", () => {
     expect(weekRangeLabel("2027-01-11")).toBe("4 – 10 janv.");
+  });
+});
+
+describe("journalWeekEndDate", () => {
+  it("rattache la nuit à la semaine qui s'achève au lundi suivant", () => {
+    expect(journalWeekEndDate("2027-01-04")).toBe("2027-01-04");
+    expect(journalWeekEndDate("2027-01-05")).toBe("2027-01-11");
+    expect(journalWeekEndDate("2027-01-03")).toBe("2027-01-04");
   });
 });

@@ -1,4 +1,4 @@
-import { addDays } from "@/lib/recaps/period";
+import { addDays, isoWeekday } from "@/lib/recaps/period";
 import { weekEndFor } from "@/lib/weekly/standings";
 
 // Repères de dates d'une semaine habillée. Même découpage que le classement
@@ -22,4 +22,10 @@ export function weekRangeLabel(weekEndDate: string): string {
   const last = addDays(weekEndDate, -1);
   const sameMonth = first.slice(0, 7) === last.slice(0, 7);
   return `${dayMonth(first, !sameMonth)} – ${dayMonth(last, true)}`;
+}
+
+/** Semaine de la NUIT d'une édition du Journal : le premier lundi à partir de
+ *  la parution (l'édition du lundi matin clôt la semaine qui s'achève). */
+export function journalWeekEndDate(recapDate: string): string {
+  return addDays(recapDate, (8 - isoWeekday(recapDate)) % 7);
 }

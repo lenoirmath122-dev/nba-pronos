@@ -52,6 +52,15 @@ describe("Journal de la nuit : structure", () => {
     expect(screen.getByRole("tabpanel")).toBeTruthy();
   });
 
+  it("affiche la semaine figée dans l'édition, rien sinon", () => {
+    const view = viewFor();
+    open(view);
+    expect(screen.queryByText("Semaine test")).toBeNull();
+    cleanup();
+    open({ ...view, content: { ...view.content, week: { name: "Semaine test", colors: ["#4F585E"] } } });
+    expect(screen.getByText("Semaine test")).toBeTruthy();
+  });
+
   it("navigue entre les onglets au clavier", () => {
     open(viewFor());
     const me = screen.getByRole("tab", { name: "Ma nuit" });

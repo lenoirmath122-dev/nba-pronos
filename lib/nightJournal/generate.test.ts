@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fakeSupabase, reserveRpc, type FakeDb } from "./fakeSupabase";
 import { AUTO_PUBLISH_HELD, decidePublication, generateNightJournal, isTransientlyBlocked, parseNightJournalSettings, snapshotOf, STALE_GENERATING_MS, type GenerateDeps } from "./generate";
 import { buildNightJournalFacts, templateLeagueArticle, templatePersonalEditorial } from "./index";
+import { journalWeekEndDate } from "@/lib/weeklyTheme/week";
 import type { LeagueArticle, NightJournalWriter, WriterLog } from "./content";
 import { loadNightInput } from "./load";
 import { COMP, NOW_MS, RECAP_DATE, TEAMS, U1, U2, U3, nightDb, upcomingStub } from "./testDb";
@@ -42,6 +43,15 @@ function setup(over: Parameters<typeof nightDb>[0] = {}) {
 const editions = (db: FakeDb) => db.night_journal_editions;
 
 describe("generateNightJournal", () => {
+  it("fige le nom et les couleurs de la semaine publiée dans l'édition", async () => {
+    const { db, deps } = setup();
+    db.weekly_themes = [
+      { competition_id: COMP, week_end_date: journalWeekEndDate(RECAP_DATE), status: "PUBLISHED", name: "Semaine test", question: "?", team_abbreviations: ["SAS", "GSW"] },
+    ];
+    await generateNightJournal(RECAP_DATE, NOW_MS, { deps });
+    expect(editions(db)[0].content.week).toEqual({ name: "Semaine test", colors: ["#4F585E", "#1D428A"] });
+  });
+
   it("génère une édition en brouillon par défaut, avec les éditions « Ma nuit »", async () => {
     const { db, deps, stub } = setup();
     const res = await generateNightJournal(RECAP_DATE, NOW_MS, { deps });
