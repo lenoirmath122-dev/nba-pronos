@@ -2,6 +2,8 @@ import "server-only";
 
 import { getMatchesByDate, normalizeMatchStatus } from "@/lib/nba/client";
 import { getServiceClient } from "@/lib/supabase/service";
+import { isTestEnv } from "@/lib/testEnv/config";
+import { simulatedCalendar } from "@/lib/testEnv/simulateCalendar";
 import type { FetchDay } from "./rules";
 import type { CalendarGame } from "./schema";
 
@@ -9,6 +11,11 @@ import type { CalendarGame } from "./schema";
 // Une requête Highlightly par jour.
 
 export async function calendarFetcher(): Promise<FetchDay> {
+  if (isTestEnv()) {
+    const { data: teams, error: teamsError } = await getServiceClient().from("teams").select("id").order("abbreviation");
+    if (teamsError) throw new Error(`Équipes illisibles : ${teamsError.message}`);
+    return simulatedCalendar((teams ?? []).map((t) => t.id as string));
+  }
   const { data, error } = await getServiceClient()
     .from("entity_mappings")
     .select("internal_id, source_ref")
