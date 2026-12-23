@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { HOME_TITLE, TAB_HOME_TITLE, pageMetadata } from "@/lib/seo";
 import { competitionTagline, getPlayUpcoming } from "@/lib/queries/play";
 import { EmptyState } from "@/components/home/EmptyState";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { PlayTabs } from "@/components/play/PlayTabs";
 import { BracketEntry } from "@/components/play/BracketEntry";
 import { RuleHelpButton } from "@/components/regles/RuleHelpButton";
@@ -61,9 +62,7 @@ export default async function PlayUpcomingPage({ searchParams }: { searchParams?
   if (!data) {
     return (
       <div className={`${styles.page} photo-page`} data-tour-page="/play" data-tour-matches={0}>
-        <div className={`${styles.header} glass-card`}>
-          <h1 className={styles.title}>Jouer</h1>
-        </div>
+        <ScreenHeader bleed title="Jouer" />
         {lateNotice}
         <EmptyState title="Aucune compétition en cours" subtitle="La prochaine arrive bientôt." />
       </div>
@@ -103,22 +102,17 @@ export default async function PlayUpcomingPage({ searchParams }: { searchParams?
       data-tour-page="/play"
       data-tour-matches={[...data.days, ...data.daysBeyondWindow].reduce((sum, day) => sum + day.matches.length, 0)}
     >
-      <div className={`${styles.header} glass-card`}>
-        <div className={styles.heading}>
-          <div className={styles.titleRow}>
-            <h1 className={styles.title}>Jouer</h1>
-            <RuleHelpButton
-              title="Barème par match"
-              label="Comment sont notés les pronos"
-              tourTarget={TOUR_TARGETS.matchBareme}
-            >
-              <MatchBaremeGrid daily={data.competitionType === "DAILY_MATCH"} />
-            </RuleHelpButton>
-          </div>
-          <p className={styles.tagline}>{competitionTagline(data.competitionName, data.competitionSchedule)}</p>
-        </div>
-        <BracketEntry />
-      </div>
+      <ScreenHeader
+        bleed
+        title="Jouer"
+        help={
+          <RuleHelpButton title="Barème par match" label="Comment sont notés les pronos" tourTarget={TOUR_TARGETS.matchBareme}>
+            <MatchBaremeGrid daily={data.competitionType === "DAILY_MATCH"} />
+          </RuleHelpButton>
+        }
+        subtitle={competitionTagline(data.competitionName, data.competitionSchedule)}
+        action={<BracketEntry />}
+      />
       {lateNotice}
       <PlayTabs active="UPCOMING" />
 

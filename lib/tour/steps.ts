@@ -250,7 +250,7 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
       "Avec un compte, tu joues entre amis dans une ligue : « Inviter un ami » envoie le lien pour la rejoindre.",
     demo: "league",
     demoBody:
-      "Voici un exemple. Pour avoir ta ligue, touche « Inviter un ami » dans Classement, Chat ou Profil : tu la crées et tu envoies le lien.",
+      "Voici un exemple. Pour avoir ta ligue, touche « Inviter un ami » dans Classement, Chat ou Profil, puis « + Créer une ligue » et envoie le lien.",
   },
   {
     id: "tab-bar",
