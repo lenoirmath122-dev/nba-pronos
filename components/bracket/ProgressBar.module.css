@@ -28,3 +28,20 @@
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
 }
+
+.captioned {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+}
+
+.captioned .track {
+  flex: none;
+  display: block;
+}
+
+.caption {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+}

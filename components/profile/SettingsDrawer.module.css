@@ -251,6 +251,15 @@
   padding-bottom: var(--space-4);
 }
 
+/* Suppression du compte nettement séparée de « Déconnexion ». */
+.dangerZone {
+  margin-top: var(--space-6);
+  border-top: 1px solid var(--color-border-subtle);
+  padding-top: var(--space-4);
+  border-radius: 0;
+  background: none;
+}
+
 .logoutRow {
   border-radius: var(--radius-lg);
   background: var(--color-surface-inset);

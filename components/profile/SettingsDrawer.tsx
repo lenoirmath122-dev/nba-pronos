@@ -9,6 +9,7 @@ import { FocusTrap } from "@/components/ui/FocusTrap";
 import { getProfileMenuSummary, type ProfileMenuSummary } from "@/lib/actions/profileMenu";
 import { AdminFlagIcon } from "@/components/icons/home-icons";
 import { PeopleIcon } from "@/components/icons/play-icons";
+import { RankingIcon } from "@/components/icons/nav-icons";
 import {
   BadgeMedalIcon,
   BellIcon,
@@ -20,10 +21,10 @@ import {
   KeyIcon,
   LegalIcon,
   LogoutIcon,
-  SlidersIcon,
   StatsIcon,
   ThemeIcon,
 } from "@/components/icons/menu-icons";
+import { formatRank, formatRankOf } from "@/lib/format/rank";
 import styles from "./SettingsDrawer.module.css";
 
 // Panneau « Profil » (ex-Réglages), ouvert par le 5e onglet de la TabBar PAR-
@@ -47,6 +48,7 @@ const SECTIONS: Section[] = [
       { key: "stats", label: "Stats", href: "/profile?tab=stats", Icon: StatsIcon },
       { key: "badges", label: "Badges", href: "/profile?tab=badges", Icon: BadgeMedalIcon },
       { key: "historique", label: "Historique", href: "/profile?tab=historique", Icon: HistoryIcon },
+      { key: "palmares", label: "Palmarès", href: "/profile?tab=palmares", Icon: RankingIcon },
       { key: "ligues", label: "Ligues", href: "/profile?tab=ligues", Icon: PeopleIcon },
     ],
   },
@@ -64,7 +66,6 @@ const SECTIONS: Section[] = [
     rows: [
       { key: "notifications", label: "Notifications", href: "/profile/notifications", Icon: BellIcon },
       { key: "theme", label: "Thème", href: "/profile/theme", Icon: ThemeIcon },
-      { key: "preferences", label: "Préférences", href: "/profile/preferences", Icon: SlidersIcon },
     ],
   },
   {
@@ -85,18 +86,13 @@ const ADMIN_SECTION: Section = {
 
 const DANGER_ROW: Row = {
   key: "danger",
-  label: "Zone de danger",
+  label: "Supprimer mon compte",
   href: "/profile/danger",
   Icon: DangerIcon,
   tone: "danger",
 };
 
 const IDENTITY_HREF = "/profile";
-
-function formatRank(rank: number | null): string {
-  if (rank === null) return "—";
-  return rank === 1 ? "1er" : `${rank}e`;
-}
 
 // Valeur d'une stat : barre de chargement tant que le résumé n'est pas arrivé,
 // puis la valeur (ou « — » quand la donnée n'existe pas).
@@ -146,6 +142,12 @@ export function SettingsDrawer({ open, onClose, onNavigate, isAdmin }: SettingsD
     };
   }, [open]);
 
+  // Le menu se rouvre toujours en haut.
+  const headerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open && headerRef.current?.parentElement) headerRef.current.parentElement.scrollTop = 0;
+  }, [open]);
+
   // Bloque le défilement de la page derrière le panneau.
   useEffect(() => {
     if (!open) return;
@@ -192,7 +194,7 @@ export function SettingsDrawer({ open, onClose, onNavigate, isAdmin }: SettingsD
         aria-modal="true"
         aria-labelledby="profile-menu-title"
       >
-        <div className={styles.panelHeader}>
+        <div ref={headerRef} className={styles.panelHeader}>
           <h2 id="profile-menu-title" className={styles.panelTitle}>
             Profil
           </h2>
@@ -215,7 +217,7 @@ export function SettingsDrawer({ open, onClose, onNavigate, isAdmin }: SettingsD
               <>
                 <span className={styles.pseudo}>{summary.pseudo}</span>
                 <span className={styles.identityMeta}>
-                  {formatRank(summary.rank)} · {summary.points ?? "—"} pts
+                  {summary.rank != null ? `${formatRankOf(summary.rank, summary.rankTotal)} au général` : "—"} · {summary.points ?? "—"} pts
                 </span>
               </>
             ) : (
@@ -233,7 +235,11 @@ export function SettingsDrawer({ open, onClose, onNavigate, isAdmin }: SettingsD
         <Link
           href="/profile?tab=stats"
           className={styles.statsCard}
-          aria-label="Voir mes stats"
+          aria-label={
+            summary
+              ? `Voir mes stats : précision ${summary.accuracyPct != null ? `${summary.accuracyPct} %` : "inconnue"}, record ${summary.bestRank != null ? formatRank(summary.bestRank) : "inconnu"}, ${summary.badgeCount != null && summary.badgeTotal != null ? `${summary.badgeCount} badges sur ${summary.badgeTotal}` : "badges inconnus"}`
+              : "Voir mes stats"
+          }
           onNavigate={(event) => guardNavigation(event, "/profile?tab=stats")}
           onClick={onNavigate}
         >
@@ -242,8 +248,8 @@ export function SettingsDrawer({ open, onClose, onNavigate, isAdmin }: SettingsD
             <span className={styles.statLabel}>Précision</span>
           </span>
           <span className={styles.statBlock}>
-            <span className={styles.statValue}>{statText(summary, summary?.bestRank != null ? `#${summary.bestRank}` : "—")}</span>
-            <span className={styles.statLabel}>Meilleur rang</span>
+            <span className={styles.statValue}>{statText(summary, summary?.bestRank != null ? formatRank(summary.bestRank) : "—")}</span>
+            <span className={styles.statLabel}>Record</span>
           </span>
           <span className={styles.statBlock}>
             <span className={styles.statValue}>{statText(summary, summary?.badgeCount != null && summary.badgeTotal != null ? `${summary.badgeCount}/${summary.badgeTotal}` : "—")}</span>
@@ -272,7 +278,7 @@ export function SettingsDrawer({ open, onClose, onNavigate, isAdmin }: SettingsD
               <span className={styles.rowLabel}>Déconnexion</span>
             </button>
           </form>
-          <div className={styles.rows}>{renderRow(DANGER_ROW)}</div>
+          <div className={`${styles.rows} ${styles.dangerZone}`}>{renderRow(DANGER_ROW)}</div>
         </div>
       </FocusTrap>
     </div>

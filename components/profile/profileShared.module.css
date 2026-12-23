@@ -74,9 +74,6 @@
   cursor: pointer;
 }
 
-.themeOption:disabled {
-  cursor: default;
-}
 
 .themeOption:focus-visible {
   outline: none;
@@ -112,9 +109,6 @@
   cursor: pointer;
 }
 
-.bgOption:disabled {
-  cursor: default;
-}
 
 .bgOption:focus-visible {
   outline: none;

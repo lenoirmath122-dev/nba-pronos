@@ -10,10 +10,23 @@ type ProgressBarProps = {
   filledCount: number;
   totalCount: number;
   label?: string;
+  /** Texte visible au-dessus de la barre ; la barre est alors décorative. */
+  caption?: string;
 };
 
-export function ProgressBar({ filledCount, totalCount, label }: ProgressBarProps) {
+export function ProgressBar({ filledCount, totalCount, label, caption }: ProgressBarProps) {
   const percentage = totalCount > 0 ? Math.round((filledCount / totalCount) * 100) : 0;
+
+  if (caption) {
+    return (
+      <div className={styles.captioned}>
+        <span className={styles.caption}>{caption}</span>
+        <span className={styles.track} aria-hidden="true">
+          <span className={styles.fill} style={{ width: `${percentage}%` }} />
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.wrapper} aria-label={label ?? `Progression : ${filledCount} sur ${totalCount}`}>

@@ -81,15 +81,22 @@ export function BetHistory({ items }: { items: BetHistoryItem[] }) {
               item.categoryLabel,
               item.difficultyLabel,
               item.competitionName,
-              item.resolvedAt ? DATE_FORMATTER.format(new Date(item.resolvedAt)) : null,
             ]
               .filter(Boolean)
               .join(" · ");
+            const when = item.matchAt ?? item.resolvedAt;
+            const match = [item.matchLabel, when ? DATE_FORMATTER.format(new Date(when)) : null].filter(Boolean).join(" · ");
             return (
               <li key={item.betId} className={styles.item}>
                 <span className={item.won ? styles.won : styles.lost}>{item.won ? "Réussi" : "Raté"}</span>
                 <div className={styles.body}>
                   <p className={styles.description}>{item.description}</p>
+                  {match && <p className={styles.meta}>{match}</p>}
+                  {item.statLines.map((line) => (
+                    <p key={line} className={styles.meta}>
+                      {line}
+                    </p>
+                  ))}
                   {meta && <p className={styles.meta}>{meta}</p>}
                 </div>
                 <span className={item.won ? styles.pointsWon : styles.pointsLost}>

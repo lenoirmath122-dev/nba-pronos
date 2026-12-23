@@ -20,15 +20,13 @@ const BioSchema = optionalBoundedText(MAX_BIO_LENGTH);
 // (lib/actions/corrections.ts) — une erreur est portée par l'URL de
 // redirection, jamais par un état client (pas de useActionState ici).
 
-/** Thème Sombre/Clair/Photo (§4, 3e valeur PHOTO le 06/08/2026) : soumission
- *  immédiate, un seul champ. */
-export async function updateThemePreference(formData: FormData): Promise<void> {
-  const themeParsed = ThemePreferenceSchema.safeParse(String(formData.get("theme") ?? ""));
-  if (!themeParsed.success) {
-    redirect("/profile/theme?profileError=Th%C3%A8me%20invalide.");
-  }
-  const theme = themeParsed.data;
+type ActionResult = { success: true } | { success: false; error: string };
 
+type ThemeRow = { theme_preference: ThemePreference; background_theme: BackgroundTheme };
+
+/** Écrit un réglage d'apparence et rend le résultat : l'écran a déjà changé
+ *  côté client (ThemeSection), qui revient en arrière si l'écriture échoue. */
+async function saveAppearance(patch: Partial<ThemeRow>, action: string): Promise<ActionResult> {
   const supabase = await getServerClient();
   const {
     data: { user },
@@ -37,52 +35,30 @@ export async function updateThemePreference(formData: FormData): Promise<void> {
 
   const { data: saved, error } = await supabase
     .from("users")
-    .update({ theme_preference: theme })
+    .update(patch)
     .eq("id", user!.id)
     .select("theme_preference, background_theme")
-    .single<{ theme_preference: ThemePreference; background_theme: BackgroundTheme }>();
-
-  if (error) {
-    redirect(`/profile/theme?profileError=${encodeURIComponent(toClientError("updateThemePreference", error))}`);
-  }
+    .single<ThemeRow>();
+  if (error) return { success: false, error: toClientError(action, error) };
 
   // Cookie lu avant le premier rendu sur toutes les pages (lib/theme/cookie.ts).
   await setThemeCookie(saved!.theme_preference, saved!.background_theme);
-
   revalidatePath("/", "layout"); // app/(app)/layout.tsx relit le thème (<ThemeSync>)
-  redirect("/profile/theme");
+  return { success: true };
 }
 
-/** Fond d'écran (§.photo-page) : soumission immédiate, un seul champ, même
- *  patron que updateThemePreference ci-dessus. */
-export async function updateBackgroundTheme(formData: FormData): Promise<void> {
-  const backgroundThemeParsed = BackgroundThemeSchema.safeParse(String(formData.get("backgroundTheme") ?? ""));
-  if (!backgroundThemeParsed.success) {
-    redirect("/profile/theme?profileError=Fond%20d%27%C3%A9cran%20invalide.");
-  }
-  const backgroundTheme = backgroundThemeParsed.data;
+/** Thème Sombre/Clair/Photo (§4, 3e valeur PHOTO le 06/08/2026). */
+export async function updateThemePreference(theme: string): Promise<ActionResult> {
+  const parsed = ThemePreferenceSchema.safeParse(theme);
+  if (!parsed.success) return { success: false, error: "Thème invalide." };
+  return saveAppearance({ theme_preference: parsed.data }, "updateThemePreference");
+}
 
-  const supabase = await getServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
-  const { data: saved, error } = await supabase
-    .from("users")
-    .update({ background_theme: backgroundTheme })
-    .eq("id", user!.id)
-    .select("theme_preference, background_theme")
-    .single<{ theme_preference: ThemePreference; background_theme: BackgroundTheme }>();
-
-  if (error) {
-    redirect(`/profile/theme?profileError=${encodeURIComponent(toClientError("updateBackgroundTheme", error))}`);
-  }
-
-  await setThemeCookie(saved!.theme_preference, saved!.background_theme);
-
-  revalidatePath("/", "layout"); // app/(app)/layout.tsx relit le thème (<ThemeSync>)
-  redirect("/profile/theme");
+/** Fond d'écran (§.photo-page). */
+export async function updateBackgroundTheme(backgroundTheme: string): Promise<ActionResult> {
+  const parsed = BackgroundThemeSchema.safeParse(backgroundTheme);
+  if (!parsed.success) return { success: false, error: "Fond d'écran invalide." };
+  return saveAppearance({ background_theme: parsed.data }, "updateBackgroundTheme");
 }
 
 /** Équipe favorite + bio (§3) : un seul formulaire, bouton « Enregistrer ». */
@@ -91,7 +67,7 @@ export async function updateProfile(formData: FormData): Promise<void> {
   const favoriteTeamId = favoriteTeamIdRaw === "" ? null : favoriteTeamIdRaw;
   const bioParsed = BioSchema.safeParse(String(formData.get("bio") ?? ""));
   if (!bioParsed.success) {
-    redirect(`/profile/modifier?profileError=${encodeURIComponent(`${MAX_BIO_LENGTH} caractères maximum pour la bio.`)}`);
+    redirect(`/profile/modifier?profileError=${encodeURIComponent(`${MAX_BIO_LENGTH} caractères maximum pour la présentation.`)}`);
   }
   const bio = bioParsed.data;
 
@@ -110,8 +86,9 @@ export async function updateProfile(formData: FormData): Promise<void> {
     redirect(`/profile/modifier?profileError=${encodeURIComponent(toClientError("updateProfile", error))}`);
   }
 
-  revalidatePath("/profile/preferences");
-  redirect("/profile/modifier");
+  revalidatePath("/profile/modifier");
+  revalidatePath("/profile");
+  redirect("/profile/modifier?saved=1");
 }
 
 const MAX_PINNED_BADGES = 3;
@@ -175,13 +152,12 @@ export async function togglePinnedBadgeFormAction(formData: FormData): Promise<v
 /** Met un badge débloqué dans un emplacement précis de la vitrine (0 à 2),
  *  depuis la fenêtre de choix de l'en-tête du profil : remplace l'occupant de
  *  l'emplacement, ou s'ajoute en fin de liste si l'emplacement est libre. Un
- *  badge déjà en vitrine change simplement de place. */
-export async function setShowcaseBadgeFormAction(formData: FormData): Promise<void> {
-  const badgeId = String(formData.get("badgeId") ?? "");
-  const slot = Number(formData.get("slot"));
-  const back = profileReturnTo(formData);
-  const fail = (message: string) => redirect(`${back}${back.includes("?") ? "&" : "?"}profileError=${encodeURIComponent(message)}`);
-  if (!badgeId || !Number.isInteger(slot) || slot < 0 || slot >= MAX_PINNED_BADGES) redirect(back);
+ *  badge déjà en vitrine change simplement de place. Sans redirection : la
+ *  fenêtre se ferme ou affiche l'erreur elle-même. */
+export async function setShowcaseBadgeAction(badgeId: string, slot: number): Promise<ActionResult> {
+  if (!badgeId || !Number.isInteger(slot) || slot < 0 || slot >= MAX_PINNED_BADGES) {
+    return { success: false, error: "Choix invalide." };
+  }
 
   const supabase = await getServerClient();
   const {
@@ -192,7 +168,7 @@ export async function setShowcaseBadgeFormAction(formData: FormData): Promise<vo
   const badges = await getProfileBadges();
   const target = badges.categories.flatMap((c) => c.badges).find((b) => b.id === badgeId);
   const unlocked = target ? (target.kind === "tiered" ? target.tier !== null : target.unlocked) : false;
-  if (!unlocked) fail("Ce badge n'est pas encore débloqué.");
+  if (!unlocked) return { success: false, error: "Ce badge n'est pas encore débloqué." };
 
   const { data: row } = await supabase
     .from("users")
@@ -205,8 +181,30 @@ export async function setShowcaseBadgeFormAction(formData: FormData): Promise<vo
   next.splice(Math.min(slot, without.length), current[slot] && current[slot] !== badgeId ? 1 : 0, badgeId);
 
   const { error } = await supabase.from("users").update({ pinned_badge_ids: next.slice(0, MAX_PINNED_BADGES) }).eq("id", user!.id);
-  if (error) fail(toClientError("setShowcaseBadgeFormAction", error));
+  if (error) return { success: false, error: toClientError("setShowcaseBadgeAction", error) };
 
   revalidatePath("/profile");
-  redirect(back);
+  return { success: true };
+}
+
+/** Retire un badge de la vitrine, depuis la même fenêtre. */
+export async function removeShowcaseBadgeAction(badgeId: string): Promise<ActionResult> {
+  const supabase = await getServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { data: row } = await supabase
+    .from("users")
+    .select("pinned_badge_ids")
+    .eq("id", user!.id)
+    .single<{ pinned_badge_ids: string[] }>();
+  const next = (row?.pinned_badge_ids ?? []).filter((id) => id !== badgeId);
+
+  const { error } = await supabase.from("users").update({ pinned_badge_ids: next }).eq("id", user!.id);
+  if (error) return { success: false, error: toClientError("removeShowcaseBadgeAction", error) };
+
+  revalidatePath("/profile");
+  return { success: true };
 }

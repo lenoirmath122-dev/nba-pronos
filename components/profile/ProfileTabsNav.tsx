@@ -1,13 +1,16 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import styles from "./ProfileTabsNav.module.css";
 
-// Barre d'onglets de « Mon profil » (Lot 3a) : 4 colonnes égales qui tiennent
-// à 375 px, contrairement aux anciens onglets défilants de /stats (§1 bis du
-// chantier). Liens simples (`?tab=`), aucun état client.
+// Barre d'onglets de « Mon profil » (Lot 3a). Liens simples (`?tab=`). Les
+// libellés restent entiers : à 320 px la barre défile, l'onglet actif recentré.
 export const PROFILE_TABS = [
   { key: "stats", label: "Stats" },
   { key: "badges", label: "Badges" },
   { key: "historique", label: "Historique" },
+  { key: "palmares", label: "Palmarès" },
   { key: "ligues", label: "Ligues" },
 ] as const;
 
@@ -19,21 +22,33 @@ export function parseProfileTab(value: string | undefined): ProfileTab {
 
 type TabsNavProps = {
   active: string;
-  /** Onglets affichés ; par défaut les 4 de « Mon profil ». */
+  /** Onglets affichés ; par défaut ceux de « Mon profil ». */
   tabs?: readonly { key: string; label: string }[];
   /** Début de l'URL d'un onglet, la clé s'ajoute au bout. */
   basePath?: string;
 };
 
 export function ProfileTabsNav({ active, tabs = PROFILE_TABS, basePath = "/profile?tab=" }: TabsNavProps) {
+  const activeRef = useRef<HTMLAnchorElement>(null);
+  // Onglet touché, souligné sans attendre la nouvelle page.
+  const [pressed, setPressed] = useState<{ from: string; to: string } | null>(null);
+  const shown = pressed?.from === active ? pressed.to : active;
+
+  useEffect(() => {
+    activeRef.current?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+  }, [active]);
+
   return (
-    <nav className={styles.tabs} style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} aria-label="Sections du profil">
+    <nav className={styles.tabs} aria-label="Sections du profil">
       {tabs.map((t) => (
         <Link
           key={t.key}
+          ref={t.key === active ? activeRef : undefined}
           href={`${basePath}${t.key}`}
           replace
-          className={t.key === active ? styles.tabActive : styles.tab}
+          scroll={false}
+          onClick={() => setPressed({ from: active, to: t.key })}
+          className={t.key === shown ? styles.tabActive : styles.tab}
           aria-current={t.key === active ? "page" : undefined}
         >
           {t.label}

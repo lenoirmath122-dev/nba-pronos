@@ -10,6 +10,7 @@ import { ProfileTabsNav } from "@/components/profile/ProfileTabsNav";
 import { getProfileBadges, getRowShowcases } from "@/lib/queries/badges";
 import { WeeklyPalmares, hasWeeklyPalmaresToShow } from "@/components/profile/WeeklyPalmares";
 import { getWeeklyPalmares } from "@/lib/queries/weeklyPalmares";
+import { formatRank } from "@/lib/format/rank";
 import styles from "./page.module.css";
 import type { Metadata } from "next";
 
@@ -82,7 +83,7 @@ export default async function PlayerProfilePage({
           bio={profile.bio}
           showcase={showcases.get(userId) ?? []}
           chips={
-            profile.rank !== null ? [{ label: `#${profile.rank} · ${profile.totalPoints ?? 0} pts`, accent: true }] : []
+            profile.rank !== null ? [{ label: `${formatRank(profile.rank)} au général · ${profile.totalPoints ?? 0} pts`, accent: true }] : []
           }
           badgesHref={`/players/${userId}?tab=badges`}
         />
@@ -115,7 +116,7 @@ export default async function PlayerProfilePage({
                     <p className={styles.muted}>N&apos;a encore rien pronostiqué sur cette compétition.</p>
                   ) : (
                     <p className={styles.rankLine}>
-                      <span className={styles.rankValue}>#{profile.rank}</span>
+                      <span className={styles.rankValue}>{formatRank(profile.rank)}</span>
                       <span className={styles.mutedInline}>{profile.totalPoints} pts</span>
                     </p>
                   )}
