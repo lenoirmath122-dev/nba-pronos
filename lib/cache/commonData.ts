@@ -114,11 +114,11 @@ const cachedCompetitionRows = unstable_cache(
 
 /** Toutes les compétitions avec leurs réglages (lib/competitions/settings.ts).
  *  Une erreur de lecture REMONTE (cf. lib/competitions/readSettings.ts). */
-export async function getCompetitionRows(supabase: SupabaseServerClient): Promise<CompetitionRowWithSettings[]> {
+export async function getCompetitionRows(supabase?: SupabaseServerClient): Promise<CompetitionRowWithSettings[]> {
   try {
     return await cachedCompetitionRows();
   } catch {
-    return readAllCompetitionRows(supabase);
+    return readAllCompetitionRows(supabase ?? getAnonClient());
   }
 }
 

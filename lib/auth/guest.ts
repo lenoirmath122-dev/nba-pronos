@@ -11,6 +11,7 @@ import type { BasketItem } from "@/lib/publicHome/basket";
 import { FUNNEL_VID_META } from "@/lib/funnel/events";
 import { currentVisitorId, trackAccountCreated } from "@/lib/funnel/record";
 import { notifyAdminsNewSignup } from "@/lib/push/notifyAdminsNewSignup";
+import { isMatchHiddenByPublication } from "@/lib/queries/dailyVisibility";
 import { buildPredictionRows, registrationError, type MatchForBasket } from "@/lib/publicHome/register";
 
 // Parcours « jouer d'abord, s'inscrire ensuite » (plan d'attractivité, §1.6) :
@@ -46,10 +47,16 @@ async function insertPredictions(userId: string, items: BasketItem[]): Promise<n
   if (ids.length === 0) return 0;
   const { data: matches } = await service
     .from("matches")
-    .select("id, competition_id, scheduled_at, status, home_team_id, away_team_id")
+    .select("id, competition_id, series_id, scheduled_at, status, home_team_id, away_team_id")
     .in("id", ids)
     .returns<MatchForBasket[]>();
-  const rows = buildPredictionRows(userId, items, matches ?? [], Date.now());
+  // Matchs pas encore publiés (fenêtre du Match du jour) : écartés, comme pour un joueur connecté.
+  const nowMs = Date.now();
+  const hidden = new Set<string>();
+  for (const seriesId of new Set((matches ?? []).map((m) => m.series_id))) {
+    if (await isMatchHiddenByPublication(service, seriesId, nowMs)) hidden.add(seriesId);
+  }
+  const rows = buildPredictionRows(userId, items, matches ?? [], nowMs, hidden);
   if (rows.length === 0) return 0;
   // Jamais d'écrasement : un prono déjà en base (donc déjà validé) reste intact.
   const { data: inserted } = await service

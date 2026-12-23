@@ -25,8 +25,9 @@ describe("getAdminBackTarget", () => {
     expect(getAdminBackTarget("/admin/popup")).toEqual({ href: "/admin/game", label: "Jeu" });
   });
 
-  it("competitions/new et results remontent à Compétitions", () => {
-    expect(getAdminBackTarget("/admin/competitions/new")?.href).toBe("/admin/competitions");
+  it("modifier, results et un brouillon remontent à Compétitions", () => {
+    expect(getAdminBackTarget("/admin/competitions/modifier")?.href).toBe("/admin/competitions");
+    expect(getAdminBackTarget("/admin/competitions/brouillons/abc")?.href).toBe("/admin/competitions");
     expect(getAdminBackTarget("/admin/competitions/results")?.href).toBe("/admin/competitions");
   });
 

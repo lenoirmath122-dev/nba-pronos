@@ -1,5 +1,6 @@
 "use client";
 
+import { usePersonalBets } from "@/components/competitions/PersonalBets";
 import { TeamLogo } from "@/components/ui/TeamLogo";
 import { MarginStepper } from "@/components/play/MarginStepper";
 import { emitTourEvent, TOUR_EVENTS, TOUR_TARGETS } from "@/lib/tour/steps";
@@ -38,6 +39,7 @@ type DemoMatchCardProps = {
 
 export function DemoMatchCard({ revealPicked, hidden, pick, onPick, maxBetPoints }: DemoMatchCardProps) {
   const { winner, margin } = pick;
+  const personalBets = usePersonalBets();
   const shownWinner = winner ?? (revealPicked ? DEMO_TEAMS[0].id : null);
   const winnerTeam = DEMO_TEAMS.find((team) => team.id === shownWinner);
   const loserTeam = DEMO_TEAMS.find((team) => team.id !== shownWinner) ?? DEMO_TEAMS[1];
@@ -108,20 +110,22 @@ export function DemoMatchCard({ revealPicked, hidden, pick, onPick, maxBetPoints
             </div>
           )}
 
-          <div data-tour={TOUR_TARGETS.matchBet}>
-            <div className={bet.zone}>
-              <div className={bet.head}>
-                <span className={bet.label}>3 · Bonus facultatif : ton prono perso</span>
-                <span className={bet.meta}>jusqu&rsquo;à {maxBetPoints} pts</span>
+          {personalBets && (
+            <div data-tour={TOUR_TARGETS.matchBet}>
+              <div className={bet.zone}>
+                <div className={bet.head}>
+                  <span className={bet.label}>3 · Bonus facultatif : ton prono perso</span>
+                  <span className={bet.meta}>jusqu&rsquo;à {maxBetPoints} pts</span>
+                </div>
+                <textarea
+                  className={bet.textarea}
+                  aria-label="Ton prono perso (exemple)"
+                  placeholder="Ex. : un joueur des Celtics marque 30 points"
+                  disabled
+                />
               </div>
-              <textarea
-                className={bet.textarea}
-                aria-label="Ton prono perso (exemple)"
-                placeholder="Ex. : un joueur des Celtics marque 30 points"
-                disabled
-              />
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

@@ -20,6 +20,7 @@ describe("registrationError", () => {
 const match = (id: string, over: Partial<MatchForBasket> = {}): MatchForBasket => ({
   id,
   competition_id: "comp",
+  series_id: "s1",
   scheduled_at: "2026-10-21T00:00:00Z",
   status: "SCHEDULED",
   home_team_id: "h",
@@ -65,5 +66,11 @@ describe("buildPredictionRows", () => {
     );
     expect(rows.map((r) => r.match_id)).toEqual(["dup"]);
     expect(rows[0].predicted_winner_team_id).toBe("h");
+  });
+
+  it("écarte un match dont le jour n'est pas encore publié", () => {
+    const matches = [match("m1"), match("m2", { series_id: "cache" })];
+    const rows = buildPredictionRows("u", [item("m1"), item("m2")], matches, NOW, new Set(["cache"]));
+    expect(rows.map((r) => r.match_id)).toEqual(["m1"]);
   });
 });

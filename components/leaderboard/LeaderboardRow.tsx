@@ -1,5 +1,7 @@
 "use client";
 
+import { usePersonalBets } from "@/components/competitions/PersonalBets";
+
 import { memo, type ReactNode } from "react";
 import type { LeaderboardRow as RowData, RankTrend, SortKey } from "@/lib/queries/leaderboard";
 import { clickableRowProps } from "@/lib/hooks/clickableRow";
@@ -142,6 +144,8 @@ export const LeaderboardRow = memo(function LeaderboardRow({ row, identity, badg
   // <Link> vers /players/[userId] (demandé par l'utilisateur, actif sur
   // toutes les pages) — un <a> imbriqué dans un <button> est invalide en
   // HTML, d'où le passage à un conteneur cliquable non-bouton.
+  const personalBets = usePersonalBets();
+
   return (
     <div
       className={[styles.wrapper, row.isInactive && styles.rowInactive, row.isCurrentUser && styles.wrapperMe]
@@ -182,7 +186,7 @@ export const LeaderboardRow = memo(function LeaderboardRow({ row, identity, badg
               .slice(0, 2)
               .map((lens) => (
                 <span key={lens.key} className={styles.lensSublineItem} data-lens={lens.key}>
-                  {lens.label} <strong>{lens.points(row)}</strong>
+                  {personalBets ? lens.label : lens.label.replace(" + perso", "")} <strong>{lens.points(row)}</strong>
                 </span>
               ))}
           </span>

@@ -1,3 +1,4 @@
+import { personalBetsEnabled } from "@/lib/competitions/personalBets";
 import { getNewBetFormData } from "@/lib/queries/bets";
 import { redirectGuestToPlay } from "@/lib/auth/guestRedirect";
 import { EmptyState } from "@/components/home/EmptyState";
@@ -21,6 +22,13 @@ type SearchParams = { matchId?: string; seriesId?: string };
 
 export default async function NewBetPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await redirectGuestToPlay();
+  if (!(await personalBetsEnabled())) {
+    return (
+      <BetFormModal title="Nouveau prono">
+        <EmptyState title="Pas de prono perso" subtitle="Ils sont désactivés pour cette compétition." />
+      </BetFormModal>
+    );
+  }
   const sp = await searchParams;
   const data = await getNewBetFormData(sp.matchId ?? null, sp.seriesId ?? null);
 

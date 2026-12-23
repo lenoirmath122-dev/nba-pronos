@@ -20,6 +20,7 @@ export function registrationError(input: RegistrationInput): string | null {
 export type MatchForBasket = {
   id: string;
   competition_id: string;
+  series_id: string;
   scheduled_at: string | null;
   status: string;
   home_team_id: string;
@@ -40,7 +41,7 @@ export type PredictionRow = {
 export const MAX_BASKET_ITEMS = 10;
 
 /**
- * Ne garde que les pronos acceptables : match programmé et pas commencé, équipe
+ * Ne garde que les pronos acceptables : match publié, programmé et pas commencé, équipe
  * du match, écart entre 1 et 50, un seul prono par match. Le competition_id vient
  * de la base, jamais du navigateur.
  */
@@ -49,13 +50,14 @@ export function buildPredictionRows(
   items: BasketItem[],
   matches: MatchForBasket[],
   nowMs: number,
+  hiddenSeriesIds: ReadonlySet<string> = new Set(),
 ): PredictionRow[] {
   const byId = new Map(matches.map((m) => [m.id, m]));
   const seen = new Set<string>();
   const rows: PredictionRow[] = [];
   for (const i of items.slice(0, MAX_BASKET_ITEMS)) {
     const m = byId.get(i.matchId);
-    if (!m || seen.has(m.id)) continue;
+    if (!m || seen.has(m.id) || hiddenSeriesIds.has(m.series_id)) continue;
     if (m.status !== "SCHEDULED" || !m.scheduled_at || Date.parse(m.scheduled_at) <= nowMs) continue;
     if (i.winnerTeamId !== m.home_team_id && i.winnerTeamId !== m.away_team_id) continue;
     if (!isValidMargin(i.margin)) continue;

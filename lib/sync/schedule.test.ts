@@ -26,7 +26,7 @@ vi.mock("@/lib/supabase/service", () => ({
           if (col === "entity_type") entityType = val;
           return chain;
         },
-        in: () => Promise.resolve({ data: fx.matchRows }),
+        in: () => (table === "entity_mappings" ? chain : Promise.resolve({ data: fx.matchRows })),
         not: () => chain,
         order: () => chain,
         limit: () => chain,

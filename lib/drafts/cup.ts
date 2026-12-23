@@ -1,17 +1,8 @@
-import { DEFAULT_CUP_ROUND_WINDOWS } from "@/lib/competitions/settings";
-import { getMatchesByDate, type RawMatch } from "@/lib/nba/client";
-import { getServerClient } from "@/lib/supabase/server";
-import { getServiceClient } from "@/lib/supabase/service";
+import type { RawMatch } from "@/lib/nba/client";
+import type { CalendarGame, CupTie } from "./schema";
 
-// Détection des 4 quarts de finale de la NBA Cup (chantier bêta Cup,
-// 18/11/2026, lot L6). PROPOSITION seulement : le résultat pré-remplit le
-// formulaire de création, l'admin vérifie puis confirme (jamais de création
-// automatique — un faux positif casserait toute la compétition).
-//
-// Les quarts réels sont les 04 et 05/12/2026 (jours NY, source nba.com). La
-// synchro calendrier n'y voit que 4 jours à l'avance : on interroge donc
-// directement ces dates.
-export const CUP_QUARTER_NY_DATES = DEFAULT_CUP_ROUND_WINDOWS.CUP_QUARTERS;
+// Quarts de la NBA Cup (pur) : détection dans le calendrier (PROPOSITION que
+// l'admin confirme) et rattachement des matchs aux affiches choisies.
 
 export type TeamRef = { id: string; conference: "EAST" | "WEST" | null };
 
@@ -54,7 +45,7 @@ export function proposeCupQuarters(
       reason:
         unmapped > 0
           ? "Aucun match entre équipes connues sur les dates des quarts. Saisis les affiches à la main."
-          : "Aucun match trouvé sur les dates des quarts (04-05/12) : le calendrier n'est peut-être pas encore publié. Saisis les affiches à la main.",
+          : "Aucun match trouvé sur les dates des quarts : le calendrier n'est peut-être pas encore publié. Saisis les affiches à la main.",
     };
   }
   if (candidates.length !== 4) {
@@ -99,37 +90,28 @@ export function proposeCupQuarters(
   return { ok: true, quarters: ordered.map((c) => [c.home.id, c.away.id] as [string, string]) };
 }
 
-/** IO : 2 appels Highlightly (un par jour NY). Réservé aux admins, appelé
- *  uniquement sur clic (voir la page de création de compétition). */
-export async function detectCupQuarters(): Promise<CupQuartersProposal> {
-  const supabase = await getServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, reason: "Tu dois être connecté." };
-  const { data: isAdmin } = await supabase.rpc("is_admin");
-  if (!isAdmin) return { ok: false, reason: "Réservé aux admins." };
+/** Détection à partir des matchs déjà chargés (identifiants internes). */
+export function detectCupTies(
+  games: CalendarGame[],
+  conferenceById: ReadonlyMap<string, TeamRef["conference"]>,
+): CupQuartersProposal {
+  const teams = new Map([...conferenceById].map(([id, conference]) => [id, { id, conference }]));
+  const raw = games.map(
+    (g) => ({ id: Number(g.ref), date: g.date, homeTeam: { id: g.home }, awayTeam: { id: g.away } }) as unknown as RawMatch,
+  );
+  return proposeCupQuarters(raw, teams);
+}
 
-  const raw: RawMatch[] = [];
-  try {
-    for (const date of CUP_QUARTER_NY_DATES) {
-      const { data } = await getMatchesByDate(date);
-      raw.push(...data);
-    }
-  } catch {
-    return { ok: false, reason: "Highlightly injoignable. Saisis les affiches à la main." };
-  }
-
-  const service = getServiceClient();
-  const [{ data: mappings }, { data: teams }] = await Promise.all([
-    service.from("entity_mappings").select("internal_id, source_ref").eq("entity_type", "TEAM").eq("source_type", "HIGHLIGHTLY"),
-    service.from("teams").select("id, conference"),
-  ]);
-  const conferenceById = new Map((teams ?? []).map((t) => [t.id as string, t.conference as TeamRef["conference"]]));
-  const teamByHighlightlyId = new Map<string, TeamRef>();
-  for (const m of mappings ?? []) {
-    const id = m.internal_id as string;
-    teamByHighlightlyId.set(m.source_ref as string, { id, conference: conferenceById.get(id) ?? null });
-  }
-  return proposeCupQuarters(raw, teamByHighlightlyId);
+/** Chaque affiche reprend l'horaire de son match s'il figure parmi les jours des
+ *  quarts (l'équipe à domicile passe alors en premier) ; sinon pas d'horaire. */
+export function attachCupGames(ties: CupTie[], quarterDays: string[], calendarDays: Record<string, CalendarGame[]>): CupTie[] {
+  const games = quarterDays.flatMap((day) => calendarDays[day] ?? []);
+  return ties.map((tie) => {
+    const game = games.find(
+      (g) => (g.home === tie.a && g.away === tie.b) || (g.home === tie.b && g.away === tie.a),
+    );
+    return game
+      ? { a: game.home, b: game.away, ref: game.ref, date: game.date }
+      : { a: tie.a, b: tie.b, ref: null, date: null };
+  });
 }

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/supabase/server", () => ({ getServerClient: vi.fn() }));
 vi.mock("@/lib/supabase/service", () => ({ getServiceClient: vi.fn() }));
 
-import { proposeCupQuarters, type TeamRef } from "./cupQuarters";
+import { attachCupGames, proposeCupQuarters, type TeamRef } from "./cup";
 import type { RawMatch } from "@/lib/nba/client";
 
 // Équipes 1-4 Est (e1..e4), 5-8 Ouest (w1..w4), 9 = Est supplémentaire.
@@ -95,5 +95,14 @@ describe("proposeCupQuarters", () => {
   });
   it("équipes non mappées ignorées", () => {
     expect(proposeCupQuarters([m(99, 98, "2026-12-05T00:00:00Z")], teams).ok).toBe(false);
+  });
+});
+
+describe("attachCupGames", () => {
+  it("reprend l'horaire et l'équipe à domicile du match des jours des quarts", () => {
+    const tie = { a: "x", b: "y", ref: null, date: null };
+    const games = { "2027-01-04": [{ ref: "7", date: "2027-01-05T00:00:00Z", home: "y", away: "x" }] };
+    expect(attachCupGames([tie], ["2027-01-04"], games)).toEqual([{ a: "y", b: "x", ref: "7", date: "2027-01-05T00:00:00Z" }]);
+    expect(attachCupGames([tie], ["2027-01-06"], games)).toEqual([tie]);
   });
 });

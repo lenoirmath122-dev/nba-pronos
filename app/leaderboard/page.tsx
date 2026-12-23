@@ -1,3 +1,5 @@
+import { PersonalBetsProvider } from "@/components/competitions/PersonalBets";
+import { personalBetsEnabled } from "@/lib/competitions/personalBets";
 import { getServerClient } from "@/lib/supabase/server";
 import { getLeaderboard, type SortDirection, type SortKey } from "@/lib/queries/leaderboard";
 import { getRowShowcases } from "@/lib/queries/badges";
@@ -74,6 +76,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
   const sortDirection = parseSortDirection(ordre);
 
   const supabase = await getServerClient();
+  const personalBets = await personalBetsEnabled();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -262,14 +265,16 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
                 subtitle="Le classement s'affichera dès les premiers pronos."
               />
             ) : (
-              <LeaderboardTable
-                rows={rankedRows}
-                showcases={showcases}
-                sortKey={sortKey}
-                sortDirection={data.sortDirection}
-                leagueId={data.scopeLeagueId}
-                vue={tabsVue}
-              />
+              <PersonalBetsProvider enabled={personalBets}>
+                <LeaderboardTable
+                  rows={rankedRows}
+                  showcases={showcases}
+                  sortKey={sortKey}
+                  sortDirection={data.sortDirection}
+                  leagueId={data.scopeLeagueId}
+                  vue={tabsVue}
+                />
+              </PersonalBetsProvider>
             )}
           </>
         )}

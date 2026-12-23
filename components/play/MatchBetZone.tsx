@@ -1,5 +1,6 @@
 "use client";
 
+import { usePersonalBets } from "@/components/competitions/PersonalBets";
 import { useEffect, useId, useState, useTransition } from "react";
 import type { PlayAssociatedBet } from "@/lib/queries/play";
 import { submitBet } from "@/lib/actions/bets";
@@ -112,6 +113,7 @@ export function MatchBetZone({
   const showValidated = useValidatedDialog();
   const { markDirty, clearDirty } = useUnsavedGuard(`bet:${matchId}`);
   const fieldId = useId();
+  const personalBets = usePersonalBets();
 
   const isOpen = closedMessage === null && (reopened || (!serverSubmitted && !local));
   const empty = description.trim().length === 0;
@@ -193,6 +195,9 @@ export function MatchBetZone({
       Pronos des autres
     </button>
   );
+
+  // Pronos perso coupés : rien à proposer (un prono existant reste affiché).
+  if (!personalBets && !bet && !local) return null;
 
   if (isOpen) {
     return (
