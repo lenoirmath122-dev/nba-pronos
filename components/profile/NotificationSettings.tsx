@@ -27,19 +27,17 @@ type Preference = "NONE" | "PUSH" | "EMAIL";
 type NotificationSettingsProps = {
   initialPreference: Preference;
   initialRecapEnabled: boolean;
-  initialPopupMentionsOptOut: boolean;
 };
 
 export function NotificationSettings({
   initialPreference,
   initialRecapEnabled,
-  initialPopupMentionsOptOut,
 }: NotificationSettingsProps) {
   const [preference, setPreference] = useState<Preference>(initialPreference);
   const [recapEnabled, setRecapEnabled] = useState(initialRecapEnabled);
-  const [popupOptOut, setPopupOptOut] = useState(initialPopupMentionsOptOut);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState("");
   // La préférence est liée au COMPTE, pas à l'appareil : un joueur connecté
   // sur 2 appareils (ex. PC + téléphone) peut avoir `preference === "PUSH"`
   // sans que CET appareil précis ait un abonnement local — dans ce cas, le
@@ -86,6 +84,7 @@ export function NotificationSettings({
   async function enablePush() {
     setPending(true);
     setError(null);
+    setStatus("");
     try {
       const result = await ensurePushSubscribed();
       if (!result.ok) {
@@ -94,6 +93,7 @@ export function NotificationSettings({
       }
       setPreference("PUSH");
       setDeviceSubscribed(true);
+      setStatus("Enregistré");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur inattendue, réessaie.");
     } finally {
@@ -104,6 +104,7 @@ export function NotificationSettings({
   async function disableNotifications() {
     setPending(true);
     setError(null);
+    setStatus("");
     try {
       if (pushSupported()) {
         const registration = await navigator.serviceWorker.getRegistration("/sw.js");
@@ -121,6 +122,7 @@ export function NotificationSettings({
       }
       setPreference("NONE");
       setDeviceSubscribed(false);
+      setStatus("Enregistré");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur inattendue, réessaie.");
     } finally {
@@ -129,35 +131,21 @@ export function NotificationSettings({
   }
 
   async function toggleRecaps(next: boolean) {
+    if (pending) return;
     setPending(true);
     setError(null);
+    setStatus("");
     setRecapEnabled(next);
     try {
       const result = await updateRecapPreference(next);
-      if (!result.success) {
+      if (result.success) {
+        setStatus("Enregistré");
+      } else {
         setRecapEnabled(!next);
         setError(result.error);
       }
     } catch (err) {
       setRecapEnabled(!next);
-      setError(err instanceof Error ? err.message : "Erreur inattendue, réessaie.");
-    } finally {
-      setPending(false);
-    }
-  }
-
-  async function togglePopupOptOut(next: boolean) {
-    setPending(true);
-    setError(null);
-    setPopupOptOut(next);
-    try {
-      const result = await updatePopupMentionsOptOut(next);
-      if (!result.success) {
-        setPopupOptOut(!next);
-        setError(result.error);
-      }
-    } catch (err) {
-      setPopupOptOut(!next);
       setError(err instanceof Error ? err.message : "Erreur inattendue, réessaie.");
     } finally {
       setPending(false);
@@ -172,37 +160,39 @@ export function NotificationSettings({
 
   return (
     <div className={styles.group}>
-      <label className={styles.option}>
-        <input
-          type="radio"
-          name="notificationPreference"
-          checked={preference === "NONE"}
-          disabled={pending}
-          onChange={() => handleChange("NONE")}
-        />
-        Aucun
-      </label>
-      <label className={styles.option}>
-        <input
-          type="radio"
-          name="notificationPreference"
-          checked={preference === "PUSH"}
-          disabled={pending}
-          onChange={() => handleChange("PUSH")}
-        />
-        Notifications push
-      </label>
+      {/* Pas de `disabled` pendant l'enregistrement : le focus clavier resterait
+          sur rien. `handleChange` ignore déjà un appui en double. */}
+      <div role="radiogroup" aria-label="Notifications sur ton téléphone">
+        <label className={styles.option}>
+          <input
+            type="radio"
+            name="notificationPreference"
+            checked={preference !== "PUSH"}
+            onChange={() => handleChange("NONE")}
+          />
+          Désactivées
+        </label>
+        <label className={styles.option}>
+          <input
+            type="radio"
+            name="notificationPreference"
+            checked={preference === "PUSH"}
+            onChange={() => handleChange("PUSH")}
+          />
+          Activées
+        </label>
+      </div>
 
-      {/* Compte déjà en Push (ex. activé depuis un autre appareil) mais CET
-          appareil n'a pas encore son propre abonnement local — le radio
-          "Push" ci-dessus est déjà coché, cliquer dessus ne fait donc rien
-          (comportement natif d'un <input type="radio">). */}
+      {/* Compte déjà activé (ex. depuis un autre appareil) mais CET appareil
+          n'a pas encore son propre abonnement local — « Activées » est déjà
+          coché, cliquer dessus ne fait donc rien (comportement natif d'un
+          <input type="radio">). */}
       {preference === "PUSH" && deviceSubscribed === false && (
         <div className={styles.deviceNotice}>
           <p className={styles.deviceNoticeText}>
-            Push activé sur ton compte, mais pas encore sur cet appareil.
+            Activées sur ton compte, mais pas encore sur cet appareil.
           </p>
-          <button type="button" className={styles.deviceButton} disabled={pending} onClick={() => void enablePush()}>
+          <button type="button" className={styles.deviceButton} aria-disabled={pending} onClick={() => void enablePush()}>
             Activer sur cet appareil
           </button>
         </div>
@@ -211,34 +201,68 @@ export function NotificationSettings({
       {/* Récaps du matin (p3-10) : n'ont de sens qu'avec le push actif. */}
       {preference === "PUSH" && (
         <label className={styles.option}>
-          <input
-            type="checkbox"
-            checked={recapEnabled}
-            disabled={pending}
-            onChange={(event) => void toggleRecaps(event.target.checked)}
-          />
+          <input type="checkbox" checked={recapEnabled} onChange={(event) => void toggleRecaps(event.target.checked)} />
           <span>
-            Récap du matin <span className={styles.soon}>(10h, ta semaine le lundi)</span>
+            Récap du matin <span className={styles.soon}>(à 10h ; le lundi, le bilan de ta semaine)</span>
           </span>
         </label>
       )}
 
-      {/* Popup hebdo (lot 5) : indépendante du canal push, c'est une popup à
-          l'ouverture de l'appli. Rétroactif, y compris pour les textes déjà
-          publiés. */}
-      <label className={styles.option}>
-        <input
-          type="checkbox"
-          checked={popupOptOut}
-          disabled={pending}
-          onChange={(event) => void togglePopupOptOut(event.target.checked)}
-        />
-        <span>
-          Ne pas me citer dans la popup du lundi{" "}
-          <span className={styles.soon}>(effet rétroactif : un texte déjà publié dira « un joueur discret »)</span>
-        </span>
-      </label>
+      <p role="status" className={styles.saved}>
+        {pending ? "Enregistrement…" : status}
+      </p>
+      {error && (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 
+// Popup hebdo (lot 5) : indépendante des notifications, c'est une fenêtre à
+// l'ouverture de l'appli. Rétroactif, y compris pour les textes déjà publiés.
+export function PopupMentionsSetting({ initialOptOut }: { initialOptOut: boolean }) {
+  const [optOut, setOptOut] = useState(initialOptOut);
+  const [pending, setPending] = useState(false);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  async function toggle(next: boolean) {
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    setStatus("");
+    setOptOut(next);
+    try {
+      const result = await updatePopupMentionsOptOut(next);
+      if (result.success) {
+        setStatus("Enregistré");
+      } else {
+        setOptOut(!next);
+        setError(result.error);
+      }
+    } catch (err) {
+      setOptOut(!next);
+      setError(err instanceof Error ? err.message : "Erreur inattendue, réessaie.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className={styles.group}>
+      <p className={styles.deviceNoticeText}>Chaque lundi, une fenêtre raconte la semaine passée.</p>
+      <label className={styles.option}>
+        <input type="checkbox" checked={optOut} onChange={(event) => void toggle(event.target.checked)} />
+        Ne pas me citer
+      </label>
+      <p className={styles.soon}>
+        Cela vaut aussi pour les textes déjà publiés : tu y deviens « un joueur discret ».
+      </p>
+      <p role="status" className={styles.saved}>
+        {pending ? "Enregistrement…" : status}
+      </p>
       {error && (
         <p className={styles.error} role="alert">
           {error}

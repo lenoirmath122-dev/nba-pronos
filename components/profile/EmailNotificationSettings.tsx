@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { updateEmailPreference } from "@/lib/actions/notifications";
 import type { EmailCategory } from "@/lib/email/preferences";
 import styles from "./EmailNotificationSettings.module.css";
 
-// Section « Notifications par email » du Profil. Quatre interrupteurs accessibles
-// (role="switch", clavier natif : ce sont des <button>), annonce « Enregistré »
-// dans une zone role="status". Les e-mails de jeu sont activés par défaut ; quand
-// le push est actif, il les remplace (aucun doublon), ce que la section indique.
+// Bloc « Par e-mail » des notifications. Quatre interrupteurs accessibles
+// (role="switch", clavier natif : ce sont des <button>), « Enregistré » à côté de
+// la ligne touchée. Seule la ligne en cours d'enregistrement ignore les appuis
+// (aria-disabled, pour ne pas perdre le focus). Les e-mails de jeu sont activés
+// par défaut ; les notifications sur le téléphone les remplacent (aucun doublon).
 
 type Values = Record<EmailCategory, boolean>;
 
@@ -41,40 +42,40 @@ const ITEMS: { category: EmailCategory; label: string; hint: string; coveredByPu
 
 export function EmailNotificationSettings({ initial, pushActive }: { initial: Values; pushActive: boolean }) {
   const [values, setValues] = useState<Values>(initial);
-  const [busy, setBusy] = useState<EmailCategory | null>(null);
-  const [status, setStatus] = useState("");
+  // Par ligne : "saving" pendant l'envoi, "saved" après. Le verrou est une ref :
+  // deux appuis dans le même rendu ne doivent partir qu'une fois.
+  const [rows, setRows] = useState<Partial<Record<EmailCategory, "saving" | "saved">>>({});
   const [error, setError] = useState<string | null>(null);
+  const locked = useRef(new Set<EmailCategory>());
 
   async function toggle(category: EmailCategory) {
-    if (busy) return;
+    if (locked.current.has(category)) return;
+    locked.current.add(category);
     const next = !values[category];
-    setBusy(category);
     setError(null);
-    setStatus("");
+    setRows((current) => ({ ...current, [category]: "saving" }));
     setValues((current) => ({ ...current, [category]: next }));
+    let failure: string | null = null;
     try {
       const result = await updateEmailPreference(category, next);
-      if (result.success) {
-        setStatus("Enregistré");
-      } else {
-        setValues((current) => ({ ...current, [category]: !next }));
-        setError(result.error);
-      }
+      if (!result.success) failure = result.error;
     } catch (err) {
-      setValues((current) => ({ ...current, [category]: !next }));
-      setError(err instanceof Error ? err.message : "Erreur inattendue, réessaie.");
-    } finally {
-      setBusy(null);
+      failure = err instanceof Error ? err.message : "Erreur inattendue, réessaie.";
     }
+    locked.current.delete(category);
+    if (failure !== null) {
+      setValues((current) => ({ ...current, [category]: !next }));
+      setError(failure);
+    }
+    setRows((current) => ({ ...current, [category]: failure === null ? "saved" : undefined }));
   }
 
   return (
     <div className={styles.group}>
       <p className={styles.intro}>
-        Tu reçois ces emails tant que tu n&apos;as pas activé les notifications push.
         {pushActive
-          ? " Push actif : les emails de rappels, de résultats et de chat sont remplacés par le push."
-          : " Pour passer au push : installe l'app (iPhone : Partager puis « Sur l'écran d'accueil » ; Android : menu ⋮ puis « Installer l'application »), ouvre-la, puis choisis « Notifications push » ci-dessus."}
+          ? "Les notifications sur ton téléphone sont activées : elles remplacent les e-mails de rappels, de résultats et de chat. Tu n’es pas prévenu deux fois."
+          : "Si tu actives aussi les notifications sur ton téléphone, elles remplaceront les e-mails de rappels, de résultats et de chat : tu ne seras pas prévenu deux fois. Pour les activer, installe l’app (iPhone : Partager puis « Sur l’écran d’accueil » ; Android : menu ⋮ puis « Installer l’application »), puis ouvre-la."}
       </p>
       <ul className={styles.list}>
         {ITEMS.map((item) => {
@@ -89,28 +90,33 @@ export function EmailNotificationSettings({ initial, pushActive }: { initial: Va
                 </span>
                 <span id={hintId} className={styles.hint}>
                   {item.hint}
-                  {pushActive && item.coveredByPush ? " Push actif : remplacé par le push." : ""}
+                  {pushActive && item.coveredByPush ? " Remplacé par la notification sur ton téléphone." : ""}
                 </span>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={on}
-                aria-labelledby={labelId}
-                aria-describedby={hintId}
-                disabled={busy !== null}
-                className={`${styles.switch} ${on ? styles.switchOn : ""}`}
-                onClick={() => void toggle(item.category)}
-              >
-                <span className={styles.thumb} aria-hidden="true" />
-              </button>
+              <div className={styles.control}>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  aria-labelledby={labelId}
+                  aria-describedby={hintId}
+                  aria-disabled={rows[item.category] === "saving"}
+                  className={`${styles.switch} ${on ? styles.switchOn : ""}`}
+                  onClick={() => void toggle(item.category)}
+                >
+                  <span className={styles.thumb} aria-hidden="true" />
+                </button>
+                <span className={styles.state} aria-hidden="true">
+                  {on ? "Activé" : "Coupé"}
+                </span>
+                <span role="status" className={styles.saved}>
+                  {rows[item.category] === "saving" ? "Enregistrement…" : rows[item.category] === "saved" ? "Enregistré" : ""}
+                </span>
+              </div>
             </li>
           );
         })}
       </ul>
-      <p role="status" className={styles.saved}>
-        {status}
-      </p>
       {error && (
         <p className={styles.error} role="alert">
           {error}
