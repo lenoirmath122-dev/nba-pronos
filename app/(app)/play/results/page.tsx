@@ -5,6 +5,7 @@ import { getPlayResults, DEFAULT_RESULTS_LIMIT } from "@/lib/queries/play";
 import { getMyLeagues } from "@/lib/queries/leagues";
 import { getNextKickoff } from "@/lib/queries/home";
 import { EmptyState } from "@/components/home/EmptyState";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { PlayTabs } from "@/components/play/PlayTabs";
 import { BracketEntry } from "@/components/play/BracketEntry";
 import { DateStrip } from "@/components/play/DateStrip";
@@ -48,9 +49,7 @@ export default async function PlayResultsPage({ searchParams }: { searchParams: 
   if (!data) {
     return (
       <div className={`${styles.page} photo-page`} data-tour-page="/play/results">
-        <div className={`${styles.header} glass-card`}>
-          <h1 className={styles.title}>Jouer</h1>
-        </div>
+        <ScreenHeader bleed title="Jouer" />
         <EmptyState title="Aucune compétition en cours" subtitle="La prochaine arrive bientôt." />
       </div>
     );
@@ -75,10 +74,7 @@ export default async function PlayResultsPage({ searchParams }: { searchParams: 
   return (
     <ShowcaseProvider showcases={showcases}>
     <div className={`${styles.page} photo-page`} data-tour-page="/play/results">
-      <div className={`${styles.header} glass-card`}>
-        <h1 className={styles.title}>Jouer</h1>
-        <BracketEntry />
-      </div>
+      <ScreenHeader bleed title="Jouer" action={<BracketEntry />} />
       <PlayTabs active="RESULTS" />
 
       <LeagueScopeChips

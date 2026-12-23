@@ -1,18 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
-import { copyInvite, inviteUrl, inviteView, mergeLeagues, selectedLeague, shareInvite } from "./invite";
+import { copyInvite, inviteUrl, mergeLeagues, NO_LEAGUE, selectedLeague, shareInvite } from "./invite";
 
 const A = { id: "1", name: "Les potes", code: "AAAA1111" };
 const B = { id: "2", name: "Bureau", code: "BBBB2222" };
 
 describe("choix et création de ligue", () => {
-  it("sans ligue : la fenêtre s'ouvre sur la création", () => {
-    expect(inviteView([], false)).toBe("create");
+  it("sans ligue : aucune sélection, l'adresse de l'appli sans code", () => {
     expect(selectedLeague([], null)).toBeNull();
+    expect(selectedLeague([A, B], NO_LEAGUE)).toBeNull();
+    expect(inviteUrl("https://panierballon.fr", null)).toBe("https://panierballon.fr");
   });
 
   it("avec des ligues : choix, la première par défaut", () => {
-    expect(inviteView([A, B], false)).toBe("pick");
-    expect(inviteView([A, B], true)).toBe("create");
     expect(selectedLeague([A, B], null)).toBe(A);
     expect(selectedLeague([A, B], "2")).toBe(B);
     expect(selectedLeague([A, B], "inconnue")).toBe(A);
@@ -35,6 +34,14 @@ describe("partager et copier", () => {
     const share = vi.fn().mockResolvedValue(undefined);
     expect(await shareInvite({ share }, url, "Les potes")).toBe("shared");
     expect(share.mock.calls[0][0]).toMatchObject({ url });
+  });
+
+  it("le texte ne parle de ligue qu'avec une ligue", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    await shareInvite({ share }, "https://x", null);
+    await shareInvite({ share }, url, "Les potes");
+    expect(share.mock.calls[0][0].text).not.toMatch(/ligue/);
+    expect(share.mock.calls[1][0].text).toContain("Les potes");
   });
 
   it("sans partage natif : copie", async () => {

@@ -6,16 +6,16 @@ import { createLeagueAction } from "@/lib/actions/leagues";
 import {
   copyInvite,
   inviteUrl,
-  inviteView,
   mergeLeagues,
+  NO_LEAGUE,
   selectedLeague,
   shareInvite,
   type InviteLeague,
 } from "@/lib/invite/invite";
 import styles from "./InviteFriend.module.css";
 
-// Bouton « Inviter un ami » (Classement, Chat, Profil) : choix de la ligue,
-// lien /rejoindre/<code> à copier ou partager, création d'une ligue dans la
+// Bouton « Inviter un ami » (Classement, Chat, Profil) : sans ligue (adresse
+// de l'appli) ou avec une ligue (lien /rejoindre/<code>), à copier ou partager, création d'une ligue dans la
 // même fenêtre. Les codes viennent du serveur sous RLS (membres seulement).
 
 export function InviteFriend({ leagues }: { leagues: InviteLeague[] }) {
@@ -30,7 +30,6 @@ export function InviteFriend({ leagues }: { leagues: InviteLeague[] }) {
 
   const all = mergeLeagues(leagues, created);
   const league = selectedLeague(all, selectedId);
-  const view = inviteView(all, wantsCreate);
 
   function close() {
     setOpen(false);
@@ -61,13 +60,13 @@ export function InviteFriend({ leagues }: { leagues: InviteLeague[] }) {
     setFeedback(await copyInvite(navigator, url));
   }
 
-  async function share(url: string, leagueName: string) {
+  async function share(url: string, leagueName: string | null) {
     const outcome = await shareInvite(navigator, url, leagueName);
     if (outcome === "copied" || outcome === "failed") setFeedback(outcome);
   }
 
   // La fenêtre n'existe qu'après un clic : window est disponible.
-  const url = open && league ? inviteUrl(window.location.origin, league.code) : "";
+  const url = open ? inviteUrl(window.location.origin, league?.code ?? null) : "";
 
   return (
     <>
@@ -77,15 +76,14 @@ export function InviteFriend({ leagues }: { leagues: InviteLeague[] }) {
         </span>
         <span className={styles.triggerText}>
           Inviter un ami
-          <small>Envoie-lui un lien, il rejoint ta ligue</small>
+          <small>Envoie-lui un lien vers l&apos;appli</small>
         </span>
       </button>
       {open && (
-        <ModalDialog title={view === "create" ? "Créer une ligue" : "Inviter un ami"} onClose={close}>
+        <ModalDialog title={wantsCreate ? "Créer une ligue" : "Inviter un ami"} onClose={close}>
           <div className={styles.body}>
-            {view === "create" ? (
+            {wantsCreate ? (
               <form onSubmit={submit} className={styles.form}>
-                {all.length === 0 && <p className={styles.note}>Pour inviter un ami, crée d&apos;abord ta ligue.</p>}
                 <label htmlFor="invite-league-name">Nom de la ligue</label>
                 <input
                   id="invite-league-name"
@@ -103,23 +101,22 @@ export function InviteFriend({ leagues }: { leagues: InviteLeague[] }) {
                 <button type="submit" className={styles.primary} disabled={pending || name.trim().length === 0}>
                   {pending ? "Création…" : "Créer"}
                 </button>
-                {all.length > 0 && (
-                  <button type="button" className={styles.secondary} onClick={() => setWantsCreate(false)}>
-                    Retour
-                  </button>
-                )}
+                <button type="button" className={styles.secondary} onClick={() => setWantsCreate(false)}>
+                  Retour
+                </button>
               </form>
             ) : (
-              league && (
-                <>
-                  <p className={styles.note}>Dans quelle ligue ?</p>
-                  <div className={styles.pills}>
-                    {all.map((item) => (
+              <>
+                <p className={styles.note}>Avec quelle invitation ?</p>
+                <div className={styles.pills}>
+                  {[{ id: NO_LEAGUE, name: "Sans ligue" }, ...all].map((item) => {
+                    const on = item.id === (league?.id ?? NO_LEAGUE);
+                    return (
                       <button
                         key={item.id}
                         type="button"
-                        className={`${styles.pill} ${item.id === league.id ? styles.pillOn : ""}`}
-                        aria-pressed={item.id === league.id}
+                        className={`${styles.pill} ${on ? styles.pillOn : ""}`}
+                        aria-pressed={on}
                         onClick={() => {
                           setSelectedId(item.id);
                           setFeedback(null);
@@ -127,25 +124,25 @@ export function InviteFriend({ leagues }: { leagues: InviteLeague[] }) {
                       >
                         {item.name}
                       </button>
-                    ))}
-                    <button type="button" className={`${styles.pill} ${styles.pillNew}`} onClick={() => setWantsCreate(true)}>
-                      + Créer une ligue
-                    </button>
-                  </div>
-                  <p className={styles.link}>{url.replace(/^https?:\/\//, "")}</p>
-                  <div className={styles.actions}>
-                    <button type="button" className={styles.secondary} onClick={() => copy(url)}>
-                      {feedback === "copied" ? "Lien copié" : "Copier le lien"}
-                    </button>
-                    <button type="button" className={styles.primary} onClick={() => share(url, league.name)}>
-                      Partager
-                    </button>
-                  </div>
-                  <p role="status" className={styles.note}>
-                    {feedback === "failed" ? "Copie impossible : sélectionne le lien ci-dessus." : ""}
-                  </p>
-                </>
-              )
+                    );
+                  })}
+                  <button type="button" className={`${styles.pill} ${styles.pillNew}`} onClick={() => setWantsCreate(true)}>
+                    + Créer une ligue
+                  </button>
+                </div>
+                <p className={styles.link}>{url.replace(/^https?:\/\//, "")}</p>
+                <div className={styles.actions}>
+                  <button type="button" className={styles.secondary} onClick={() => copy(url)}>
+                    {feedback === "copied" ? "Lien copié" : "Copier le lien"}
+                  </button>
+                  <button type="button" className={styles.primary} onClick={() => share(url, league?.name ?? null)}>
+                    Partager
+                  </button>
+                </div>
+                <p role="status" className={styles.note}>
+                  {feedback === "failed" ? "Copie impossible : sélectionne le lien ci-dessus." : ""}
+                </p>
+              </>
             )}
           </div>
         </ModalDialog>

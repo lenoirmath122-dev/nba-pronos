@@ -3,8 +3,11 @@
 
 export type InviteLeague = { id: string; name: string; code: string };
 
-export function inviteUrl(origin: string, code: string): string {
-  return `${origin}/rejoindre/${encodeURIComponent(code)}`;
+/** Choix « Sans ligue » : l'adresse de l'appli, sans code. */
+export const NO_LEAGUE = "none";
+
+export function inviteUrl(origin: string, code: string | null): string {
+  return code === null ? origin : `${origin}/rejoindre/${encodeURIComponent(code)}`;
 }
 
 /** Ligues du serveur + celles créées depuis la fenêtre (le rafraîchissement de
@@ -14,14 +17,11 @@ export function mergeLeagues(fromServer: InviteLeague[], created: InviteLeague[]
   return [...fromServer, ...created.filter((league) => !known.has(league.id))];
 }
 
-/** Ligue affichée : celle choisie, sinon la première. null = aucune ligue. */
+/** Ligue affichée : celle choisie, sinon la première. null = sans ligue
+ *  (choisi, ou aucune ligue). */
 export function selectedLeague(leagues: InviteLeague[], selectedId: string | null): InviteLeague | null {
+  if (selectedId === NO_LEAGUE) return null;
   return leagues.find((league) => league.id === selectedId) ?? leagues[0] ?? null;
-}
-
-/** Sans ligue, la fenêtre s'ouvre directement sur la création. */
-export function inviteView(leagues: InviteLeague[], wantsCreate: boolean): "pick" | "create" {
-  return wantsCreate || leagues.length === 0 ? "create" : "pick";
 }
 
 export type ShareOutcome = "shared" | "copied" | "cancelled" | "failed";
@@ -43,10 +43,14 @@ export async function copyInvite(target: ShareTarget, url: string): Promise<"cop
 
 /** Partage natif ; sans lui (ou s'il échoue), copie du lien. Fermer la feuille
  *  de partage n'est pas un échec : rien n'est copié. */
-export async function shareInvite(target: ShareTarget, url: string, leagueName: string): Promise<ShareOutcome> {
+export async function shareInvite(target: ShareTarget, url: string, leagueName: string | null): Promise<ShareOutcome> {
   if (target.share) {
     try {
-      await target.share({ title: "Panier Ballon", text: `Rejoins ma ligue « ${leagueName} » sur Panier Ballon`, url });
+      const text =
+        leagueName === null
+          ? "Viens pronostiquer la NBA avec moi sur Panier Ballon"
+          : `Rejoins ma ligue « ${leagueName} » sur Panier Ballon`;
+      await target.share({ title: "Panier Ballon", text, url });
       return "shared";
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") return "cancelled";

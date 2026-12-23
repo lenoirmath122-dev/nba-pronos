@@ -16,6 +16,7 @@ import {
   type ChatScope,
 } from "@/lib/queries/chat";
 import { getMyLeagues, resolveLeagueScope, toInvitableLeagues } from "@/lib/queries/leagues";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { TeamEmailToggle } from "@/components/chat/TeamEmailToggle";
 import { ChatChannelList } from "@/components/chat/ChatChannelList";
 import { ChatSubscriber } from "@/components/chat/ChatSubscriber";
@@ -54,9 +55,7 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
     );
     return (
       <div className={`${styles.page} photo-page`}>
-        <div className={`${styles.header} glass-card`}>
-          <h1 className={styles.title}>Général</h1>
-        </div>
+        <ScreenHeader title="Général" />
         <ShowcaseProvider showcases={guestShowcases}>
           <ChatSubscriber
             key="GLOBAL"
@@ -100,9 +99,7 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
       : undefined;
     return (
       <div className={`${styles.page} photo-page`}>
-        <div className={`${styles.header} glass-card`}>
-          <h1 className={styles.title}>Chat</h1>
-        </div>
+        <ScreenHeader title="Chat" subtitle="Général, tes ligues et l'équipe Panier Ballon" />
         <ChatChannelList
           myLeagues={myLeagues}
           muted={muted}
@@ -155,12 +152,14 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
 
   return (
     <div className={`${styles.page} photo-page`}>
-      <div className={`${styles.header} glass-card`}>
-        <Link href="/chat" className={styles.back} aria-label="Retour aux canaux">
-          ←
-        </Link>
-        <h1 className={styles.title}>{channelName}</h1>
-      </div>
+      <ScreenHeader
+        title={channelName}
+        leading={
+          <Link href="/chat" className={styles.back} aria-label="Retour aux canaux">
+            ←
+          </Link>
+        }
+      />
 
       {emailPref && <TeamEmailToggle initialEnabled={emailPref.email_chat_enabled} />}
 

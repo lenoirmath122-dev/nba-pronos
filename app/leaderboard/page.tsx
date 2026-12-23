@@ -14,6 +14,7 @@ import { applyLensRank, LENS_POINTS } from "@/lib/leaderboard/lensRank";
 import { readWeeklyRankingFlag } from "@/lib/weekly/flag";
 import { formatDayLabel } from "@/lib/weekly/currentWeek";
 import { ScreenShell } from "@/components/nav/ScreenShell";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { LeagueScopeChips } from "@/components/leaderboard/LeagueScopeChips";
 import { LeaderboardTable } from "@/components/leaderboard/LeaderboardTable";
 import { LeaderboardViewTabs } from "@/components/leaderboard/LeaderboardViewTabs";
@@ -130,18 +131,16 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
     return (
       <ScreenShell authenticated={user !== null} guestTabs>
         <div className={`${styles.page} photo-page photo-page-dim`}>
-          <div className={`${styles.header} glass-card`}>
-            <div className={styles.titleRow}>
-              <p className={styles.title}>Classement</p>
+          <ScreenHeader
+            title="Classement"
+            titleAs="p"
+            help={
               <RuleHelpButton title="Ordre de départage" label="Comment sont départagées les égalités">
                 <RankingTiebreakList />
               </RuleHelpButton>
-            </div>
-            <p className={styles.competitionName}>
-              {activeCompetition.name}
-              {weekly.scopeLeagueName ? ` — ${weekly.scopeLeagueName}` : ""}
-            </p>
-          </div>
+            }
+            subtitle={weekly.scopeLeagueName ? `${activeCompetition.name} — ${weekly.scopeLeagueName}` : activeCompetition.name}
+          />
 
           <LeaderboardViewTabs active="semaine" leagueId={weekly.scopeLeagueId} />
           <LeagueScopeChips myLeagues={myLeagues} activeLeagueId={weekly.scopeLeagueId} sortKey="total" vue="semaine" />
@@ -219,9 +218,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
       <div className={`${styles.page} photo-page photo-page-dim`}>
         {data.competitionId === null ? (
           <>
-            <div className={`${styles.header} glass-card`}>
-              <p className={styles.title}>Classement</p>
-            </div>
+            <ScreenHeader title="Classement" titleAs="p" />
             {/* Sélecteur affiché même sans compétition active (demandé par
                 l'utilisateur, 30/07/2026) : confirme que les ligues existent
                 déjà, avant même la prochaine compétition. Rien à filtrer tant
@@ -233,18 +230,16 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
           </>
         ) : (
           <>
-            <div className={`${styles.header} glass-card`}>
-              <div className={styles.titleRow}>
-                <p className={styles.title}>Classement</p>
+            <ScreenHeader
+              title="Classement"
+              titleAs="p"
+              help={
                 <RuleHelpButton title="Ordre de départage" label="Comment sont départagées les égalités">
                   <RankingTiebreakList />
                 </RuleHelpButton>
-              </div>
-              <p className={styles.competitionName}>
-                {data.competitionName}
-                {data.scopeLeagueName ? ` — ${data.scopeLeagueName}` : ""}
-              </p>
-            </div>
+              }
+              subtitle={data.scopeLeagueName ? `${data.competitionName} — ${data.scopeLeagueName}` : data.competitionName}
+            />
 
             {weeklyActive && <LeaderboardViewTabs active="general" leagueId={data.scopeLeagueId} />}
 

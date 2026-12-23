@@ -19,10 +19,26 @@ const create = (name: string) => {
 };
 
 describe("InviteFriend", () => {
-  it("sans ligue : création directe, puis le lien de la nouvelle ligue est prêt", async () => {
+  it("sans ligue : l'adresse de l'appli est prête, sans code ni obligation de créer", () => {
+    render(<InviteFriend leagues={[]} />);
+    open();
+    expect(screen.getByRole("button", { name: "Sans ligue" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText(window.location.host)).toBeTruthy();
+    expect(screen.queryByText(/rejoindre/)).toBeNull();
+  });
+
+  it("« Sans ligue » remplace le lien de ligue", () => {
+    render(<InviteFriend leagues={[{ id: "1", name: "Les potes", code: "AAAA1111" }]} />);
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Sans ligue" }));
+    expect(screen.queryByText(/rejoindre/)).toBeNull();
+  });
+
+  it("sans ligue : on peut en créer une, son lien est alors prêt", async () => {
     createLeagueAction.mockResolvedValue({ ok: true, id: "9", name: "Ma ligue", code: "CCCC3333" });
     render(<InviteFriend leagues={[]} />);
     open();
+    fireEvent.click(screen.getByRole("button", { name: "+ Créer une ligue" }));
     create("Ma ligue");
     expect(await screen.findByText(/\/rejoindre\/CCCC3333/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ma ligue" }).getAttribute("aria-pressed")).toBe("true");
@@ -42,6 +58,7 @@ describe("InviteFriend", () => {
     createLeagueAction.mockResolvedValue({ ok: false, error: "Nom de ligue obligatoire" });
     render(<InviteFriend leagues={[]} />);
     open();
+    fireEvent.click(screen.getByRole("button", { name: "+ Créer une ligue" }));
     create("x");
     expect((await screen.findByRole("alert")).textContent).toBe("Nom de ligue obligatoire");
   });
