@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { saveBracketPick } from "@/lib/actions/bracket-fill";
 import type { BracketFillData } from "@/lib/queries/bracket-fill";
@@ -53,6 +53,7 @@ export function GuestBracketReplay({ data, competitionId, requested, onBusyChang
     onBusyChange(true);
     markStarted();
     let failed = false;
+    let offline = false;
     try {
       for (const [index, pick] of todo.entries()) {
         // Un choix refusé n'empêche pas d'enregistrer les autres.
@@ -61,12 +62,18 @@ export function GuestBracketReplay({ data, competitionId, requested, onBusyChang
         setProgress({ done: index + 1, total: todo.length });
       }
     } catch {
-      failed = true; // Coupure réseau : le brouillon reste, le joueur peut réessayer.
+      // Coupure réseau : le brouillon reste, le joueur peut réessayer.
+      failed = true;
+      offline = true;
     }
     if (!failed) clear();
-    onBusyChange(false);
-    setStatus(failed ? "failed" : "saved");
-    router.refresh();
+    // Même transition que le rafraîchissement : « enregistrés » n'apparaît
+    // qu'avec l'arbre rempli, pas au-dessus d'un arbre encore vide.
+    startTransition(() => {
+      if (!offline) router.refresh();
+      onBusyChange(false);
+      setStatus(failed ? "failed" : "saved");
+    });
   }
 
   useEffect(() => {
