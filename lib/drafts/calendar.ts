@@ -12,7 +12,7 @@ import type { CalendarGame } from "./schema";
 
 export async function calendarFetcher(): Promise<FetchDay> {
   if (isTestEnv()) {
-    const { data: teams, error: teamsError } = await getServiceClient().from("teams").select("id").order("abbreviation");
+    const { data: teams, error: teamsError } = await getServiceClient().from("teams").select("id").order("conference").order("abbreviation");
     if (teamsError) throw new Error(`Équipes illisibles : ${teamsError.message}`);
     return simulatedCalendar((teams ?? []).map((t) => t.id as string));
   }
