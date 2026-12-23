@@ -11,7 +11,7 @@
 
 ## Décisions
 - La compétition à venir se joue en semaines, classement remis à zéro chaque lundi.
-- Forme du bandeau (demande du 23/12, maquette `habillage/maquette-bandeau-v2.png`, À VALIDER) : pleine largeur, collé en haut, sans marges ni coins ni bordure de carte, un trait en bas ; défile avec la page. 75 px, 215 px avec la semaine. Prévoir la zone de l'encoche (`safe-area-inset-top`).
+- Forme du bandeau (demande du 23/12, maquette `habillage/maquette-bandeau-v2.png`, VALIDÉE) : pleine largeur, collé en haut, sans marges ni coins ni bordure de carte, un trait en bas ; défile avec la page. 75 px, 215 px avec la semaine. Prévoir la zone de l'encoche (`safe-area-inset-top`).
 - Bandeau commun sur Jouer, Classement et Chat ; rien d'ajouté sur Actualité et Profil.
 - Jouer : la semaine est DANS le bloc du titre, sous le nom de la compétition, toujours visible (pas de repli).
 - 1 à 3 équipes vedettes. Pas de photo : logo en blanc transparent sur la couleur principale. Prévoir la place d'une photo plus tard, sans la coder.
