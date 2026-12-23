@@ -52,3 +52,12 @@
 ## Fin
 Tout est sur le site de test, l'utilisateur a validé les captures. Ensuite seulement : tests « après » des lots 1 et 2 du panel.
 **À la mise en ligne** (avec accord) : migration `weekly_themes` à appliquer à la base officielle avant le code. Nouvelle compétition : `lib/dailyMatch/draw.ts` refuse tout tirage après le 25/12, dates à adapter à sa création.
+
+## État au 23/12/2026 (site de test seulement, rien en production)
+- Lot 1 : fait. Bandeau pleine largeur sur Jouer, Classement et Chat, invitation sans ligue.
+- Lot 2 : fait. Brouillon enregistré tout seul, pastille « incomplet / prêt » alignée sur la saisie, « Valider » définitif.
+- Lot 3 : fait. Table `weekly_themes` (base de test seulement), bandeau de la semaine, couleurs des boutons, logos blancs (réglage par équipe dans `WeekBanner.tsx`), 16 px sous le bandeau.
+- Lot 4 : fait. Éditeur `/admin/competitions/semaines`, Journal qui fige le nom et les couleurs.
+- Contrôles : vitest 2085 réussis et 3 ignorés, types, lint (0 erreur) et build OK. Tests d'intégration/RLS non lancés (Supabase local).
+- Écarts : « Mes pronos » gardé (maquette « À venir ») ; semaine qui bascule le lundi à 9 h ; une semaine publiée à l'avance est lisible par l'API.
+- Reste : validation des captures (`habillage/final-*-375.png`), puis tests « après » du panel.
