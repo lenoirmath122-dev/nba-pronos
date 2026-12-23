@@ -1,5 +1,7 @@
 "use client";
 
+import { usePersonalBets } from "@/components/competitions/PersonalBets";
+
 import { useEffect, useState } from "react";
 import { ensurePushSubscribed, iosNeedsInstall, pushSupported } from "@/lib/push/client";
 import type { NotificationPreference } from "@/lib/queries/home";
@@ -65,6 +67,7 @@ type PushPromptProps = {
 };
 
 export function PushPrompt({ preference }: PushPromptProps) {
+  const personalBets = usePersonalBets();
   const [variant, setVariant] = useState<Variant>("hidden");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,7 +121,7 @@ export function PushPrompt({ preference }: PushPromptProps) {
     variant === "device" ? "Notifications inactives sur cet appareil" : "Ne rate plus un match";
   const text =
     variant === "enable"
-      ? "Active les rappels pour être prévenu avant la fin des pronos et des pronos perso."
+      ? `Active les rappels pour être prévenu avant la fin des pronos${personalBets ? " et des pronos perso" : ""}.`
       : variant === "device"
         ? "Elles sont activées sur ton compte, mais pas encore ici."
         : "Pour recevoir les rappels sur iPhone, ajoute Panier Ballon à ton écran d'accueil (bouton Partager, puis « Sur l'écran d'accueil ») et ouvre l'app depuis là.";

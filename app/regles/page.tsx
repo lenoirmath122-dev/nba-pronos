@@ -1,3 +1,4 @@
+import { personalBetsEnabled } from "@/lib/competitions/personalBets";
 import { getServerClient } from "@/lib/supabase/server";
 import { ScreenShell } from "@/components/nav/ScreenShell";
 import { BackButton } from "@/components/ui/BackButton";
@@ -40,6 +41,7 @@ export default async function ReglesPage() {
     supabase.from("competitions").select("id, type").eq("status", "ACTIVE").maybeSingle<{ id: string; type: string }>(),
   ]);
   const isDailyMatch = activeCompetition?.type === "DAILY_MATCH";
+  const personalBets = await personalBetsEnabled();
   // Combo de Noël : expliqué seulement si la compétition active a la journée du
   // 25/12 (Christmas Cup) ; series est en lecture ouverte comme competitions.
   let hasXmasCombo = false;
@@ -62,7 +64,9 @@ export default async function ReglesPage() {
           <p className={styles.title}>Règles du jeu</p>
           <p className={styles.intro}>
             {isDailyMatch
-              ? "Matchs NBA entre amis : pronostics et pronos perso, réunis dans un seul classement."
+              ? personalBets
+                ? "Matchs NBA entre amis : pronostics et pronos perso, réunis dans un seul classement."
+                : "Matchs NBA entre amis : pronostique chaque soir et grimpe au classement."
               : "Playoffs NBA entre amis : 3 façons de marquer des points, réunies dans un seul classement."}
           </p>
           <ReplayTourButton className={styles.replay} />
@@ -137,8 +141,8 @@ export default async function ReglesPage() {
             </p>
             <p className={styles.body}>
               Le pronostic (vainqueur et écart) fonctionne comme d&apos;habitude et se verrouille au coup
-              d&apos;envoi. Il n&apos;y a ni bracket ni prono perso sur une série. Tu peux proposer un seul prono
-              perso par match, au barème réduit (voir Pronos personnalisés).
+              d&apos;envoi. Il n&apos;y a pas de bracket.
+              {personalBets && " Pas de prono perso sur une série : tu peux en proposer un seul par match, au barème réduit (voir Pronos personnalisés)."}
             </p>
           </section>
         )}
@@ -161,7 +165,7 @@ export default async function ReglesPage() {
             <p className={styles.body}>
               Le bonus vaut (multiplicateur − 1) × les points de tes pronos du 25/12 (vainqueur et écart),
               arrondi à l&apos;entier. Exemple : 4 bons vainqueurs et 60 points sur la journée, c&apos;est
-              x1,5 donc +30 points. Les pronos perso ne sont pas multipliés. Le combo est calculé quand
+              x1,5 donc +30 points.{personalBets && " Les pronos perso ne sont pas multipliés."} Le combo est calculé quand
               les cinq matchs sont terminés et apparaît sous le nom « Combo de Noël » dans tes résultats
               et au classement.
             </p>
@@ -205,6 +209,8 @@ export default async function ReglesPage() {
           <MatchBaremeGrid daily={isDailyMatch} />
         </section>
 
+        {personalBets && (
+        <>
         <section className={`${styles.section} glass-card`} aria-label="Pronos personnalisés">
           <h2 className={styles.sectionTitle}>Pronos personnalisés</h2>
           <p className={styles.body}>
@@ -309,15 +315,20 @@ export default async function ReglesPage() {
             temps.
           </p>
         </section>
+        </>
+        )}
 
         <section className={`${styles.section} glass-card`} aria-label="Classement">
           <h2 className={styles.sectionTitle}>Classement</h2>
           <p className={styles.body}>
-            {isDailyMatch
-              ? hasXmasCombo
-                ? "Un seul classement additionne les points de matchs, de pronos personnalisés et le Combo de Noël."
-                : "Un seul classement additionne les points de matchs et de pronos personnalisés."
-              : "Un seul classement additionne les points de matchs, de bracket et de pronos personnalisés."}{" "}
+            Un seul classement additionne{" "}
+            {[
+              "les points de matchs",
+              ...(isDailyMatch ? [] : ["de bracket"]),
+              ...(personalBets ? ["de pronos personnalisés"] : []),
+              ...(hasXmasCombo ? ["le Combo de Noël"] : []),
+            ].join(", ")}
+            .{" "}
             En cas
             d&apos;égalité, l&apos;ordre de départage est :
           </p>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { usePersonalBets } from "@/components/competitions/PersonalBets";
 import { maxBetPoints } from "@/components/play/betSlot";
 import type { CompetitionTypeValue } from "@/lib/scoring/engine";
 import { hasBracketStep, PLAY_TOUR_STEPS, visibleTourSteps } from "@/lib/tour/steps";
@@ -14,11 +15,15 @@ type PlayTourProps = { isGuest: boolean; competitionType: CompetitionTypeValue |
 
 export function PlayTour({ isGuest, competitionType }: PlayTourProps) {
   const bracketAvailable = hasBracketStep(competitionType);
+  const personalBets = usePersonalBets();
   // hasLeagues : aucune étape ne s'en sert (sans ligue, « Entre amis » se joue
   // sur un exemple quand LeagueScopeChips ne pose pas son repère).
   const steps = useMemo(
-    () => visibleTourSteps(PLAY_TOUR_STEPS, { isGuest, hasLeagues: false, bracketAvailable }),
-    [isGuest, bracketAvailable]
+    () =>
+      visibleTourSteps(PLAY_TOUR_STEPS, { isGuest, hasLeagues: false, bracketAvailable }).filter(
+        (step) => personalBets || step.id !== "match-bet"
+      ),
+    [isGuest, bracketAvailable, personalBets]
   );
   // Sans compétition en cours : barème des pronos perso du Match du jour.
   return (

@@ -1,3 +1,4 @@
+import { personalBetsEnabled } from "@/lib/competitions/personalBets";
 import { getServerClient } from "@/lib/supabase/server";
 import { sortRoundsByTree } from "@/lib/bracket/treeOrder";
 import { getActiveCompetition } from "@/lib/cache/commonData";
@@ -206,6 +207,7 @@ export async function getBracket(leagueId?: string | null): Promise<BracketData>
   }
 
   const deadline = competition.bracket_deadline;
+  const personalBets = await personalBetsEnabled();
   const isDeadlinePassed = deadline !== null && Date.parse(deadline) <= Date.now();
 
   const { data: seriesData } = await supabase
@@ -395,7 +397,7 @@ export async function getBracket(leagueId?: string | null): Promise<BracketData>
         groups: groupsBySeriesId.get(row.id) ?? [],
         myPick: myPicksBySeriesId.get(row.id) ?? null,
         myBetAction: (() => {
-          if (NON_BETTABLE_SERIES_STATUSES.has(row.official_status)) return null;
+          if (!personalBets || NON_BETTABLE_SERIES_STATUSES.has(row.official_status)) return null;
           const activeBet = activeBetBySeriesId.get(row.id);
           if (!activeBet) return { kind: "PROPOSE" as const };
           return EDITABLE_SERIES_BET_STATUSES.has(activeBet.status)
