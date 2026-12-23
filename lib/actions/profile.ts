@@ -170,11 +170,13 @@ export async function setShowcaseBadgeAction(badgeId: string, slot: number): Pro
   const unlocked = target ? (target.kind === "tiered" ? target.tier !== null : target.unlocked) : false;
   if (!unlocked) return { success: false, error: "Ce badge n'est pas encore débloqué." };
 
-  const { data: row } = await supabase
+  const { data: row, error: readError } = await supabase
     .from("users")
     .select("pinned_badge_ids")
     .eq("id", user!.id)
     .single<{ pinned_badge_ids: string[] }>();
+  // Lecture ratée : ne surtout pas réécrire la vitrine à partir d'une liste vide.
+  if (readError) return { success: false, error: toClientError("setShowcaseBadgeAction", readError) };
   const current = row?.pinned_badge_ids ?? [];
   const without = current.filter((id) => id !== badgeId);
   const next = [...without];
@@ -195,11 +197,13 @@ export async function removeShowcaseBadgeAction(badgeId: string): Promise<Action
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: row } = await supabase
+  const { data: row, error: readError } = await supabase
     .from("users")
     .select("pinned_badge_ids")
     .eq("id", user!.id)
     .single<{ pinned_badge_ids: string[] }>();
+  // Lecture ratée : ne surtout pas réécrire la vitrine à partir d'une liste vide.
+  if (readError) return { success: false, error: toClientError("removeShowcaseBadgeAction", readError) };
   const next = (row?.pinned_badge_ids ?? []).filter((id) => id !== badgeId);
 
   const { error } = await supabase.from("users").update({ pinned_badge_ids: next }).eq("id", user!.id);
