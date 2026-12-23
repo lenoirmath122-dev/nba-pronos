@@ -2,24 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { PROFILE_TABS } from "@/lib/nav/profileTabs";
 import styles from "./ProfileTabsNav.module.css";
 
 // Barre d'onglets de « Mon profil » (Lot 3a). Liens simples (`?tab=`). Les
 // libellés restent entiers : à 320 px la barre défile, l'onglet actif recentré.
-export const PROFILE_TABS = [
-  { key: "stats", label: "Stats" },
-  { key: "badges", label: "Badges" },
-  { key: "historique", label: "Historique" },
-  { key: "palmares", label: "Palmarès" },
-  { key: "ligues", label: "Ligues" },
-] as const;
-
-export type ProfileTab = (typeof PROFILE_TABS)[number]["key"];
-
-export function parseProfileTab(value: string | undefined): ProfileTab {
-  return PROFILE_TABS.find((t) => t.key === value)?.key ?? "stats";
-}
-
 type TabsNavProps = {
   active: string;
   /** Onglets affichés ; par défaut ceux de « Mon profil ». */
