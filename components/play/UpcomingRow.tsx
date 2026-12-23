@@ -196,6 +196,8 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
   // « Enregistré » : la file vient de l'écrire, ou la page l'a relu tel quel.
   const isSaved = draftStatus === "saved" || (draftStatus === "idle" && match.myWinnerTeamId !== null && !isUnsaved);
   const hasForm = [match.homeForm, match.awayForm].some((form) => form && form.last5.length > 0);
+  // La pastille suit la saisie à l'écran, pas la dernière lecture du serveur.
+  const screenStatus = isReadOnly || winner === null ? null : margin === null ? "INCOMPLETE" : "READY";
   const marginLabelId = `margin-label-${match.matchId}`;
   const marginHintId = `margin-hint-${match.matchId}`;
   const reasonId = `validate-reason-${match.matchId}`;
@@ -251,10 +253,8 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
             {validatedPick ? (
               <MatchAffiche home={match.homeTeam} away={match.awayTeam} />
             ) : (
-              (match.viewStatus === "INCOMPLETE" || match.viewStatus === "READY") && (
-                <span className={`${styles.status} ${STATUS_CLASS[match.viewStatus]}`}>
-                  {STATUS_LABEL[match.viewStatus]}
-                </span>
+              screenStatus && (
+                <span className={`${styles.status} ${STATUS_CLASS[screenStatus]}`}>{STATUS_LABEL[screenStatus]}</span>
               )
             )}
           </div>
