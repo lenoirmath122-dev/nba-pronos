@@ -43,3 +43,16 @@ export function assertTestIsolation(env: GuardEnv): void {
     throw new Error("Version de test : la base configurée n'est pas la base de test. Arrêt.");
   }
 }
+
+/** Double authentification de l'admin. Coupée le 23/12/2026 sur le SITE DE TEST
+ *  seulement (demande de l'utilisateur, le temps des essais) ; à remettre avant
+ *  d'inviter les vrais testeurs, et à ne jamais reporter hors de
+ *  `test-utilisateurs`. Exigée dès qu'un des trois critères manque. */
+export function isAdminMfaRequired(env: GuardEnv = process.env): boolean {
+  if (env.NEXT_PUBLIC_TEST_ENV !== "1" || env.VERCEL_ENV === "production") return true;
+  try {
+    return new URL(env.NEXT_PUBLIC_SUPABASE_URL ?? "").host !== TEST_SUPABASE_HOST;
+  } catch {
+    return true;
+  }
+}
