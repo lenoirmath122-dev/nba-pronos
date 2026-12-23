@@ -34,7 +34,7 @@ export const ADMIN_SCREENS: Record<string, { label: string; parent: string }> = 
   "/admin/popup": { label: "Popup hebdo", parent: "/admin/game" },
   "/admin/journal": { label: "Journal de la nuit", parent: "/admin/game" },
   "/admin/competitions": { label: "Compétitions", parent: "/admin/game" },
-  "/admin/competitions/new": { label: "Nouvelle compétition", parent: "/admin/competitions" },
+  "/admin/competitions/modifier": { label: "Modifier la compétition", parent: "/admin/competitions" },
   "/admin/competitions/results": { label: "Saisie des résultats", parent: "/admin/competitions" },
   "/admin/competitions/semaines": { label: "Semaines", parent: "/admin/competitions" },
   "/admin/missing": { label: "Qui manque à l'appel", parent: "/admin/game" },
@@ -62,7 +62,7 @@ export const ADMIN_SECTION_SCREENS: Record<AdminSectionSlug, string[]> = {
   ],
   game: [
     "/admin/competitions",
-    "/admin/competitions/new",
+    "/admin/competitions/modifier",
     "/admin/competitions/results",
     "/admin/competitions/semaines",
     "/admin/popup",
@@ -88,6 +88,10 @@ export function getAdminBackTarget(pathname: string): { href: string; label: str
 
   const screen = ADMIN_SCREENS[path];
   if (screen) return { href: screen.parent, label: parentLabel(screen.parent) };
+
+  if (path.startsWith("/admin/competitions/brouillons/")) {
+    return { href: "/admin/competitions", label: screenLabel("/admin/competitions") };
+  }
 
   const up = path.slice(0, path.lastIndexOf("/"));
   return up.startsWith(ADMIN_HOME.href) && up !== path ? getAdminBackTarget(up) ?? ADMIN_HOME : ADMIN_HOME;

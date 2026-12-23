@@ -8,9 +8,14 @@ import type { AdminWeek, AdminWeeksData } from "@/lib/queries/admin-weekly-theme
 import { THEME_LIMITS } from "@/lib/weeklyTheme/limits";
 import styles from "./WeeklyThemeEditor.module.css";
 
-type Props = { week: AdminWeek; teams: AdminWeeksData["teams"] };
+type Props = {
+  week: AdminWeek;
+  teams: AdminWeeksData["teams"];
+  /** Brouillon de compétition : chaque saisie est remontée, rien n'est écrit ici. */
+  onChange?: (value: { name: string; question: string; teams: string[] }) => void;
+};
 
-export function WeeklyThemeEditor({ week, teams }: Props) {
+export function WeeklyThemeEditor({ week, teams, onChange }: Props) {
   const [name, setName] = useState(week.name);
   const [question, setQuestion] = useState(week.question);
   const [picks, setPicks] = useState(() => Array.from({ length: THEME_LIMITS.teams }, (_, i) => week.teams[i] ?? ""));
@@ -24,6 +29,13 @@ export function WeeklyThemeEditor({ week, teams }: Props) {
     return team ? teamNickname(team.name) : abbreviation;
   };
   const input = { weekEndDate: week.weekEndDate, name, question, teams: chosen };
+
+  function change(next: { name?: string; question?: string; picks?: string[] }) {
+    if (next.name !== undefined) setName(next.name);
+    if (next.question !== undefined) setQuestion(next.question);
+    if (next.picks) setPicks(next.picks);
+    onChange?.({ name, question, ...next, teams: (next.picks ?? picks).filter(Boolean) });
+  }
 
   function run(task: () => Promise<ThemeActionResult>, confirmText?: string) {
     if (confirmText && !window.confirm(confirmText)) return;
@@ -39,7 +51,7 @@ export function WeeklyThemeEditor({ week, teams }: Props) {
           <select
             className={styles.control}
             value={pick}
-            onChange={(e) => setPicks(picks.map((p, i) => (i === index ? e.target.value : p)))}
+            onChange={(e) => change({ picks: picks.map((p, i) => (i === index ? e.target.value : p)) })}
           >
             <option value="">Aucune</option>
             {teams.map((team) => (
@@ -55,7 +67,7 @@ export function WeeklyThemeEditor({ week, teams }: Props) {
         <span className={styles.label}>
           Nom de la semaine ({name.length}/{THEME_LIMITS.name})
         </span>
-        <input className={styles.control} value={name} maxLength={THEME_LIMITS.name} onChange={(e) => setName(e.target.value)} />
+        <input className={styles.control} value={name} maxLength={THEME_LIMITS.name} onChange={(e) => change({ name: e.target.value })} />
       </label>
 
       <label className={styles.field}>
@@ -67,7 +79,7 @@ export function WeeklyThemeEditor({ week, teams }: Props) {
           rows={2}
           value={question}
           maxLength={THEME_LIMITS.question}
-          onChange={(e) => setQuestion(e.target.value)}
+          onChange={(e) => change({ question: e.target.value })}
         />
       </label>
 
@@ -87,36 +99,38 @@ export function WeeklyThemeEditor({ week, teams }: Props) {
         <p className={styles.hint}>Choisis une équipe pour voir l&apos;aperçu.</p>
       )}
 
-      <div className={styles.actions}>
-        {!published && (
+      {!onChange && (
+        <div className={styles.actions}>
+          {!published && (
+            <button
+              type="button"
+              className={styles.primary}
+              disabled={isPending}
+              onClick={() => run(() => saveWeeklyTheme(input, true), "Publier ? La semaine sera visible par tous les joueurs.")}
+            >
+              Publier
+            </button>
+          )}
           <button
             type="button"
-            className={styles.primary}
+            className={published ? styles.primary : styles.secondary}
             disabled={isPending}
-            onClick={() => run(() => saveWeeklyTheme(input, true), "Publier ? La semaine sera visible par tous les joueurs.")}
+            onClick={() => run(() => saveWeeklyTheme(input, false))}
           >
-            Publier
+            {published ? "Enregistrer les changements" : "Enregistrer le brouillon"}
           </button>
-        )}
-        <button
-          type="button"
-          className={published ? styles.primary : styles.secondary}
-          disabled={isPending}
-          onClick={() => run(() => saveWeeklyTheme(input, false))}
-        >
-          {published ? "Enregistrer les changements" : "Enregistrer le brouillon"}
-        </button>
-        {published && (
-          <button
-            type="button"
-            className={styles.secondary}
-            disabled={isPending}
-            onClick={() => run(() => unpublishWeeklyTheme(week.weekEndDate), "Dépublier cette semaine ?")}
-          >
-            Dépublier
-          </button>
-        )}
-      </div>
+          {published && (
+            <button
+              type="button"
+              className={styles.secondary}
+              disabled={isPending}
+              onClick={() => run(() => unpublishWeeklyTheme(week.weekEndDate), "Dépublier cette semaine ?")}
+            >
+              Dépublier
+            </button>
+          )}
+        </div>
+      )}
 
       {feedback && (
         <p className={feedback.success ? styles.success : styles.error} role="status">
