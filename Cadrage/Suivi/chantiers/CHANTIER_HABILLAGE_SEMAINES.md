@@ -1,48 +1,53 @@
-# Chantier — Bandeau unique et habillage des semaines à thème
+# Chantier — Habillage des semaines, brouillon automatique, invitation générale
 
-> Préparé le 23/12/2026 à partir du Google Drive. **Rien n'est codé.** Démarrage après la fin de
-> `CHANTIER_MENUS_PROFIL.md` (mêmes fichiers). Site de test uniquement, rien en prod sans accord.
+> Décisions de l'utilisateur du 23/12/2026. **Rien n'est codé.** Ce fichier prime sur les documents du Drive.
+> Maquette : `habillage/maquette-semaine.png` (2 équipes à gauche, 3 à droite).
 
-## Sources (Google Drive, 20-21/12/2026)
-- `spec-habillage-semaines-theme-claude-code.md` (id `1MRkmNsY0Xkmdq4pNr3Nxc_vRELq_Lcfi`) : la référence ; ses « Décisions du 20 décembre » finales priment.
-- `carte-zones-action-habillage-panier-ballon-2026-12-20.md` (id `1ffEU5ZSFuQUK2u8ukXNl3GSWpgEzV1Nj`) : fichiers par lot.
-- `note-cadrage-panier-ballon-semaines-theme-janvier-2027.md` (id `1sHcs8mscAaB3ziONMpY27rNZ2pwuxxl9`) : semaines de janvier.
-- `correctif-prono-vainqueur-perdu-prompt-claude-code-2026-12-21.md` (id `1ym-Pj7Yzq5v0LpJ9Z0-1Xs0lXwkxCtpg`).
+## Règles
+- Travailler dans `C:\dev\nba-pronos-maj` (`feat/maj-apres-xmas`, ne pas pousser), fusionner dans `test-utilisateurs` (`C:\dev\nba-pronos-test`) et pousser cette seule branche. **Jamais `main`, rien en production.**
+- `.env.local` de `C:\dev\nba-pronos` et la CLI Supabase de ce dossier = PRODUCTION : ne pas les utiliser. Migration appliquée à la base de TEST seulement (`oagqjpkcfzosinsslcga`).
+- La compétition en cours, le tirage, le barème et les points ne changent pas.
+- Une compétition sans semaine publiée garde exactement l'affichage actuel.
 
-## Décisions déjà prises (20/12)
-- Bandeau d'écran fin, pleine largeur, identique sur les 5 onglets ; carte identité d'Actualité et Profil inchangée dessous ; Chat = « Chat » + « Général » en sous-titre.
-- Onglets de période : orange plein, texte noir. Général / Matchs / Bracket garde son style.
-- Carte de semaine détachée, sur Jouer seulement, sous le bandeau.
-- Couleurs en code ; duel sur toutes les cartes match ; 3 équipes = 3 zones, 4 équipes = 2 grandes + chips.
-- Images de stars : fichiers versionnés pour janvier, envoi par l'admin au lot 4.
-- Ailleurs : nom de semaine sous Classement, fine ligne de couleur sur Actualité, rien sur Chat ni Profil.
-- Exclus : barème, règles de prono, thème complet, image générée.
+## Décisions
+- La compétition à venir se joue en semaines, classement remis à zéro chaque lundi.
+- Bandeau commun sur Jouer, Classement et Chat ; rien d'ajouté sur Actualité et Profil.
+- Jouer : la semaine est DANS le bloc du titre, sous le nom de la compétition, toujours visible (pas de repli).
+- 1 à 3 équipes vedettes. Pas de photo : logo en blanc transparent sur la couleur principale. Prévoir la place d'une photo plus tard, sans la coder.
+- Couleurs de match sur les deux boutons d'équipe seulement. L'orange reste au bouton principal.
+- Journal de la nuit : nom de la semaine et ligne de couleur.
+- Prono choisi non validé = brouillon enregistré tout seul ; « Valider » reste définitif.
 
-## Périmètre (utilisateur, 23/12) : interface seulement
-- La compétition en cours et le tirage ne bougent pas. Base : migration écrite et essayée sur la base de TEST ; appliquée à la base officielle seulement à la mise en ligne, avec accord.
-- Reprise du 28/12 RETIRÉE du chantier : ce sera une toute nouvelle compétition, à traiter à sa création. À savoir alors : `lib/dailyMatch/draw.ts` refuse tout tirage après le 25/12 (dates en dur), à adapter si elle utilise le Match du jour.
+## Lot 1 — Bandeau commun et petites modifications
+1. `components/ui/ScreenHeader.tsx` : titre Sora 20 px, sous-titre, pastille d'aide, action à droite, zone libre dessous. Remplace les en-têtes de `play/page.tsx`, `play/results`, `leaderboard/page.tsx` (3 fois) et `chat/page.tsx` (3 états ; le nom du salon reste le titre dans un salon). Aligner aussi les marges de page.
+2. `components/ui/SegmentedTabs.tsx` : fusion de `PlayTabs` et `LeaderboardViewTabs` (CSS identique). Ne pas toucher au sélecteur Général / Matchs / Bracket.
+3. Invitation générale (`components/invite/InviteFriend.tsx`, `lib/invite/invite.ts`) : choix « Sans ligue » qui copie ou partage l'adresse de l'appli, sans code. Proposé aussi à qui n'a aucune ligue (aujourd'hui la fenêtre oblige à en créer une). Texte du bouton et du partage à adapter (« il rejoint ta ligue » devient faux). Vérifier `lib/tour/steps.ts`.
 
-## Revue de la spec — propositions EN ATTENTE d'arbitrage (23/12)
-Mesuré à 375 px : bandeau Jouer 105 px, Chat 66 px ; Actualité et Profil commencent par leur carte.
-Bloquants : A format de la nouvelle compétition (semaines ou non) ; B photos de joueurs (droits) ; C sauvegarde auto et prono définitif.
-Propositions : 1 pas de bandeau sur Actualité/Profil ; 2 carte de semaine compacte, qui se replie, bandeau Jouer réduit ; 3 couleurs sur les boutons d'équipe seulement, pas le fond de carte ; 4 trois équipes max ; 5 Journal : nom + ligne de couleur, sans photo.
+## Lot 2 — Brouillon automatique (`components/play/useMatchPronoForm.ts`)
+1. Joueur connecté : enregistrement 700 ms après le dernier changement, par `saveMatchPredictionDraft`. Jamais de validation automatique. Invité : aucune écriture, aucune demande de connexion.
+2. La dernière valeur gagne : écritures une par une ; `clearDirty` seulement après la dernière. « Valider » attend l'écriture en cours.
+3. Affichage discret : « Enregistrement… », « Brouillon enregistré », erreur visible. Vainqueur sans écart : « Ajoute l'écart pour que ton prono compte ».
+4. Le bouton « Garder en brouillon » reste utile en cas d'erreur seulement : le retirer du parcours normal.
+5. Vérifié : un brouillon complet compte déjà (`lib/scoring/recompute.ts`). Mais `lib/reminders/matchesReminder.ts:33` ignore tous les brouillons : traiter un brouillon complet comme joué, sinon rappel à tort.
+6. Vérifier `ValidateAllBanner`, l'Accueil (`NextPronoCard`) et le guide, qui partagent ce hook ou ces états.
 
-## Lots
-1. Bandeau unique : créer `ScreenHeader`, `SegmentedTabs`.
-2. Carte de semaine sur Jouer : table `weekly_themes`, `WeekBanner`, images, repli en couleurs seules.
-3. Duel de couleurs sur `UpcomingRow` (visuel seulement).
-4. Admin : équipes, nom, fil rouge, aperçu, publication.
-5. En-tête du Journal de la nuit.
-S. Sauvegarde automatique du brouillon (`useMatchPronoForm.ts`), indépendante des autres.
+## Lot 3 — Semaine : données et affichage
+1. Migration `weekly_themes` : `competition_id`, `week_end_date`, `name`, `question`, `team_abbreviations` (1 à 3), `status` DRAFT/PUBLISHED, dates ; unique (`competition_id`, `week_end_date`). RLS : lecture joueur et invité du publié seulement, écriture admin. Modèle : `20261013090000_weekly_popup.sql`. Relecture par `reviewer` (opus) avant de l'appliquer au test.
+2. `lib/weeklyTheme/` : semaine en cours (lundi 10 h Paris, réutiliser `lib/weekly/`), couleurs, contraste. Réutiliser `lib/labels/teamColors.ts` ; les principales trop claires (SAS) ont besoin d'une teinte foncée (maquette : `#4F585E`). Mettre à jour le commentaire d'usage du fichier : accord donné le 23/12.
+3. `components/play/WeekBanner.tsx` dans la zone libre de `ScreenHeader` : zones en diagonale, logos, voile sombre, dates et noms d'équipes écrits, nom, question. Hauteur visée 140 px ; doit s'agrandir avec le texte à 200 %.
+4. Boutons d'équipe (`UpcomingRow`) : bordure éclaircie, fond plein et coche quand choisi. Variables CSS, aucune logique.
+5. Classement : nom de la semaine en sous-titre. Actualité : fine ligne de couleur.
+6. Semaine d'exemple Spurs + Warriors dans les données de test (`test:reset`).
 
-## Écarts constatés entre les documents et le code (23/12)
-- `lib/labels/teamColors.ts` contient DÉJÀ les couleurs des 30 équipes (la carte dit le contraire). À réutiliser ; son commentaire demande un accord explicite avant tout nouvel usage : la spec validée le donne pour ce chantier.
-- La carte match a changé dans `feat/maj-apres-xmas` : l'étape 2 est désormais l'écart et le bonus est en 3. Garder ce nouvel ordre, pas celui de la spec.
-- Spec et carte ont été écrites sur `c4b0046` (= `main`) ; Jouer, Classement et Profil ont bougé depuis sur la branche de maj.
-- La sauvegarde automatique n'existe ni dans `main` ni dans la branche de maj. À concilier avec « prono définitif » (lot 2 de la maj).
+## Lot 4 — Admin et Journal
+1. Éditeur dans Compétitions, sur le modèle de `WeeklyPopupEditor` : équipes, nom, question, aperçu, publier, dépublier. Vider les caches à la publication.
+2. Journal : figer nom et couleurs dans l'édition à la génération ; ne pas étendre `theme_key`.
 
-## Risques
-Contraste (argent, or, jaune) dans les 3 thèmes et à 200 % ; droits des photos de joueurs ; caches 600 s / 24 h à invalider.
+## Contrôles
+- 320, 375 px et ordinateur ; thèmes sombre, clair, photo ; texte à 200 % (Règles, Jouer et Résultats débordent déjà : corriger Jouer et Résultats ici).
+- Contraste des 30 équipes testé automatiquement (4,5:1 pour le texte).
+- Vitest, types, lint, build ; une vraie saisie de prono sur le site de test ; captures avant/après.
 
 ## Fin
-Critères de la spec §10, captures avant/après des 5 onglets validées par l'utilisateur, puis tests « après » des lots 1 et 2 du panel sur la version complète.
+Tout est sur le site de test, l'utilisateur a validé les captures. Ensuite seulement : tests « après » des lots 1 et 2 du panel.
+**À la mise en ligne** (avec accord) : migration `weekly_themes` à appliquer à la base officielle avant le code. Nouvelle compétition : `lib/dailyMatch/draw.ts` refuse tout tirage après le 25/12, dates à adapter à sa création.
