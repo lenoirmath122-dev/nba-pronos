@@ -193,3 +193,41 @@ describe("GuidedTour : popup NBA Cup", () => {
     expect(window.localStorage.getItem("tour:seen:bracket-entry")).toBe(stored);
   });
 });
+
+describe("GuidedTour : « Valider maintenant »", () => {
+  const steps = visibleTourSteps(PLAY_TOUR_STEPS, { isGuest: false, hasLeagues: false, bracketAvailable: true });
+  async function openAtValidate() {
+    window.localStorage.setItem("tour:play:v1", "step:match-validate");
+    render(
+      <>
+        <FakePage matches leagues cup />
+        <GuidedTour steps={steps} isGuest={false} maxBetPoints={25} />
+      </>
+    );
+    await wait();
+    expect(title()).toBe("Valider ou garder en brouillon");
+  }
+
+  it("prono validé pendant qu'une fenêtre est ouverte : le guide reprend à l'étape suivante", async () => {
+    await openAtValidate();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("aria-modal", "true");
+    document.body.append(dialog);
+    await wait();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await emit(TOUR_EVENTS.pronoValidated);
+    dialog.remove();
+    await wait();
+    expect(title()).toBe("Ton prono perso");
+  });
+
+  it("cible disparue après coup : la bulle revient", async () => {
+    await openAtValidate();
+    document.querySelector(`[data-tour="${TOUR_TARGETS.matchValidate}"]`)?.removeAttribute("data-tour");
+    const change = document.createElement("i");
+    document.body.append(change);
+    await wait();
+    change.remove();
+    expect(title()).toBe("Valider ou garder en brouillon");
+  });
+});

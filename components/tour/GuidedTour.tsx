@@ -203,6 +203,16 @@ export function GuidedTour({ steps, isGuest, maxBetPoints, marksBracketSeen = fa
     if (routeToReach && pathname === routeToReach && backFromPathRef.current !== pathname) advance();
   }, [routeToReach, pathname, advance]);
 
+  // Étape choix : écoutée ici et non dans la bulle, démontée pendant que la
+  // confirmation est ouverte. Sinon « Prono validé » arrive sans personne pour
+  // l'entendre et le guide reste bloqué.
+  const choiceDoneEvent = currentStep?.kind === "choice" ? currentStep.advanceOn : undefined;
+  useEffect(() => {
+    if (!choiceDoneEvent) return;
+    window.addEventListener(choiceDoneEvent, advance);
+    return () => window.removeEventListener(choiceDoneEvent, advance);
+  }, [choiceDoneEvent, advance]);
+
   // Invité qui valide un prono : l'inscription (PendingActionReplay) prend la
   // main, le guide est terminé et ne reprendra pas après.
   const active = index !== null;
@@ -355,8 +365,16 @@ function useTargetLayout(
     function measure() {
       frame = 0;
       const page = pageSelector ? document.querySelector(pageSelector) : null;
-      if (page || !pageSelector) arm();
       const element = findTarget(target);
+      // Cible disparue après coup (carte rafraîchie) : les délais repartent,
+      // sinon le guide attendrait sans fin.
+      if (!element && found) {
+        found = false;
+        armed = false;
+        window.clearTimeout(missingTimer);
+        window.clearTimeout(timeoutTimer);
+      }
+      if (page || !pageSelector) arm();
       if (element && !scrolled) {
         scrolled = true;
         // Carte rangée dans une section repliée (« plus tard ») : on l'ouvre.
@@ -449,8 +467,8 @@ function TourStepView({
   // Geste fait sur une étape `confirmGesture` : « Suivant » apparaît.
   const [gestureMade, setGestureMade] = useState(false);
 
-  // Étape geste ou choix : le composant signale que c'est fait.
-  const advanceOn = step.kind === "info" ? null : (step.advanceOn ?? null);
+  // Étape geste : le composant signale que c'est fait (choix : voir GuidedTour).
+  const advanceOn = step.kind === "action" ? (step.advanceOn ?? null) : null;
   const confirmGesture = step.kind === "action" && step.confirmGesture === true;
   useEffect(() => {
     if (!advanceOn) return;
