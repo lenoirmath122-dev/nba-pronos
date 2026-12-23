@@ -46,6 +46,13 @@ describe("contrôles", () => {
     expect(checkAnnouncements({ ...value, launch: { ...launch, date: "2027-01-06" } }, "2027-01-05").blocking).toEqual([]);
   });
 
+  it("date du jour refusée après le dernier passage", () => {
+    const launch = { ...value.launch, enabled: true, date: "2027-01-05" };
+    const at = (iso: string) => checkAnnouncements({ ...value, launch }, "2027-01-05", Date.parse(iso)).blocking;
+    expect(at("2027-01-05T07:00:00Z")).toEqual([]);
+    expect(at("2027-01-05T09:00:00Z")[0]).toContain("passé");
+  });
+
   it("aucune annonce : simple avertissement", () => {
     expect(checkAnnouncements(null, "2027-01-05")).toEqual({ blocking: [], warnings: ["Ni popup ni message de lancement."] });
   });

@@ -86,9 +86,12 @@ export function readAnnouncements(raw: unknown): Announcements | null {
   return parsed.success ? parsed.data : null;
 }
 
+/** Dernier passage quotidien de la tâche d'envoi (vercel.json), en UTC. */
+const LAST_PASS_UTC = "08:15:00";
+
 /** Ce qui empêche d'enregistrer ou de lancer (`blocking`), et ce qu'il faut
  *  savoir (`warnings`). `today` = jour de Paris. */
-export function checkAnnouncements(value: Announcements | null, today: string): { blocking: string[]; warnings: string[] } {
+export function checkAnnouncements(value: Announcements | null, today: string, nowMs: number = 0): { blocking: string[]; warnings: string[] } {
   const blocking: string[] = [];
   const warnings: string[] = [];
   const popup = value?.popup;
@@ -108,8 +111,10 @@ export function checkAnnouncements(value: Announcements | null, today: string): 
     if (!launch.title.trim() || !launch.body.trim()) blocking.push("Message de lancement : titre et texte sont obligatoires.");
     if (!launch.date) blocking.push("Message de lancement : choisis sa date d'envoi.");
     else if (launch.date < today) blocking.push("Message de lancement : la date d'envoi est passée.");
-    else if (launch.date === today) {
-      warnings.push("Message de lancement prévu aujourd'hui : il ne part que le matin, entre 9h et 12h.");
+    else if (launch.date === today && nowMs >= Date.parse(`${today}T${LAST_PASS_UTC}Z`)) {
+      blocking.push("Message de lancement : l'envoi d'aujourd'hui est passé, choisis un autre jour.");
+    } else if (launch.date === today) {
+      warnings.push("Message de lancement prévu aujourd'hui : il part au passage du matin.");
     }
   }
   if (!popup?.enabled && !launch?.enabled) warnings.push("Ni popup ni message de lancement.");

@@ -89,7 +89,7 @@ export function AnnouncementsForm({
         {launch.enabled && (
           <>
             <label className={styles.field}>
-              Jour d&apos;envoi (à 9h, heure de Paris)
+              Jour d&apos;envoi (le matin : 9h en hiver, 10h en été)
               <input type="date" className={styles.control} value={launch.date} onChange={(e) => setLaunch({ date: e.target.value })} />
             </label>
             <label className={styles.field}>

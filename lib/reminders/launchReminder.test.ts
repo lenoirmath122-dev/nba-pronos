@@ -15,7 +15,7 @@ const content = (launch: object = LAUNCH) => ({
   presentation: "",
 });
 
-type World = { sent?: string[]; row?: unknown; reserveError?: boolean; competition?: boolean };
+type World = { sent?: string[]; row?: unknown; reserveError?: string; competition?: boolean };
 
 // a : push actif ; b : sans push, mails ok ; c : sans push, mails coupés.
 function handler(world: World = {}) {
@@ -32,7 +32,7 @@ function handler(world: World = {}) {
       return { data: [{ id: "s1", user_id: "a", endpoint: "https://x", p256dh_key: "k", auth_key: "k" }] };
     }
     if (call.table === "competition_launch_log") {
-      if (call.op === "insert" && world.reserveError) return { error: { message: "duplicate", code: "23505" } };
+      if (call.op === "insert" && world.reserveError) return { error: { message: "refus", code: world.reserveError } };
       if (call.op === "select") return { data: (world.sent ?? []).map((user_id) => ({ user_id })) };
     }
     return { data: null };
@@ -85,6 +85,7 @@ describe("runLaunchReminder", () => {
     expect(mail.html).toContain("&lt;b&gt;x&lt;/b&gt;");
     expect(mail.html).not.toContain("<b>x</b>");
     expect(mail.html).not.toContain('href="https://ailleurs.example');
+    expect(email.mock.calls[0][2]).toEqual({ idempotencyKey: "launch/c1/b" });
     expect(unsubscribe).toEqual({ userId: "b", scope: "reminders" });
   });
 
@@ -96,7 +97,7 @@ describe("runLaunchReminder", () => {
   });
 
   it("passage simultané (réservation refusée) : aucun envoi", async () => {
-    const { deps, push, email } = setup({ reserveError: true });
+    const { deps, push, email } = setup({ reserveError: "23505" });
     await runLaunchReminder(NINE, {}, deps);
     expect(push).not.toHaveBeenCalled();
     expect(email).not.toHaveBeenCalled();
@@ -127,6 +128,21 @@ describe("runLaunchReminder", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await runLaunchReminder(NINE, {}, deps)).toMatchObject({ failed: 2, push: 0, email: 0 });
     expect(writes(calls, "delete")).toHaveLength(2);
+  });
+
+  it("push en panne sur tous les appareils : réservation libérée", async () => {
+    const { deps, push, calls } = setup();
+    push.mockResolvedValue({ deadSubscriptionIds: [], failedCount: 1 });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await runLaunchReminder(NINE, {}, deps)).toMatchObject({ push: 0, failed: 1 });
+    expect(writes(calls, "delete")).toHaveLength(1);
+  });
+
+  it("panne à la réservation : compté en échec, pas en « déjà servi »", async () => {
+    const { deps, email } = setup({ reserveError: "08006" });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await runLaunchReminder(NINE, {}, deps)).toMatchObject({ failed: 2 });
+    expect(email).not.toHaveBeenCalled();
   });
 
   it("dry-run : compte sans écrire ni envoyer, même un autre jour", async () => {

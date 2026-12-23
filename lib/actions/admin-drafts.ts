@@ -385,6 +385,7 @@ export async function updateAnnouncements(competitionId: string, value: unknown)
   const { blocking } = checkAnnouncements(
     { ...parsed.data, launch: unchanged ? { ...parsed.data.launch, enabled: false } : parsed.data.launch },
     parisDateKey(Date.now()),
+    Date.now(),
   );
   if (blocking.length > 0) return { success: false, error: blocking.join(" ") };
   const { error } = await session.supabase

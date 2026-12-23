@@ -292,7 +292,7 @@ export function missingItems(input: {
   }
   if (complete.some((w) => !inRange.has(w.weekEndDate))) warnings.push("Des semaines hors des dates ne seront pas créées.");
 
-  const announcements = checkAnnouncements(payload.announcements, today);
+  const announcements = checkAnnouncements(payload.announcements, today, nowMs);
   blocking.push(...announcements.blocking);
   warnings.push(...announcements.warnings);
 

@@ -42,6 +42,13 @@ type Deps = {
 };
 type UserRow = { id: string; pseudo: string; email_reminders_enabled: boolean };
 
+/** false : déjà servi par un autre passage. Toute autre erreur remonte. */
+function reservation(error: { message: string; code?: string } | null): boolean {
+  if (error?.code === "23505") return false;
+  check(error, "Réservation de l'envoi");
+  return true;
+}
+
 function check(error: { message: string } | null, what: string) {
   if (error) throw new Error(`${what} : ${error.message}`);
 }
@@ -127,11 +134,14 @@ export async function runLaunchReminder(nowMs: number = Date.now(), options: Opt
           result.push += 1;
           continue;
         }
-        const { error: reserveError } = await reserve("PUSH");
-        if (reserveError) continue; // déjà servi par un autre passage
+        if (!reservation((await reserve("PUSH")).error)) continue;
         reserved = true;
-        const { deadSubscriptionIds } = await pushSender(subscriptions, push, { ttlSeconds });
+        const { deadSubscriptionIds, failedCount = 0 } = await pushSender(subscriptions, push, { ttlSeconds });
         if (deadSubscriptionIds.length > 0) await client.from("push_subscriptions").delete().in("id", deadSubscriptionIds);
+        // Parti sur aucun appareil à cause d'une panne : à retenter.
+        if (failedCount > 0 && failedCount + deadSubscriptionIds.length >= subscriptions.length) {
+          throw new Error("push non délivré");
+        }
         if (deadSubscriptionIds.length < subscriptions.length) {
           result.push += 1;
           continue;
@@ -149,8 +159,7 @@ export async function runLaunchReminder(nowMs: number = Date.now(), options: Opt
         continue;
       }
       if (!reserved) {
-        const { error: reserveError } = await reserve("EMAIL");
-        if (reserveError) continue;
+        if (!reservation((await reserve("EMAIL")).error)) continue;
         reserved = true;
       }
       const content = launchEmail({
@@ -161,7 +170,11 @@ export async function runLaunchReminder(nowMs: number = Date.now(), options: Opt
         manageUrl: `${siteUrl()}/profile/notifications`,
         unsubscribeUrl: unsubscribeUrl(user.id, "reminders"),
       });
-      await emailSender({ to: to as string, ...content }, { userId: user.id, scope: "reminders" });
+      await emailSender(
+        { to: to as string, ...content },
+        { userId: user.id, scope: "reminders" },
+        { idempotencyKey: `launch/${competitionId}/${user.id}` },
+      );
       result.email += 1;
     } catch (error) {
       if (reserved) await release();
