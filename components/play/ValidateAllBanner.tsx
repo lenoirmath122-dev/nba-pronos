@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition, type MouseEvent } from "react";
+import { useLayoutEffect, useRef, useState, useTransition, type MouseEvent } from "react";
+import { autoSavedRecently, flushAllDrafts } from "@/lib/play/pendingDrafts";
 import { validateAllCompleteMatchPredictions } from "@/lib/actions/matches";
 import { FocusTrap } from "@/components/ui/FocusTrap";
 import { Backdrop } from "@/components/ui/Backdrop";
@@ -28,8 +29,30 @@ export function ValidateAllBanner({ readyMatches }: ValidateAllBannerProps) {
   // Confirmation (p3-5, popup depuis le 04/10/2026) : ce bandeau disparaît
   // avec le dernier prono validé (plus aucun "prêt"), la popup vit dans la
   // coquille et lui survit. Ne liste que les matchs réellement validés.
+  // Apparu pendant une saisie (brouillon automatique) : sans ancrage de
+  // défilement (Safari, ou haut de page), la carte descendrait sous le doigt.
+  const bannerRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const banner = bannerRef.current;
+    if (!banner?.parentElement || !autoSavedRecently()) return;
+    if (window.scrollY > 0 && window.CSS?.supports?.("overflow-anchor", "auto")) return;
+    window.scrollBy(0, banner.offsetHeight + parseFloat(getComputedStyle(banner.parentElement).rowGap || "0"));
+  }, []);
+
+  // La liste confirmée doit être celle de la base : on écrit d'abord les
+  // brouillons en attente.
+  function openConfirm() {
+    startTransition(async () => {
+      if (await flushAllDrafts()) setIsConfirmOpen(true);
+    });
+  }
+
   function handleConfirm() {
     startTransition(async () => {
+      if (!(await flushAllDrafts())) {
+        setIsConfirmOpen(false);
+        return;
+      }
       const { validatedMatchIds } = await validateAllCompleteMatchPredictions();
       setIsConfirmOpen(false);
       const n = validatedMatchIds.length;
@@ -55,13 +78,13 @@ export function ValidateAllBanner({ readyMatches }: ValidateAllBannerProps) {
   }
 
   return (
-    <div className={styles.banner}>
+    <div ref={bannerRef} className={styles.banner}>
       <p className={styles.text}>
         <a className={styles.cardLink} href={`#${firstCardId}`} onClick={scrollToCard}>
           {count} prono{count > 1 ? "s" : ""} prêt{count > 1 ? "s" : ""} à valider
         </a>
       </p>
-      <button type="button" className={styles.cta} onClick={() => setIsConfirmOpen(true)}>
+      <button type="button" className={styles.cta} onClick={openConfirm} disabled={isPending}>
         Tout valider
       </button>
 

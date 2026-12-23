@@ -105,9 +105,6 @@ export function DemoMatchCard({ revealPicked, hidden, pick, onPick, maxBetPoints
               <button type="button" className={row.primary} disabled>
                 {pickRecap ? `Valider : ${pickRecap}` : "Valider mon prono"}
               </button>
-              <button type="button" className={row.secondary} disabled>
-                Garder en brouillon
-              </button>
             </div>
           )}
 

@@ -1,3 +1,4 @@
+import { isPlayedPrediction } from "@/lib/play/playedPrediction";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendEmailBatch, siteUrl, unsubscribeUrl, type BatchItem } from "@/lib/email/send";
@@ -120,19 +121,24 @@ async function missingTonight(client: SupabaseClient, activeIds: string[], nowMs
   const matches = await listOpenMatches(client, TONIGHT_WINDOW_HOURS, nowMs);
   if (matches.length === 0) return [];
   const matchIds = matches.map((m) => m.id);
-  const rows = await readAll<{ user_id: string; match_id: string }>(
+  const rows = await readAll<{
+    user_id: string;
+    match_id: string;
+    status: string;
+    predicted_winner_team_id: string | null;
+    predicted_margin: number | null;
+  }>(
     (from, to) =>
       client
         .from("match_predictions")
-        .select("user_id, match_id")
+        .select("user_id, match_id, status, predicted_winner_team_id, predicted_margin")
         .in("match_id", matchIds)
-        .neq("status", "DRAFT")
         .order("user_id")
         .order("match_id")
         .range(from, to),
     "Lecture des pronos"
   );
-  const done = new Set(rows.map((r) => `${r.user_id}:${r.match_id}`));
+  const done = new Set(rows.filter(isPlayedPrediction).map((r) => `${r.user_id}:${r.match_id}`));
   return activeIds.filter((id) => matchIds.some((matchId) => !done.has(`${id}:${matchId}`)));
 }
 

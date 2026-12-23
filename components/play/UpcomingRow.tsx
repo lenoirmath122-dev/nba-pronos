@@ -25,7 +25,7 @@ import { MatchAffiche } from "./MatchAffiche";
 import { MatchBetZone } from "./MatchBetZone";
 import { OthersOnMatch } from "./OthersOnMatch";
 import { useMatchPronoForm, type ValidatedPick } from "./useMatchPronoForm";
-import { PendingLabel, ValidateConfirmDialog } from "./ValidateConfirmDialog";
+import { ValidateConfirmDialog } from "./ValidateConfirmDialog";
 import { emitTourEvent, TOUR_EVENTS, TOUR_TARGETS } from "@/lib/tour/steps";
 import styles from "./UpcomingRow.module.css";
 
@@ -137,13 +137,13 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
     isComplete,
     isUnsaved,
     isPending,
-    pendingAction,
     error,
+    draftStatus,
+    draftError,
+    retryDraft,
     showValidateConfirm,
     setShowValidateConfirm,
-    saveDraft: handleSaveDraft,
     validate: handleValidate,
-    validateDefinitively: handleValidateDefinitively,
   } = useMatchPronoForm(match, (pick) => {
     showValidatedProno(pick);
     flash();
@@ -192,8 +192,8 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
     winnerTeam && margin !== null
       ? formatPronoRecap(winnerTeam.abbreviation, loserTeam.abbreviation, margin)
       : null;
-  // Brouillon tel qu'enregistré : le message se tait dès que la saisie s'en écarte.
-  const showDraftNotice = match.myWinnerTeamId !== null && !isUnsaved;
+  // « Enregistré » : la file vient de l'écrire, ou la page l'a relu tel quel.
+  const isSaved = draftStatus === "saved" || (draftStatus === "idle" && match.myWinnerTeamId !== null && !isUnsaved);
   const hasForm = [match.homeForm, match.awayForm].some((form) => form && form.last5.length > 0);
   const marginLabelId = `margin-label-${match.matchId}`;
   const marginHintId = `margin-hint-${match.matchId}`;
@@ -370,18 +370,25 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
             >
               {pickRecap ? `Valider : ${pickRecap}` : "Valider mon prono"}
             </button>
-            <button type="button" className={styles.secondary} onClick={handleSaveDraft} disabled={isPending}>
-              {isPending && pendingAction === "draft" ? (
-                <PendingLabel label="Enregistrement…" />
+            {/* État du brouillon automatique ; la région reste en place pour être annoncée. */}
+            <div role="status" className={styles.draftNotice}>
+              {draftStatus === "saving" ? (
+                <p>Enregistrement…</p>
+              ) : draftStatus === "error" ? (
+                <p className={styles.error}>{draftError}</p>
               ) : (
-                "Garder en brouillon"
+                isSaved && (
+                  <p>
+                    <strong>Brouillon enregistré.</strong>{" "}
+                    {draftNotice(margin !== null, match.daily?.time ?? formatKickoff(match.scheduledAt))}
+                  </p>
+                )
               )}
-            </button>
-            {showDraftNotice && (
-              <p className={styles.draftNotice}>
-                <strong>Brouillon enregistré.</strong>{" "}
-                {draftNotice(match.myMargin !== null, match.daily?.time ?? formatKickoff(match.scheduledAt))}
-              </p>
+            </div>
+            {draftStatus === "error" && (
+              <button type="button" className={styles.secondary} onClick={retryDraft} disabled={isPending}>
+                Garder en brouillon
+              </button>
             )}
           </div>
         )}
@@ -416,12 +423,9 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
         <ValidateConfirmDialog
           matchId={match.matchId}
           title={pickRecap ? `${pickRecap} ?` : "Valider ce prono ?"}
-          isUnsaved={isUnsaved}
           isPending={isPending}
-          pendingAction={pendingAction}
           onClose={() => setShowValidateConfirm(false)}
           onValidate={handleValidate}
-          onValidateDefinitively={handleValidateDefinitively}
         />
       )}
     </div>

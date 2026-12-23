@@ -160,6 +160,10 @@
   text-align: center;
 }
 
+.draftNotice p {
+  margin: 0;
+}
+
 .draftNotice strong {
   color: var(--color-text-primary);
 }
