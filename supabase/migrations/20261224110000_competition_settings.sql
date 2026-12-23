@@ -39,8 +39,9 @@ alter table competitions
 alter table competitions
   add constraint competitions_tagline_check
     check (char_length(tagline) between 1 and 140),
+  -- Début et fin vont ensemble : un seul des deux se mêlerait au repli de l'autre.
   add constraint competitions_dates_check
-    check (ends_on >= starts_on),
+    check ((starts_on is null) = (ends_on is null) and ends_on >= starts_on),
   add constraint competitions_off_days_check
     check (cardinality(off_days) <= 366 and array_position(off_days, null) is null),
   add constraint competitions_publish_window_days_check

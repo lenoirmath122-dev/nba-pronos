@@ -43,7 +43,12 @@ export async function listOpenMatches(
   if (candidates.length === 0) return [];
 
   const seriesIds = [...new Set(candidates.map((m) => m.series_id))];
-  const { data: seriesData } = await supabase.from("series").select("id, round, slot_index, competition_id").in("id", seriesIds);
+  const { data: seriesData, error: seriesError } = await supabase
+    .from("series")
+    .select("id, round, slot_index, competition_id")
+    .in("id", seriesIds);
+  // Sans les séries, rien ne serait masqué : pas de rappel plutôt qu'un match caché annoncé.
+  if (seriesError) throw new Error(`Matchs ouverts (séries) : ${seriesError.message}`);
   const dailySeries = (
     (seriesData ?? []) as { id: string; round: string; slot_index: number; competition_id: string }[]
   ).filter((s) => s.round === "DAILY");
