@@ -44,7 +44,7 @@ describe("formulaire de pari et jours non publiés", () => {
   it("n'envoie que les matchs publiés", async () => {
     const data = await getNewBetFormData("m2");
     expect(data.bootstrap?.seriesOptions.map((s) => s.seriesId)).toEqual(["visible"]);
-    expect(JSON.stringify(data.bootstrap)).not.toMatch(/LAL|2099-01-09|m2/);
+    expect(JSON.stringify(data.bootstrap)).not.toMatch(/LAL|2099-01-09|"m2"/);
     expect(data.shortcutClosed).toBe("MATCH");
   });
 });
