@@ -6,6 +6,7 @@ import { addDays, isoWeekday, recapBoundaryIso } from "@/lib/recaps/period";
 import { boxScorePath, type BoxScoreSheet } from "@/lib/boxScores/schema";
 import { formatActualStatReason } from "@/lib/ai/resolveBetsShared";
 import { probaToDifficulty } from "@/lib/ai/difficultyTiers";
+import { currentWeekEndDate } from "@/lib/weeklyTheme/week";
 import {
   BET_DIFFICULTY_POINTS,
   deriveSeriesOutcome,
@@ -518,6 +519,13 @@ export function buildDataset(nowMs: number, stats: NbaStats, teams: TeamRow[]) {
       { id: competitionId, name: "Playoffs NBA", type: "PLAYOFFS", status: "ACTIVE", bracket_deadline: firstTip, archived_at: null, created_at: created, theme_key: "playoffs", weekly_ranking: true, weekly_popup: false, night_journal: true, night_journal_settings: { autoPublish: true, maxFallbacks: 999, holdOnProvisional: false } },
     ]],
     ["competition_secrets", [{ competition_id: competitionId, join_code: "PANIER" }]],
+    // Semaine habillée d'exemple, toujours sur la semaine en cours. Identifiant et
+    // dates fixés : l'empreinte reste la même d'une remise à zéro à l'autre.
+    ["weekly_themes", [{
+      id: uid(`theme:${currentWeekEndDate(nowMs)}`), competition_id: competitionId, week_end_date: currentWeekEndDate(nowMs),
+      name: "Semaine du Nouvel An", question: "Qui sera le premier champion de 2027 ?", team_abbreviations: ["SAS", "GSW"],
+      status: "PUBLISHED", published_at: created, created_at: created,
+    }]],
     // Du dernier tour vers le premier : next_series_id doit déjà exister.
     ...(["NBA_FINALS", "CONF_FINALS", "CONF_SEMIS", "ROUND_1"] as const).map((round): [string, Row[]] => [
       "series",
