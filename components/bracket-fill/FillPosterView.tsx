@@ -45,6 +45,8 @@ type FillPosterViewProps = {
     onPick: (seriesId: string, winnerTeamId: string, scoreFormat: BetSeriesFormat | null) => void;
     onValidate: () => void;
   };
+  /** Reprise en cours : arbre et validation bloqués, pour qu'un tap ne soit pas écrasé. */
+  busy?: boolean;
   /** Bandeau au-dessus du bouton Valider (reprise après inscription). */
   notice?: ReactNode;
 };
@@ -64,7 +66,7 @@ function findNextIncomplete(columns: PosterColumn<BracketFillSeries>[]): string 
   return null;
 }
 
-export function FillPosterView({ data, onExit, guest, notice }: FillPosterViewProps) {
+export function FillPosterView({ data, onExit, guest, notice, busy = false }: FillPosterViewProps) {
   const [error, setError] = useState<string | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -139,7 +141,7 @@ export function FillPosterView({ data, onExit, guest, notice }: FillPosterViewPr
         </div>
       </div>
 
-      <div className={styles.roundsB}>
+      <div className={styles.roundsB} inert={busy}>
         <div ref={containerRef} className={styles.roundsBInner}>
           {columns.map((column) => (
             <div key={column.key} className={styles.treeColumn}>
@@ -179,7 +181,7 @@ export function FillPosterView({ data, onExit, guest, notice }: FillPosterViewPr
 
       {notice}
 
-      <div className={styles.validateRow}>
+      <div className={styles.validateRow} inert={busy}>
         {guest ? (
           <>
             <p className={styles.guestHint}>
