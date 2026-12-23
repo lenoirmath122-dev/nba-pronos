@@ -27,6 +27,7 @@ import { OthersOnMatch } from "./OthersOnMatch";
 import { useMatchPronoForm, type ValidatedPick } from "./useMatchPronoForm";
 import { ValidateConfirmDialog } from "./ValidateConfirmDialog";
 import { emitTourEvent, TOUR_EVENTS, TOUR_TARGETS } from "@/lib/tour/steps";
+import { teamColorVars } from "@/lib/weeklyTheme/colors";
 import styles from "./UpcomingRow.module.css";
 
 // Ligne de match pas encore verrouillé — ex-components/matches/MatchRow.tsx,
@@ -287,6 +288,7 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
                     className={
                       winner === team.id ? `${styles.teamButton} ${styles.teamButtonSelected}` : styles.teamButton
                     }
+                    style={teamColorVars(team.abbreviation)}
                     onClick={() => {
                       handleSelectTeam(team.id);
                       emitTourEvent(TOUR_EVENTS.winnerPicked);

@@ -1,0 +1,91 @@
+/* Texte toujours blanc sur les couleurs d'équipe, quel que soit le thème. */
+.banner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 140px; /* grandit avec le texte */
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+}
+
+.zones {
+  position: absolute;
+  inset: 0 -24px;
+  z-index: -2;
+  display: flex;
+}
+
+.zone {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  /* Diagonale : chaque zone recouvre le bord droit de la précédente. */
+  clip-path: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%);
+  margin-inline: -12px;
+}
+
+.zone:first-child {
+  margin-left: 0;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 24px) 100%, 0 100%);
+}
+
+.zone:last-child {
+  margin-right: 0;
+  clip-path: polygon(24px 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.zone:only-child {
+  clip-path: none;
+}
+
+.logo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  opacity: 0.3;
+  filter: grayscale(1) brightness(1.9);
+}
+
+.banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.65) 100%);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.text p {
+  margin: 0;
+}
+
+.meta {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.4;
+}
+
+.name {
+  font-family: var(--font-display);
+  font-size: min(1.75rem, 11vw);
+  font-weight: 700;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.question {
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+}

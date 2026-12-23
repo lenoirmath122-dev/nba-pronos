@@ -6,6 +6,8 @@ import { HOME_TITLE, TAB_HOME_TITLE, pageMetadata } from "@/lib/seo";
 import { competitionTagline, getPlayUpcoming } from "@/lib/queries/play";
 import { EmptyState } from "@/components/home/EmptyState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { WeekBanner } from "@/components/play/WeekBanner";
+import { getCurrentWeekTheme } from "@/lib/weeklyTheme/read";
 import { PlayTabs } from "@/components/play/PlayTabs";
 import { BracketEntry } from "@/components/play/BracketEntry";
 import { RuleHelpButton } from "@/components/regles/RuleHelpButton";
@@ -69,6 +71,7 @@ export default async function PlayUpcomingPage({ searchParams }: { searchParams?
     );
   }
 
+  const week = await getCurrentWeekTheme(data.competitionId);
   const maxBetPoints = maxBetPointsFor(data.competitionType);
   const otherUserIds = new Set<string>();
   for (const match of [...data.days, ...data.daysBeyondWindow].flatMap((day) => day.matches)) {
@@ -100,6 +103,7 @@ export default async function PlayUpcomingPage({ searchParams }: { searchParams?
     <div
       className={`${styles.page} photo-page`}
       data-tour-page="/play"
+      data-week={week ? "" : undefined}
       data-tour-matches={[...data.days, ...data.daysBeyondWindow].reduce((sum, day) => sum + day.matches.length, 0)}
     >
       <ScreenHeader
@@ -112,7 +116,9 @@ export default async function PlayUpcomingPage({ searchParams }: { searchParams?
         }
         subtitle={competitionTagline(data.competitionName, data.competitionSchedule)}
         action={<BracketEntry />}
-      />
+      >
+        {week && <WeekBanner theme={week} />}
+      </ScreenHeader>
       {lateNotice}
       <PlayTabs active="UPCOMING" />
 
