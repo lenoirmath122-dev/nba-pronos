@@ -95,3 +95,18 @@ Plan validé par l'utilisateur le 23/12/2026. Il a demandé cette précision ava
 - C'est une proposition : l'admin voit la liste, ajoute ou retire, puis confirme. Rien n'est publié sans son accord.
 - Changer les équipes d'une semaine propose de recalculer, sans écraser les choix faits à la main ni toucher un match déjà publié ou pronostiqué.
 - Rattacher un match à sa semaine avec la fonction de semaine existante : la nuit du dimanche au lundi appartient à la semaine qui se termine.
+
+## 9. État du lot A (23/12/2026) : en ligne sur le site de test
+- Migration `20261224110000_competition_settings.sql` appliquée à la base de TEST seulement. Réglages : `lib/competitions/settings.ts` (résolution) et `readSettings.ts` (lecture). Début et fin vont ensemble (CHECK).
+- `draw_mode` vide ou `MANUAL` = pas de tirage automatique. `tagline` : colonne seule, pas encore affichée.
+- Une lecture en échec masque ou refuse, ne publie jamais.
+- Contrôles : Vitest 2109 passés, 3 ignorés ; types, lint (0 erreur), build. Relecture `reviewer` (opus) : rien de bloquant.
+- En ligne : Jouer et Résultats (joueur) sans erreur ; essai d'un Match du jour à règle personnalisée (un jour visible, un masqué) ; `test:reset` passe avec les nouvelles colonnes.
+- **Pas vérifié en ligne : les pages admin** (2FA à activer après chaque remise à zéro ; l'auto mode a refusé que Claude l'active). À regarder : Compétitions et Résultats.
+
+### Restent à traiter (vus à la relecture, antérieurs au lot A), avant une publication glissante
+- `lib/auth/guest.ts` (`insertPredictions`) accepte un match pas encore publié.
+- `lib/queries/bets.ts` (`buildBootstrap`) envoie les horaires de matchs pas encore publiés.
+
+### À la mise en ligne (avec accord)
+Migration à appliquer à la base officielle (avant ou après le code, les deux marchent).
