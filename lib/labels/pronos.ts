@@ -26,5 +26,5 @@ export function marginQuestion(teamName: string): string {
 export function draftNotice(hasMargin: boolean, kickoffTime: string): string {
   return hasMargin
     ? `Même sans validation, il comptera au coup d\u2019envoi, à ${kickoffTime}. D\u2019ici là, tu peux le changer.`
-    : "Il manque l\u2019écart : sans lui, ce prono ne comptera pas.";
+    : "Ajoute l\u2019écart pour que ton prono compte.";
 }

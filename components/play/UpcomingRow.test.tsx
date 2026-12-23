@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { saveMatchPredictionDraft, validateMatchPrediction } from "@/lib/actions/matches";
 import type { UpcomingMatchRow } from "@/lib/queries/play";
 import { UpcomingRow } from "./UpcomingRow";
 
 // Textes de la carte de match selon l'état : rien choisi, vainqueur seul,
 // complet, brouillon enregistré (complet ou sans écart), validé.
 
+const auth = vi.hoisted(() => ({ value: true }));
 vi.mock("@/lib/actions/matches", () => ({
-  saveMatchPredictionDraft: vi.fn(),
-  validateMatchPrediction: vi.fn(),
+  saveMatchPredictionDraft: vi.fn(async () => ({ success: true })),
+  validateMatchPrediction: vi.fn(async () => ({ success: true })),
 }));
 vi.mock("@/lib/hooks/useUnsavedGuard", () => ({
   useUnsavedGuard: () => ({ markDirty: () => {}, clearDirty: () => {} }),
@@ -17,7 +19,7 @@ vi.mock("@/lib/hooks/useUnsavedGuard", () => ({
 vi.mock("@/components/ui/Toast", () => ({ useToast: () => () => {} }));
 vi.mock("@/components/ui/ValidatedDialog", () => ({ useValidatedDialog: () => () => {} }));
 vi.mock("@/components/auth/AuthGateProvider", () => ({
-  useIsAuthenticated: () => true,
+  useIsAuthenticated: () => auth.value,
   useRequireAuth: () => () => {},
 }));
 vi.mock("./MatchBetZone", () => ({ MatchBetZone: () => null }));
@@ -131,7 +133,7 @@ describe("carte de match : textes selon l'état", () => {
   it("brouillon sans écart : il ne comptera pas", () => {
     show({ myWinnerTeamId: AWAY.id, viewStatus: "INCOMPLETE" });
     expect(screen.getByText("Brouillon enregistré.").parentElement!.textContent).toContain(
-      "Il manque l’écart : sans lui, ce prono ne comptera pas.",
+      "Ajoute l’écart pour que ton prono compte.",
     );
     expect(screen.getByText("Les 76ers gagnent de combien ?")).toBeTruthy();
   });
@@ -142,5 +144,82 @@ describe("carte de match : textes selon l'état", () => {
     expect(screen.queryByText("2 · Écart de points")).toBeNull();
     expect(button(/^Valider|brouillon/)).toBeNull();
     expect(screen.queryByText("Brouillon enregistré.")).toBeNull();
+  });
+});
+
+describe("carte de match : brouillon automatique", () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.mocked(saveMatchPredictionDraft).mockReset();
+    vi.mocked(validateMatchPrediction).mockReset();
+  });
+  beforeEach(() => {
+    vi.mocked(saveMatchPredictionDraft).mockClear();
+    vi.mocked(validateMatchPrediction).mockClear();
+  });
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  it("enregistre 700 ms après le dernier changement, avec la dernière valeur", async () => {
+    vi.useFakeTimers();
+    vi.mocked(saveMatchPredictionDraft).mockResolvedValue({ success: true });
+    show();
+    pickHome();
+    await wait(400);
+    plus();
+    plus();
+    await wait(699);
+    expect(saveMatchPredictionDraft).not.toHaveBeenCalled();
+    await wait(1);
+    expect(saveMatchPredictionDraft).toHaveBeenCalledTimes(1);
+    expect(saveMatchPredictionDraft).toHaveBeenCalledWith({ matchId: "m1", predictedWinnerTeamId: "home", predictedMargin: 2 });
+    expect(screen.getByRole("status").textContent).toContain("Brouillon enregistré.");
+    expect(validateMatchPrediction).not.toHaveBeenCalled();
+    expect(button("Garder en brouillon")).toBeNull();
+  });
+
+  it("échec : erreur visible et « Garder en brouillon » pour réessayer", async () => {
+    vi.useFakeTimers();
+    vi.mocked(saveMatchPredictionDraft).mockResolvedValue({ success: false, error: "Ce match est déjà verrouillé." });
+    show();
+    pickHome();
+    await wait(700);
+    expect(screen.getByRole("status").textContent).toBe("Ce match est déjà verrouillé.");
+    vi.mocked(saveMatchPredictionDraft).mockResolvedValue({ success: true });
+    fireEvent.click(button("Garder en brouillon")!);
+    await wait(0);
+    expect(screen.getByRole("status").textContent).toContain("Brouillon enregistré.");
+  });
+
+  it("« Oui, je valide » avant le délai : écrit d'abord, puis valide", async () => {
+    vi.useFakeTimers();
+    const order: string[] = [];
+    vi.mocked(saveMatchPredictionDraft).mockImplementation(async () => {
+      order.push("brouillon");
+      return { success: true };
+    });
+    vi.mocked(validateMatchPrediction).mockImplementation(async () => {
+      order.push("validation");
+      return { success: true };
+    });
+    show();
+    pickHome();
+    plus();
+    fireEvent.click(button("Valider : CLE bat PHI de 1 pt")!);
+    fireEvent.click(button("Oui, je valide")!);
+    await wait(0);
+    expect(order).toEqual(["brouillon", "validation"]);
+  });
+
+  it("invité : aucune écriture", async () => {
+    vi.useFakeTimers();
+    auth.value = false;
+    show();
+    pickHome();
+    plus();
+    await wait(2000);
+    auth.value = true;
+    expect(saveMatchPredictionDraft).not.toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 });

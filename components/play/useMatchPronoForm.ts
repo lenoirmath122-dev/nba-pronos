@@ -1,25 +1,25 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useUnsavedGuard } from "@/lib/hooks/useUnsavedGuard";
 import { saveMatchPredictionDraft, validateMatchPrediction, type ActionResult } from "@/lib/actions/matches";
 import type { UpcomingMatchRow } from "@/lib/queries/play";
-import { useToast } from "@/components/ui/Toast";
 import { requestBadgeCheck } from "@/lib/badges/checkRequest";
 import { useIsAuthenticated, useRequireAuth } from "@/components/auth/AuthGateProvider";
 import { emitTourEvent, TOUR_EVENTS } from "@/lib/tour/steps";
+import { createDraftQueue, type DraftStatus } from "@/lib/play/draftQueue";
+import { noteAutoSave, registerDraftFlush } from "@/lib/play/pendingDrafts";
 
-// État + actions du formulaire de prono d'un match à venir (vainqueur, écart,
-// brouillon, validation), extraits d'UpcomingRow le 22/10/2026 pour que
-// l'Accueil (components/home/NextPronoCard.tsx) réutilise exactement les mêmes
-// server actions, validations et messages d'erreur que /play. Le RETOUR visuel
-// après validation reste à la charge de l'appelant (`onValidated`) : popup
-// « Prono validé » + flash sur /play, message court + passage au match
-// suivant sur l'Accueil.
+// État + actions du formulaire de prono d'un match à venir. Le brouillon
+// s'enregistre tout seul (chantier habillage, lot 2) ; la validation reste un
+// geste du joueur, définitif. Un invité n'écrit rien. Le RETOUR visuel après
+// validation reste à la charge de l'appelant (`onValidated`).
 
 export type ValidatedPick = { winnerTeamId: string; margin: number };
 
-type PendingAction = "draft" | "validate" | null;
+export const AUTO_SAVE_DELAY_MS = 700;
+
+const SAVE_ERROR = "Impossible d'enregistrer le brouillon.";
 
 /** Un échec réseau/serveur imprévu remonte comme une exception : on le ramène
  *  au même message que l'échec « normal » de l'action plutôt que de laisser
@@ -37,121 +37,136 @@ export function useMatchPronoForm(match: UpcomingMatchRow, onValidated: (pick: V
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [showValidateConfirm, setShowValidateConfirm] = useState(false);
-  // Bouton à l'origine de l'appel en cours, pour poser le spinner sur LUI
-  // seul (p3-5) — `isPending` ne dit pas lequel a été touché.
-  const [pendingAction, setPendingAction] = useState<PendingAction>(null);
-  const showToast = useToast();
   const requireAuth = useRequireAuth();
   const authenticated = useIsAuthenticated();
 
   const [winner, setWinner] = useState<string | null>(match.myWinnerTeamId);
   const [margin, setMargin] = useState<number | null>(match.myMargin);
+  const [draftStatus, setDraftStatus] = useState<DraftStatus>("idle");
+  const [draftError, setDraftError] = useState<string | null>(null);
 
   const isReadOnly = match.viewStatus === "VALIDATED";
   const isComplete = winner !== null && margin !== null;
-  const isUnsaved = winner !== match.myWinnerTeamId || margin !== match.myMargin;
+
+  const [queue] = useState(() =>
+    createDraftQueue({
+      initial: { winner: match.myWinnerTeamId, margin: match.myMargin },
+      save: (value) => {
+        noteAutoSave();
+        return safely(
+          () =>
+            saveMatchPredictionDraft({
+              matchId: match.matchId,
+              predictedWinnerTeamId: value.winner,
+              predictedMargin: value.margin,
+            }),
+          SAVE_ERROR
+        );
+      },
+      onStatus: (status, message) => {
+        setDraftStatus(status);
+        setDraftError(message);
+      },
+    })
+  );
+
+  // Le repère « non enregistré » ne tombe qu'après la dernière écriture.
+  const flush = useCallback(async () => {
+    const ok = await queue.flush();
+    if (ok && !queue.isDirty()) clearDirty();
+    return ok;
+  }, [queue, clearDirty]);
+  const flushRef = useRef(flush);
+  useEffect(() => {
+    flushRef.current = flush;
+  });
+
+  const canSave = authenticated && !isReadOnly;
 
   useEffect(() => {
-    const dirty = winner !== match.myWinnerTeamId || margin !== match.myMargin;
-    // Invité : rien à protéger (rien ne sera enregistré), pas d'alerte de sortie.
-    if (dirty && authenticated) markDirty();
-    else clearDirty();
-  }, [winner, margin, match.myWinnerTeamId, match.myMargin, markDirty, clearDirty, authenticated]);
+    if (!canSave) return;
+    return registerDraftFlush(() => flushRef.current());
+  }, [canSave]);
 
+  useEffect(() => {
+    queue.set({ winner, margin });
+    // Invité : rien à protéger (rien ne sera enregistré), pas d'alerte de sortie.
+    if (!canSave || !queue.isDirty()) {
+      clearDirty();
+      return;
+    }
+    markDirty();
+    const timer = setTimeout(() => void flushRef.current(), AUTO_SAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [winner, margin, canSave, queue, markDirty, clearDirty]);
+
+  // Carte quittée avant le délai (changement d'onglet) : on écrit tout de suite.
+  useEffect(
+    () => () => {
+      if (queue.isDirty()) void flushRef.current();
+    },
+    [queue]
+  );
+
+  // Saisie modifiée : « enregistré » ne vaut plus jusqu'à la prochaine écriture.
   function selectTeam(teamId: string) {
-    if (isReadOnly) return;
+    if (isReadOnly || teamId === winner) return;
+    setDraftStatus("idle");
     setWinner(teamId);
   }
 
-  function finishValidation() {
-    clearDirty();
-    if (winner !== null && margin !== null) onValidated({ winnerTeamId: winner, margin });
-    requestBadgeCheck();
+  function changeMargin(next: number | null) {
+    if (next !== margin) setDraftStatus("idle");
+    setMargin(next);
   }
 
-  function saveDraft() {
-    if (!authenticated) {
-      requireAuth({ type: "predict", payload: { matchId: match.matchId, closesAt: Date.parse(match.scheduledAt) } });
-      return;
-    }
-    setError(null);
-    setPendingAction("draft");
-    startTransition(async () => {
-      const result = await safely(
-        () => saveMatchPredictionDraft({ matchId: match.matchId, predictedWinnerTeamId: winner, predictedMargin: margin }),
-        "Impossible d'enregistrer le brouillon."
-      );
-      if (result.success) {
-        clearDirty();
-        setShowValidateConfirm(false);
-        showToast("Brouillon enregistré");
-      } else {
-        setError(result.error);
-      }
-    });
-  }
+  const askAccount = () =>
+    requireAuth({ type: "predict", payload: { matchId: match.matchId, closesAt: Date.parse(match.scheduledAt) } });
 
   function validate() {
     if (!authenticated) {
       emitTourEvent(TOUR_EVENTS.guestValidateAttempt);
-      requireAuth({ type: "predict", payload: { matchId: match.matchId, closesAt: Date.parse(match.scheduledAt) } });
+      askAccount();
       return;
     }
     setError(null);
-    setPendingAction("validate");
     startTransition(async () => {
+      queue.set({ winner, margin });
+      // Attend l'écriture en cours, puis écrit la dernière valeur au besoin.
+      if (!(await flush())) {
+        setShowValidateConfirm(false);
+        return;
+      }
       const result = await safely(() => validateMatchPrediction(match.matchId), "Impossible de valider ce prono.");
       setShowValidateConfirm(false);
       if (!result.success) {
         setError(result.error);
         return;
       }
-      finishValidation();
+      clearDirty();
+      if (winner !== null && margin !== null) onValidated({ winnerTeamId: winner, margin });
+      requestBadgeCheck();
     });
   }
 
-  function validateDefinitively() {
-    if (!authenticated) {
-      emitTourEvent(TOUR_EVENTS.guestValidateAttempt);
-      requireAuth({ type: "predict", payload: { matchId: match.matchId, closesAt: Date.parse(match.scheduledAt) } });
-      return;
-    }
-    setError(null);
-    setPendingAction("validate");
-    startTransition(async () => {
-      const saveResult = await safely(
-        () => saveMatchPredictionDraft({ matchId: match.matchId, predictedWinnerTeamId: winner, predictedMargin: margin }),
-        "Impossible d'enregistrer le brouillon."
-      );
-      if (!saveResult.success) {
-        setError(saveResult.error);
-        return;
-      }
-      const result = await safely(() => validateMatchPrediction(match.matchId), "Impossible de valider ce prono.");
-      setShowValidateConfirm(false);
-      if (!result.success) {
-        setError(result.error);
-        return;
-      }
-      finishValidation();
-    });
-  }
+  // Ce qui est à l'écran correspond-il à ce qui est enregistré ?
+  const isUnsaved = winner !== match.myWinnerTeamId || margin !== match.myMargin;
 
   return {
     winner,
     margin,
-    setMargin,
+    setMargin: changeMargin,
     selectTeam,
     isReadOnly,
     isComplete,
     isUnsaved,
     isPending,
-    pendingAction,
     error,
+    draftStatus,
+    draftError,
+    retryDraft: () => void flush(),
     showValidateConfirm,
     setShowValidateConfirm,
-    saveDraft,
     validate,
-    validateDefinitively,
   };
 }

@@ -15,7 +15,7 @@ import styles from "./UpcomingRow.module.css";
 // carte — même raison/fix que ModalDialog. Styles : ceux d'UpcomingRow (une
 // seule source pour l'apparence des boutons du dialogue).
 
-export function PendingLabel({ label }: { label: string }) {
+function PendingLabel({ label }: { label: string }) {
   return (
     <span className={styles.pendingLabel}>
       <Spinner size="sm" />
@@ -28,23 +28,17 @@ type ValidateConfirmDialogProps = {
   matchId: string;
   /** Le prono en toutes lettres (« CLE bat PHI de 5 pts ? »). */
   title: string;
-  isUnsaved: boolean;
   isPending: boolean;
-  pendingAction: "draft" | "validate" | null;
   onClose: () => void;
   onValidate: () => void;
-  onValidateDefinitively: () => void;
 };
 
 export function ValidateConfirmDialog({
   matchId,
   title,
-  isUnsaved,
   isPending,
-  pendingAction,
   onClose,
   onValidate,
-  onValidateDefinitively,
 }: ValidateConfirmDialogProps) {
   return createPortal(
     <Backdrop className={styles.backdrop} onClose={onClose}>
@@ -62,14 +56,13 @@ export function ValidateConfirmDialog({
           Une fois validé, ton prono ne change plus. Tu verras alors ceux des autres.
         </p>
         <div className={styles.dialogActions}>
-          {/* Saisie pas encore enregistrée : on l'enregistre puis on la valide. */}
           <button
             type="button"
             className={styles.dialogConfirm}
-            onClick={isUnsaved ? onValidateDefinitively : onValidate}
+            onClick={onValidate}
             disabled={isPending}
           >
-            {isPending && pendingAction === "validate" ? <PendingLabel label="Validation…" /> : "Oui, je valide"}
+            {isPending ? <PendingLabel label="Validation…" /> : "Oui, je valide"}
           </button>
           <button type="button" className={styles.dialogCancel} onClick={onClose} disabled={isPending}>
             Revenir

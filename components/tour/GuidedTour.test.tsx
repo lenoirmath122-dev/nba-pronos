@@ -205,7 +205,7 @@ describe("GuidedTour : « Valider maintenant »", () => {
       </>
     );
     await wait();
-    expect(title()).toBe("Valider ou garder en brouillon");
+    expect(title()).toBe("Valider ton prono");
   }
 
   it("prono validé pendant qu'une fenêtre est ouverte : le guide reprend à l'étape suivante", async () => {
@@ -228,6 +228,6 @@ describe("GuidedTour : « Valider maintenant »", () => {
     document.body.append(change);
     await wait();
     change.remove();
-    expect(title()).toBe("Valider ou garder en brouillon");
+    expect(title()).toBe("Valider ton prono");
   });
 });
