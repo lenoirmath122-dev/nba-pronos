@@ -25,7 +25,10 @@ export function ProfileTabsNav({ active, tabs = PROFILE_TABS, basePath = "/profi
     activeRef.current?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
   }, [active]);
 
+  const loading = pressed?.from === active && pressed.to !== active;
+
   return (
+    <>
     <nav className={styles.tabs} aria-label="Sections du profil">
       {tabs.map((t) => (
         <Link
@@ -42,5 +45,10 @@ export function ProfileTabsNav({ active, tabs = PROFILE_TABS, basePath = "/profi
         </Link>
       ))}
     </nav>
+    {/* Attente visible dès le toucher : la page arrive quelques instants après. */}
+    <p className={styles.loading} role="status">
+      {loading ? "Chargement…" : ""}
+    </p>
+    </>
   );
 }

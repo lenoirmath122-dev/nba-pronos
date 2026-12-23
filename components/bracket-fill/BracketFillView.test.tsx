@@ -83,6 +83,10 @@ describe("bracket des playoffs en invité", () => {
     expect(draft.scores).toEqual({ q1: "4-2" });
 
     fireEvent.click(screen.getByRole("button", { name: "Valider mon bracket" }));
-    expect(requireAuth).toHaveBeenCalledWith({ type: "bracket", returnUrl: "/play/bracket" });
+    expect(requireAuth).toHaveBeenCalledWith({
+      type: "bracket",
+      returnUrl: "/play/bracket",
+      payload: { closesAt: Date.parse("2999-01-01T00:00:00Z") },
+    });
   });
 });

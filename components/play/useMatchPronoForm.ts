@@ -71,7 +71,7 @@ export function useMatchPronoForm(match: UpcomingMatchRow, onValidated: (pick: V
 
   function saveDraft() {
     if (!authenticated) {
-      requireAuth({ type: "predict", payload: { matchId: match.matchId } });
+      requireAuth({ type: "predict", payload: { matchId: match.matchId, closesAt: Date.parse(match.scheduledAt) } });
       return;
     }
     setError(null);
@@ -94,7 +94,7 @@ export function useMatchPronoForm(match: UpcomingMatchRow, onValidated: (pick: V
   function validate() {
     if (!authenticated) {
       emitTourEvent(TOUR_EVENTS.guestValidateAttempt);
-      requireAuth({ type: "predict", payload: { matchId: match.matchId } });
+      requireAuth({ type: "predict", payload: { matchId: match.matchId, closesAt: Date.parse(match.scheduledAt) } });
       return;
     }
     setError(null);
@@ -113,7 +113,7 @@ export function useMatchPronoForm(match: UpcomingMatchRow, onValidated: (pick: V
   function validateDefinitively() {
     if (!authenticated) {
       emitTourEvent(TOUR_EVENTS.guestValidateAttempt);
-      requireAuth({ type: "predict", payload: { matchId: match.matchId } });
+      requireAuth({ type: "predict", payload: { matchId: match.matchId, closesAt: Date.parse(match.scheduledAt) } });
       return;
     }
     setError(null);

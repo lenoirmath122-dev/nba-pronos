@@ -32,6 +32,8 @@ type Props = {
   bet: PlayAssociatedBet | null;
   /** null = pari possible. Sinon, raison affichée dans le champ désactivé. */
   closedMessage: string | null;
+  /** Coup d’envoi (ISO) : gardé avec l’action d’un visiteur pour dire « trop tard » au retour. */
+  closesAt?: string;
   /** Carte verrouillée (Résultats) : libellé du méta « verrouillé » seul. */
   locked?: boolean;
   /** Nom court d'une des deux équipes, pour le placeholder. */
@@ -81,6 +83,7 @@ export function MatchBetZone({
   seriesId,
   bet,
   closedMessage,
+  closesAt,
   locked = false,
   placeholderTeam,
   maxPoints,
@@ -122,7 +125,7 @@ export function MatchBetZone({
 
   function handleSubmit(confirmPlayerNotInMatch = false, confirmVagueBet = false) {
     if (!authenticated) {
-      requireAuth({ type: "bet", payload: { matchId } });
+      requireAuth({ type: "bet", payload: closesAt ? { matchId, closesAt: Date.parse(closesAt) } : { matchId } });
       return;
     }
     setError(null);

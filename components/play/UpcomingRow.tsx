@@ -388,6 +388,7 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
 
         <div data-tour={tourable ? TOUR_TARGETS.matchBet : undefined}>
           <MatchBetZone
+              closesAt={match.scheduledAt}
             matchId={match.matchId}
             seriesId={match.seriesId}
             bet={match.bet}

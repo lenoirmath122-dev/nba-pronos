@@ -31,10 +31,12 @@ export const STATS_SECTION_BASE = "/profile?tab=stats&section=";
 export async function StatsPanel({ section, ligue }: { section: StatsSection; ligue?: string }) {
   const tab = section;
   // `stats` est scopée à la compétition ACTIVE.
-  const stats = await getProfileStats(ligue);
-  const statsLeagues = tab === "comparaison" || tab === "evolution" ? await getMyLeagues() : [];
-  const pointsEvolution = tab === "evolution" ? await getPointsEvolution(ligue) : null;
-  const betHistory = tab === "paris" ? await getMyBetHistory() : null;
+  const [stats, statsLeagues, pointsEvolution, betHistory] = await Promise.all([
+    getProfileStats(ligue),
+    tab === "comparaison" || tab === "evolution" ? getMyLeagues() : [],
+    tab === "evolution" ? getPointsEvolution(ligue) : null,
+    tab === "paris" ? getMyBetHistory() : null,
+  ]);
 
   return (
     <>

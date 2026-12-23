@@ -9,12 +9,13 @@
 
 .top {
   display: flex;
-  height: 38px;
+  min-height: 38px;
 }
 
 .tag {
   flex: none;
-  width: 76px;
+  /* Étroit (320 px) : la colonne « Mon prono » laisse la place au libellé. */
+  width: clamp(54px, 100vw - 300px, 76px);
   display: flex;
   align-items: center;
   padding-left: var(--space-3);
@@ -71,6 +72,12 @@
 }
 
 .neutral .title {
+  /* « Pas de prono », « Brouillon incomplet » : deux lignes plutôt que
+     d’élargir la carte à 320 px. */
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.05;
   font-size: 17px;
   font-weight: var(--font-weight-semibold);
 }
