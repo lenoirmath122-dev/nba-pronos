@@ -1,3 +1,6 @@
+import { readCompetitionAnnouncements } from "@/lib/announcements/read";
+import { dailyRulesText } from "@/lib/competitions/dailyRulesText";
+import type { CompetitionSettingsRow } from "@/lib/competitions/settings";
 import { personalBetsEnabled } from "@/lib/competitions/personalBets";
 import { getServerClient } from "@/lib/supabase/server";
 import { ScreenShell } from "@/components/nav/ScreenShell";
@@ -38,7 +41,7 @@ export default async function ReglesPage() {
     // competitions_select est ouverte aux visiteurs (RLS using true) : la
     // section « Match du jour » ne s'affiche que quand cette compétition est
     // active (cadrage §8.1), les autres sections décrivent le jeu en général.
-    supabase.from("competitions").select("id, type").eq("status", "ACTIVE").maybeSingle<{ id: string; type: string }>(),
+    supabase.from("competitions").select("*").eq("status", "ACTIVE").maybeSingle<CompetitionSettingsRow & { id: string; type: string; name: string }>(),
   ]);
   const isDailyMatch = activeCompetition?.type === "DAILY_MATCH";
   const personalBets = await personalBetsEnabled();
@@ -56,6 +59,19 @@ export default async function ReglesPage() {
     hasXmasCombo = Boolean(xmasSeries);
   }
 
+  // Présentation saisie dans l'admin (compétitions créées avec le parcours).
+  const announcements = activeCompetition ? await readCompetitionAnnouncements(activeCompetition.id) : null;
+  const presentation =
+    announcements?.status === "ok" ? (announcements.content?.presentation.trim() ?? "") : "";
+
+  let dailyText: [string, string] | null = null;
+  if (isDailyMatch && activeCompetition && !hasXmasCombo) {
+    const count = (table: "series" | "matches") =>
+      supabase.from(table).select("id", { count: "exact", head: true }).eq("competition_id", activeCompetition.id);
+    const [series, matches] = await Promise.all([count("series"), count("matches")]);
+    dailyText = dailyRulesText(activeCompetition, (matches.count ?? 0) > (series.count ?? 0));
+  }
+
   return (
     <ScreenShell authenticated={user !== null}>
       <div className={`${styles.page} photo-page`}>
@@ -71,6 +87,15 @@ export default async function ReglesPage() {
           </p>
           <ReplayTourButton className={styles.replay} />
         </div>
+
+        {presentation && activeCompetition && (
+          <section id="presentation" className={`${styles.section} glass-card`} aria-label={activeCompetition.name}>
+            <h2 className={styles.sectionTitle}>{activeCompetition.name}</h2>
+            <p className={styles.body} style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
+              {presentation}
+            </p>
+          </section>
+        )}
 
         {/* Lots NBA Cup : masqués dès qu'une compétition Match du jour est
             active (Christmas Cup), pour ne pas laisser croire qu'elle a des lots. */}
@@ -119,20 +144,11 @@ export default async function ReglesPage() {
                 </p>
               </>
             ) : (
-              <>
-                <p className={styles.body}>
-                  Chaque jour de saison régulière, un vrai match NBA est tiré au hasard : c&apos;est le seul
-                  sur lequel tu joues ce jour-là. Les points s&apos;additionnent dans un classement cumulé
-                  jusqu&apos;à la fin de la compétition.
+              dailyText?.map((paragraph) => (
+                <p key={paragraph} className={styles.body}>
+                  {paragraph}
                 </p>
-                <p className={styles.body}>
-                  Tu vois toujours les matchs des 7 prochains jours : chaque matin à 10h, heure de Paris, le
-                  match de la semaine suivante apparaît. Rien ne t&apos;oblige à venir tous les jours : tu
-                  peux pronostiquer plusieurs matchs d&apos;un coup, quand ça t&apos;arrange, tant que leur
-                  coup d&apos;envoi n&apos;est pas passé. Si tu as activé les notifications push, tu es
-                  prévenu dans le même message que ton récap du matin.
-                </p>
-              </>
+              ))
             )}
             <p className={styles.body}>
               Les matchs NBA sont rattachés à leur jour à New York, mais joués à l&apos;heure de Paris.

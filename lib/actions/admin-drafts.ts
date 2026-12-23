@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { logAdminAction } from "@/lib/actions/audit";
 import { toClientError } from "@/lib/actions/errors";
+import { announcementsSchema, checkAnnouncements, readAnnouncements } from "@/lib/announcements/content";
 import { isFailure, requireAdmin, type AdminSession } from "@/lib/admin/requireAdmin";
 import { invalidateAllCommonData } from "@/lib/cache/commonData";
 import { isCompetitionType } from "@/lib/competitions/types";
@@ -13,6 +14,7 @@ import { parisDateKey } from "@/lib/dates/paris";
 import { plural } from "@/lib/labels/plural";
 import { calendarFetcher } from "@/lib/drafts/calendar";
 import { attachCupGames } from "@/lib/drafts/cup";
+import { copyName, duplicateCompetitionPayload, duplicateDraftPayload, type DuplicableCompetition } from "@/lib/drafts/duplicate";
 import { competitionDays, deriveCalendar, loadDays, manualEmptyNights, missingItems, scheduleChanges } from "@/lib/drafts/rules";
 import {
   editableSchema,
@@ -92,6 +94,45 @@ export async function createDraft(formData: FormData): Promise<void> {
     .single<{ id: string }>();
   if (error || !data) redirect(LIST_PATH);
   redirect(`${LIST_PATH}/brouillons/${data.id}`);
+}
+
+async function insertCopy(session: AdminSession, type: string, name: string, payload: DraftPayload): Promise<never> {
+  const { data, error } = await session.supabase
+    .from("competition_drafts")
+    .insert({ type, name, payload, created_by: session.userId })
+    .select("id")
+    .single<{ id: string }>();
+  if (error || !data) redirect(LIST_PATH);
+  redirect(`${LIST_PATH}/brouillons/${data.id}`);
+}
+
+/** Nouveau brouillon à partir d'un brouillon : réglages et textes seulement. */
+export async function duplicateDraft(formData: FormData): Promise<void> {
+  const session = await requireAdmin();
+  if (isFailure(session)) redirect(LIST_PATH);
+  const row = await readDraft(session, String(formData.get("id") ?? ""));
+  if (!row) redirect(LIST_PATH);
+  const today = parisDateKey(Date.now());
+  await insertCopy(session, row.type, copyName(row.name), duplicateDraftPayload(readPayload(row.payload, today), today));
+}
+
+/** Idem à partir d'une compétition terminée. */
+export async function duplicateCompetition(formData: FormData): Promise<void> {
+  const session = await requireAdmin();
+  const id = z.string().uuid().safeParse(formData.get("id"));
+  if (isFailure(session) || !id.success) redirect(LIST_PATH);
+  const [{ data: competition }, { data: announcements }] = await Promise.all([
+    session.supabase
+      .from("competitions")
+      .select("name, type, tagline, theme_key, weekly_ranking, personal_bets, publish_window_days, draw_mode")
+      .eq("id", id.data)
+      .neq("status", "ACTIVE")
+      .maybeSingle<DuplicableCompetition & { name: string; type: string }>(),
+    session.supabase.from("competition_announcements").select("content").eq("competition_id", id.data).maybeSingle<{ content: unknown }>(),
+  ]);
+  if (!competition) redirect(LIST_PATH);
+  const payload = duplicateCompetitionPayload(competition, announcements?.content, parisDateKey(Date.now()));
+  await insertCopy(session, competition.type, copyName(competition.name), payload);
 }
 
 export async function deleteDraft(id: string): Promise<SimpleResult> {
@@ -322,4 +363,42 @@ export async function removeMatch(matchId: string): Promise<SimpleResult> {
   invalidateAllCommonData();
   revalidatePath("/", "layout");
   return { success: true, message: "Match retiré." };
+}
+
+/** Annonces d'une compétition lancée avec le parcours (la base refuse de toucher
+ *  un message déjà envoyé). */
+export async function updateAnnouncements(competitionId: string, value: unknown): Promise<SimpleResult> {
+  const session = await requireAdmin();
+  if (isFailure(session)) return { success: false, error: session.error };
+  const id = z.string().uuid().safeParse(competitionId);
+  const parsed = announcementsSchema.safeParse(value);
+  if (!id.success || !parsed.success) return { success: false, error: "Saisie refusée : vérifie les champs." };
+  const { data: current } = await session.supabase
+    .from("competition_announcements")
+    .select("content")
+    .eq("competition_id", id.data)
+    .maybeSingle<{ content: unknown }>();
+  if (!current) return { success: false, error: "Annonces introuvables." };
+  // Un message inchangé n'est pas revérifié : sa date peut être passée.
+  const stored = readAnnouncements(current.content)?.launch;
+  const unchanged = JSON.stringify(stored) === JSON.stringify(parsed.data.launch);
+  const { blocking } = checkAnnouncements(
+    { ...parsed.data, launch: unchanged ? { ...parsed.data.launch, enabled: false } : parsed.data.launch },
+    parisDateKey(Date.now()),
+  );
+  if (blocking.length > 0) return { success: false, error: blocking.join(" ") };
+  const { error } = await session.supabase
+    .from("competition_announcements")
+    .update({ content: parsed.data, updated_at: new Date().toISOString() })
+    .eq("competition_id", id.data);
+  if (error) return { success: false, error: toClientError("updateAnnouncements", error) };
+  await logAdminAction(session.supabase, {
+    actorUserId: session.userId,
+    action: "UPDATE_COMPETITION",
+    targetType: "competition",
+    targetId: id.data,
+    after: { announcements: parsed.data },
+  });
+  revalidatePath("/", "layout");
+  return { success: true, message: "Annonces enregistrées." };
 }

@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import { isAuthorizedCronRequest } from "@/lib/sync/auth";
 import { runLaunchReminder } from "@/lib/reminders/launchReminder";
 
-// Rappel de lancement de la Christmas Cup (17/12/2026, 9h Paris) : envoi unique,
-// push sinon e-mail. Crons Vercel à 9h00 puis 9h15 (rattrapage des échecs ; les
-// journaux dédoublonnent). Inerte hors du 17/12/2026, 9h-12h Paris.
+// Message de lancement de la compétition active, au jour réglé dans l'admin :
+// envoi unique, push sinon e-mail. Crons Vercel chaque jour à 9h00 puis 9h15
+// (rattrapage des échecs ; le journal dédoublonne). Sans message réglé pour ce
+// jour, entre 9h et 12h (Paris), la route ne fait rien.
 // `dry_run=1` : compte les destinataires, sans envoyer ni journaliser.
 // Garde d'authentification : Bearer SYNC_SECRET ou CRON_SECRET.
 export const runtime = "nodejs";

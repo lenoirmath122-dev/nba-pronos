@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import { FocusTrap } from "@/components/ui/FocusTrap";
 import { Backdrop } from "@/components/ui/Backdrop";
 import { checkSchedule, deleteDraft, launchDraft, loadCalendar, saveDraft, type DraftResult } from "@/lib/actions/admin-drafts";
+import { defaultAnnouncements } from "@/lib/announcements/content";
 import { attachCupGames } from "@/lib/drafts/cup";
 import { deriveCalendar, missingItems, sortPicks } from "@/lib/drafts/rules";
 import { editableSchema, type DraftPayload } from "@/lib/drafts/schema";
 import type { Draft, DraftContext } from "@/lib/queries/admin-drafts";
+import { AnnouncementsForm } from "./AnnouncementsForm";
 import {
   CalendarStep,
   CupMatchesStep,
@@ -24,21 +26,22 @@ import { plural } from "@/lib/labels/plural";
 import { dayLabel } from "./labels";
 import styles from "./drafts.module.css";
 
-type StepKey = "identite" | "calendrier" | "semaines" | "matchs" | "lancement";
+type StepKey = "identite" | "calendrier" | "semaines" | "matchs" | "annonces" | "lancement";
 
 const STEP_LABEL: Record<StepKey, string> = {
   identite: "Identité",
   calendrier: "Calendrier",
   semaines: "Semaines",
   matchs: "Matchs",
+  annonces: "Annonces",
   lancement: "Vérifier et lancer",
 };
 
 // Match du jour : les semaines avant les matchs (les équipes guident le choix).
 const STEPS: Record<Draft["type"], StepKey[]> = {
-  DAILY_MATCH: ["identite", "calendrier", "semaines", "matchs", "lancement"],
-  NBA_CUP: ["identite", "calendrier", "matchs", "semaines", "lancement"],
-  PLAYOFFS: ["identite", "calendrier", "matchs", "semaines", "lancement"],
+  DAILY_MATCH: ["identite", "calendrier", "semaines", "matchs", "annonces", "lancement"],
+  NBA_CUP: ["identite", "calendrier", "matchs", "semaines", "annonces", "lancement"],
+  PLAYOFFS: ["identite", "calendrier", "matchs", "semaines", "annonces", "lancement"],
 };
 
 export function DraftWizard({ draft, context, initialStep }: { draft: Draft; context: DraftContext; initialStep?: string }) {
@@ -102,7 +105,12 @@ export function DraftWizard({ draft, context, initialStep }: { draft: Draft; con
   function goTo(target: StepKey) {
     run(async () => {
       setFeedback(null);
-      if (!(await save())) return;
+      // Quitter « Annonces » enregistre les textes proposés, même non modifiés.
+      const next =
+        step === "annonces" && !payload.announcements
+          ? { ...payload, announcements: defaultAnnouncements(draft.type, name) }
+          : payload;
+      if (!(await save(next, dirty || next !== payload))) return;
       setStep(target);
       window.history.replaceState(null, "", `?etape=${target}`);
       window.scrollTo({ top: 0 });
@@ -203,6 +211,14 @@ export function DraftWizard({ draft, context, initialStep }: { draft: Draft; con
       {step === "matchs" && draft.type === "DAILY_MATCH" && <MatchesStep {...props} />}
       {step === "matchs" && draft.type === "NBA_CUP" && <CupMatchesStep {...props} />}
       {step === "matchs" && draft.type === "PLAYOFFS" && <PlayoffStep {...props} />}
+
+      {step === "annonces" && (
+        <AnnouncementsForm
+          type={draft.type}
+          value={payload.announcements ?? defaultAnnouncements(draft.type, name)}
+          onChange={(announcements) => update({ announcements })}
+        />
+      )}
 
       {step === "lancement" && (
         <>

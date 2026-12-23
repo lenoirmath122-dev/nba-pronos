@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { announcementsSchema } from "@/lib/announcements/content";
 
 // Contenu d'un brouillon de compétition (`competition_drafts.payload`), validé
 // côté serveur à chaque enregistrement. La base revalide tout au lancement
@@ -78,6 +79,8 @@ export const editableSchema = z.object({
   cup: z.array(cupTieSchema).length(4),
   playoffs: z.array(playoffTieSchema).length(8),
   weeks: z.array(weekSchema).max(60),
+  /** null tant que l'étape Annonces n'a pas été ouverte. */
+  announcements: announcementsSchema.nullable(),
 });
 export type DraftEditable = z.infer<typeof editableSchema>;
 
@@ -123,6 +126,7 @@ export function emptyPayload(today: string): DraftPayload {
     cup: Array.from({ length: 4 }, () => ({ a: null, b: null, ref: null, date: null })),
     playoffs: Array.from({ length: 8 }, () => ({ a: null, b: null })),
     weeks: [],
+    announcements: null,
     calendarDays: {},
     check: null,
   };

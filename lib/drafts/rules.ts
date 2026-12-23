@@ -1,3 +1,4 @@
+import { checkAnnouncements } from "@/lib/announcements/content";
 import { plural } from "@/lib/labels/plural";
 import { daysBetween, makeRng } from "@/lib/dailyMatch/draw";
 import { addDays } from "@/lib/recaps/period";
@@ -290,6 +291,10 @@ export function missingItems(input: {
     if (partial > 0) warnings.push(`${plural(partial, "semaine incomplète", "semaines incomplètes")} en début ou fin.`);
   }
   if (complete.some((w) => !inRange.has(w.weekEndDate))) warnings.push("Des semaines hors des dates ne seront pas créées.");
+
+  const announcements = checkAnnouncements(payload.announcements, today);
+  blocking.push(...announcements.blocking);
+  warnings.push(...announcements.warnings);
 
   return { blocking, warnings };
 }

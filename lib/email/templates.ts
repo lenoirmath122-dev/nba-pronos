@@ -360,28 +360,30 @@ export function chatMessageEmail(input: ChatMessageEmailInput): EmailContent {
 
 export type LaunchEmailInput = {
   pseudo: string;
-  matchLabel: string;
-  kickoff: string;
+  /** Titre et texte saisis dans l'admin : du texte simple, échappé par layout(). */
+  title: string;
+  body: string;
   playUrl: string;
   unsubscribeUrl: string;
   manageUrl?: string;
 };
 
-/** Lancement de la Christmas Cup (envoi unique du 17/12/2026), joueurs sans push. */
+/** Message de lancement d'une compétition, joueurs sans push. */
 export function launchEmail(input: LaunchEmailInput): EmailContent {
-  const subject = "La Christmas Cup commence ce soir 🎄🏀";
   const paragraphs = [
-    `Salut ${input.pseudo}, la Christmas Cup commence ce soir et il est encore temps de faire tes pronos !`,
-    `Premier match : ${input.matchLabel}, coup d'envoi à ${input.kickoff} cette nuit. Les pronos ferment au coup d'envoi.`,
-    "Ensuite, un match par soir jusqu'au 23, puis 5 matchs le jour de Noël.",
+    `Salut ${input.pseudo},`,
+    ...input.body
+      .split(/\n+/)
+      .map((p) => p.trim())
+      .filter(Boolean),
   ];
   const buttonLabel = "Faire mes pronos";
   const footerOptions = { unsubscribeUrl: input.unsubscribeUrl, manageUrl: input.manageUrl };
   return {
-    subject,
+    subject: input.title,
     html: layout({
-      preheader: `${input.matchLabel} cette nuit : il est encore temps de faire tes pronos.`,
-      title: "C'est parti pour la Christmas Cup",
+      preheader: input.body,
+      title: input.title,
       paragraphs,
       buttonLabel,
       buttonUrl: input.playUrl,

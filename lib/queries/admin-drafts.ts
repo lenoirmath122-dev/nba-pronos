@@ -1,5 +1,6 @@
 import "server-only";
 
+import { readAnnouncements, type Announcements } from "@/lib/announcements/content";
 import { requireAdmin } from "@/lib/admin/requireAdmin";
 import { readPayload, type DraftPayload } from "@/lib/drafts/schema";
 import { parisDateKey } from "@/lib/dates/paris";
@@ -217,4 +218,30 @@ export async function getActiveProgram(nowMs: number = Date.now()): Promise<Acti
       };
     }),
   };
+}
+
+/** Annonces de la compétition en cours, si elle en a ; `sent` : message parti. */
+export async function getActiveAnnouncements(competitionId: string): Promise<{ content: Announcements | null; sent: boolean } | null> {
+  await assertAdmin();
+  const service = getServiceClient();
+  const [row, log] = await Promise.all([
+    service.from("competition_announcements").select("content").eq("competition_id", competitionId).maybeSingle<{ content: unknown }>(),
+    service.from("competition_launch_log").select("user_id", { count: "exact", head: true }).eq("competition_id", competitionId),
+  ]);
+  if (!row.data) return null;
+  return { content: readAnnouncements(row.data.content), sent: (log.count ?? 0) > 0 };
+}
+
+export type PastCompetition = { id: string; name: string; type: CompetitionType };
+
+export async function listPastCompetitions(): Promise<PastCompetition[]> {
+  await assertAdmin();
+  const supabase = await getServerClient();
+  const { data } = await supabase
+    .from("competitions")
+    .select("id, name, type")
+    .neq("status", "ACTIVE")
+    .order("created_at", { ascending: false })
+    .limit(10);
+  return (data ?? []) as PastCompetition[];
 }
