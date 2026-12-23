@@ -66,3 +66,23 @@ Relecture `reviewer` (opus) obligatoire sur A et B avant toute migration de la b
 
 ## 6. Critère de fin
 Sur le site de test, l'utilisateur crée seul une compétition de chaque type, la reprend le lendemain, la lance, puis un joueur pronostique. Un brouillon n'apparaît nulle part côté joueur. Les parcours et points de la compétition en cours sont inchangés.
+
+## 7. Souplesse réelle par type (vérifiée dans le code le 23/12/2026)
+Plan validé par l'utilisateur le 23/12/2026. Il a demandé cette précision avant tout code.
+
+**Commun.** Nom, phrase, thème, classement hebdo (possible sur les trois types), semaines du lundi au lundi (nom 40 caractères, question 90, 1 à 3 équipes), textes. Fixes : une seule compétition active, 10 pts + bonus d'écart, 30 franchises seulement (pas de All-Star Game).
+
+**Match du jour.** Le plus souple : d'un soir à toute la saison, 1 à 20 matchs par soir, jours sautés, toute affiche entre franchises, playoffs compris.
+- Un match déjà rattaché à une compétition passée est écarté par `filterCandidates` (`mappedMatchRefs`).
+- `runDailyDraw` saute un jour qui a déjà un match : AJOUTER un match à un soir existant est à écrire au lot B, comme la sélection de plusieurs matchs (`picks` n'en accepte qu'un par jour).
+- Passage de 1 à plusieurs matchs : vider `team1_id` / `team2_id` de la série.
+
+**NBA Cup.** 8 équipes, 4 quarts, 2 demies, 1 finale. Réglables : affiches, jours par tour, textes. Fixes : nombre d'équipes et de tours, échéance du bracket (premier match), barème.
+
+**Playoffs.** 16 équipes, 8 affiches Est / Ouest, 4 tours, au meilleur des 7. Réglables : affiches, habillage, textes. Fixes : arbre, échéance (premier match), barème, 3 pronos perso par série + 1 sur la série.
+
+### Options proposées, à arbitrer par l'utilisateur
+1. Filtre par équipe et « prendre tous ses matchs » dans le choix des matchs (lot B, peu de risque) : recommandé.
+2. Pronos perso activables ou non par compétition (lot B ; garde à mettre aussi dans `save_bet` et la politique `bets_insert`).
+3. Soirée combo sur n'importe quel soir à plusieurs matchs, au lieu du seul 25/12 (chantier à part : touche les points).
+4. Playoffs lancés à partir d'un tour plus tardif (chantier à part : arbre, affiches connues, barème). Repli sans code : Match du jour sur les matchs de playoffs.
