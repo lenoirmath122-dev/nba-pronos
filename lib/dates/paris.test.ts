@@ -7,7 +7,8 @@
 // 25/10/2026 (dernier dimanche d'octobre, CEST +2 -> CET +1).
 
 import { describe, it, expect } from "vitest";
-import { parisDayBoundsUtc, parisLocalToUtcIso, parisDateKey, parisDateTimeLabel, nyDayToSlot, slotToNyDay, dailyPublishAt, dailyPublishDay, isDailyDayPublished, DAILY_WINDOW_DAYS } from "./paris";
+import { parisDayBoundsUtc, parisLocalToUtcIso, parisDateKey, parisDateTimeLabel, nyDayToSlot, slotToNyDay, dailyPublishAt, dailyPublishDay, isDailyDayPublished } from "./paris";
+import { DEFAULT_PUBLICATION_RULE as RULE } from "../competitions/settings";
 
 describe("parisDayBoundsUtc — offset dynamique autour de la bascule DST", () => {
   it("veille du passage à l'heure d'été (28/03/2026) -> encore CET (+1h)", () => {
@@ -65,36 +66,36 @@ describe("publication du Match du jour (Christmas Cup : un bloc, 10h Paris)", ()
   });
 
   it("fenêtre de 12 jours : le match du jour D sort à 10h Paris le D-11", () => {
-    expect(DAILY_WINDOW_DAYS).toBe(12);
-    expect(dailyPublishDay("2026-12-30")).toBe("2026-12-19");
+    expect(RULE).toEqual({ firstPublishDay: "2026-12-14", windowDays: 12 });
+    expect(dailyPublishDay("2026-12-30", RULE)).toBe("2026-12-19");
   });
 
   it("lancement : les 9 journées du 17 au 25/12 sortent toutes le 14/12", () => {
     for (let d = 17; d <= 25; d++) {
-      expect(dailyPublishDay(`2026-12-${d}`)).toBe("2026-12-14");
+      expect(dailyPublishDay(`2026-12-${d}`, RULE)).toBe("2026-12-14");
     }
   });
 
   it("jours antérieurs au lancement (tests avec override) : publiés le jour même", () => {
-    expect(dailyPublishDay("2026-12-10")).toBe("2026-12-10");
-    expect(dailyPublishDay("2026-12-13")).toBe("2026-12-13");
+    expect(dailyPublishDay("2026-12-10", RULE)).toBe("2026-12-10");
+    expect(dailyPublishDay("2026-12-13", RULE)).toBe("2026-12-13");
   });
 
   it("hiver (CET) : 10h Paris = 09:00Z", () => {
-    expect(dailyPublishAt("2026-12-17")).toBe("2026-12-14T09:00:00.000Z");
-    expect(dailyPublishAt("2026-12-25")).toBe("2026-12-14T09:00:00.000Z");
-    expect(dailyPublishAt("2026-12-10")).toBe("2026-12-10T09:00:00.000Z");
+    expect(dailyPublishAt("2026-12-17", RULE)).toBe("2026-12-14T09:00:00.000Z");
+    expect(dailyPublishAt("2026-12-25", RULE)).toBe("2026-12-14T09:00:00.000Z");
+    expect(dailyPublishAt("2026-12-10", RULE)).toBe("2026-12-10T09:00:00.000Z");
   });
 
   it("borne exacte à 10:00:00 Paris : rien avant, tout le bloc après", () => {
     const at = Date.parse("2026-12-14T09:00:00.000Z");
-    expect(isDailyDayPublished("2026-12-25", at - 1)).toBe(false);
-    expect(isDailyDayPublished("2026-12-17", at - 1)).toBe(false);
-    expect(isDailyDayPublished("2026-12-25", at)).toBe(true);
-    expect(isDailyDayPublished("2026-12-17", at)).toBe(true);
+    expect(isDailyDayPublished("2026-12-25", at - 1, RULE)).toBe(false);
+    expect(isDailyDayPublished("2026-12-17", at - 1, RULE)).toBe(false);
+    expect(isDailyDayPublished("2026-12-25", at, RULE)).toBe(true);
+    expect(isDailyDayPublished("2026-12-17", at, RULE)).toBe(true);
   });
 
   it("un jour passé reste publié", () => {
-    expect(isDailyDayPublished("2026-12-18", Date.parse("2026-12-20T12:00:00.000Z"))).toBe(true);
+    expect(isDailyDayPublished("2026-12-18", Date.parse("2026-12-20T12:00:00.000Z"), RULE)).toBe(true);
   });
 });

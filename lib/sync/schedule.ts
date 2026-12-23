@@ -4,6 +4,7 @@ import { nyDateString } from "@/lib/dates/newyork";
 import { nyDayToSlot } from "@/lib/dates/paris";
 import type { CompetitionType } from "@/lib/competitions/types";
 import { cupRoundAllowsDay } from "@/lib/competitions/cupWindows";
+import { resolveCompetitionSettings, type CompetitionSettingsRow } from "@/lib/competitions/settings";
 import { recomputeBracketDeadline } from "@/lib/competitions/bracketDeadline";
 import { notifyNewMatches } from "@/lib/push/notifyNewMatches";
 
@@ -104,11 +105,12 @@ export async function syncSchedule(referenceDate: Date = new Date()): Promise<Sy
 
   const { data: activeCompetition } = await supabase
     .from("competitions")
-    .select("id, type")
+    .select("*") // colonnes de réglages tolérées absentes (lib/competitions/readSettings.ts)
     .eq("status", "ACTIVE")
-    .maybeSingle<{ id: string; type: CompetitionType }>();
+    .maybeSingle<{ id: string; type: CompetitionType } & CompetitionSettingsRow>();
   if (!activeCompetition) return result; // rien à attacher sans compétition active.
   const isDaily = activeCompetition.type === "DAILY_MATCH";
+  const { cupWindows } = resolveCompetitionSettings(activeCompetition);
 
   const allMatches: RawMatch[] = [];
   for (const date of horizonDates(referenceDate, SYNC_HORIZON_DAYS)) {
@@ -195,7 +197,7 @@ export async function syncSchedule(referenceDate: Date = new Date()): Promise<Sy
     // la série (ex. rencontre de saison régulière entre les deux mêmes équipes).
     if (
       activeCompetition.type === "NBA_CUP" &&
-      !cupRoundAllowsDay(series.round, nyDateString(new Date(match.date)))
+      !cupRoundAllowsDay(series.round, nyDateString(new Date(match.date)), cupWindows)
     ) {
       result.skipped.push({ highlightlyMatchId: match.id, reason: `hors fenêtre officielle du tour (${series.round})` });
       continue;

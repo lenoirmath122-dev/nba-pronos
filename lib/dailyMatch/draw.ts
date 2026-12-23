@@ -9,26 +9,14 @@
 // seul donne le même résultat que dans un lot, tant que le calendrier de
 // l'API n'a pas changé.
 
-// Christmas Cup (décision du 14/12/2026) : du jeudi 17 au vendredi 25/12/2026,
-// un match par soir choisi à la main du 17 au 23, puis TOUS les matchs du 25.
-// Les dates sont en dur par compétition (dette notée dans GAPS_OUVERTS.md) :
-// à remplacer ici (et dans lib/dates/paris.ts) pour une prochaine édition.
-export const DAILY_MATCH_FIRST_DAY = "2026-12-17";
-export const DAILY_MATCH_LAST_DAY = "2026-12-25";
+// Premier et dernier jour, jours sans match et mode de tirage sont des réglages
+// de la compétition (lib/competitions/settings.ts).
 export const MAX_DRAW_DAYS = 10;
-// Jours sans match NBA connu (le 24/12 : veille de Noël) : aucun tirage, jamais
-// d'alerte « match manquant ». Un tirage manuel reste possible.
-export const DAILY_MATCH_OFF_DAYS: readonly string[] = ["2026-12-24"];
-// Tirage automatique (cron) : DÉSACTIVÉ pour la Christmas Cup. Les affiches
-// sont choisies à la main (picks / match=<id>, all=1 le 25) ; un tirage au
-// sort du cron écraserait ce choix s'il passait avant. Une date après
-// LAST_DAY rend cronDrawDays() vide (la route répond « skipped », en 2xx).
-// Pour réactiver le tirage au sort : mettre ici le premier jour du cron.
-export const DAILY_MATCH_CRON_START = "2026-12-26";
 export const DRAW_AHEAD_DAYS = 9;
 export const CRON_MIN_REMAINING = 50;
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DrawSettings } from "../competitions/settings";
 
 const NY_DATE_FORMATTER = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" });
 
@@ -122,13 +110,18 @@ export function daysBetween(from: string, to: string): string[] {
 
 /** Erreurs de validation d'un lot (liste vide = valide). `isPublished` : jours
  *  déjà publiés, qu'on ne tire plus (un joueur a pu les voir). */
-export function validateRange(from: string, to: string, isPublished: (day: string) => boolean): string[] {
+export function validateRange(
+  from: string,
+  to: string,
+  isPublished: (day: string) => boolean,
+  settings: DrawSettings
+): string[] {
   const re = /^\d{4}-\d{2}-\d{2}$/;
   if (!re.test(from) || !re.test(to)) return ["--from et --to doivent être au format YYYY-MM-DD."];
   const errors: string[] = [];
   if (from > to) errors.push("--from doit être <= --to.");
-  if (from < DAILY_MATCH_FIRST_DAY) errors.push(`--from avant le premier jour de la compétition (${DAILY_MATCH_FIRST_DAY}).`);
-  if (to > DAILY_MATCH_LAST_DAY) errors.push(`--to après le dernier jour de la compétition (${DAILY_MATCH_LAST_DAY}).`);
+  if (from < settings.firstDay) errors.push(`--from avant le premier jour de la compétition (${settings.firstDay}).`);
+  if (to > settings.lastDay) errors.push(`--to après le dernier jour de la compétition (${settings.lastDay}).`);
   if (errors.length > 0) return errors;
   const days = daysBetween(from, to);
   if (days.length > MAX_DRAW_DAYS) errors.push(`${days.length} jours demandés, maximum ${MAX_DRAW_DAYS} par lot (quota API).`);
@@ -143,9 +136,9 @@ export function validateRange(from: string, to: string, isPublished: (day: strin
 export function validateManualRange(
   from: string,
   to: string,
-  opts: { override: boolean; isPublished: (day: string) => boolean }
+  opts: { override: boolean; isPublished: (day: string) => boolean; settings: DrawSettings }
 ): string[] {
-  if (!opts.override) return validateRange(from, to, opts.isPublished);
+  if (!opts.override) return validateRange(from, to, opts.isPublished, opts.settings);
   const re = /^\d{4}-\d{2}-\d{2}$/;
   if (!re.test(from) || !re.test(to)) return ["from et to doivent être au format YYYY-MM-DD."];
   if (from > to) return ["from doit être <= to."];
@@ -154,15 +147,15 @@ export function validateManualRange(
 }
 
 /** Jours à tirer par le cron, d'après la DATE PARIS du moment (la date NY du
- *  moment, encore D-1 tôt le matin, ne convient pas). Rien avant
- *  DAILY_MATCH_CRON_START ni après LAST_DAY, et jamais les jours sans match
- *  NBA (DAILY_MATCH_OFF_DAYS). Les jours déjà publiés mais encore
+ *  moment, encore D-1 tôt le matin, ne convient pas). Rien hors tirage au sort
+ *  (`randomDraw`) ni après le dernier jour, et jamais les jours sans match
+ *  NBA (`offDays`). Les jours déjà publiés mais encore
  *  sans match (calendrier vide au tirage précédent) restent tirables ; un jour
  *  déjà tiré est sauté par runDailyDraw, sans appel API. */
-export function cronDrawDays(todayParis: string): string[] {
-  if (todayParis < DAILY_MATCH_CRON_START || todayParis > DAILY_MATCH_LAST_DAY) return [];
+export function cronDrawDays(todayParis: string, settings: DrawSettings): string[] {
+  if (!settings.randomDraw || todayParis > settings.lastDay) return [];
   return daysBetween(todayParis, addDays(todayParis, DRAW_AHEAD_DAYS - 1)).filter(
-    (day) => day >= DAILY_MATCH_FIRST_DAY && day <= DAILY_MATCH_LAST_DAY && !DAILY_MATCH_OFF_DAYS.includes(day)
+    (day) => day >= settings.firstDay && day <= settings.lastDay && !settings.offDays.includes(day)
   );
 }
 

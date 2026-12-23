@@ -3,6 +3,7 @@ import { revalidateTag, unstable_cache } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import { getServerClient } from "@/lib/supabase/server";
 import type { CompetitionType } from "@/lib/competitions/types";
+import { readAllCompetitionRows, type CompetitionRowWithSettings } from "@/lib/competitions/readSettings";
 
 // Cache serveur des DONNÉES COMMUNES à tous les joueurs (programme, compétition
 // active, séries DAILY, scores en direct, classement général). La partie
@@ -103,17 +104,35 @@ export async function getActiveCompetition(supabase?: SupabaseServerClient): Pro
   }
 }
 
+// ------------------------------------------------- réglages des compétitions
+
+const cachedCompetitionRows = unstable_cache(
+  () => readAllCompetitionRows(getAnonClient()),
+  ["common-competition-rows"],
+  { revalidate: COMMON_TTL.competition, tags: [COMMON_TAGS.competition] },
+);
+
+/** Toutes les compétitions avec leurs réglages (lib/competitions/settings.ts).
+ *  Une erreur de lecture REMONTE (cf. lib/competitions/readSettings.ts). */
+export async function getCompetitionRows(supabase: SupabaseServerClient): Promise<CompetitionRowWithSettings[]> {
+  try {
+    return await cachedCompetitionRows();
+  } catch {
+    return readAllCompetitionRows(supabase);
+  }
+}
+
 // --------------------------------------------------------------------- séries
 
-export type DailySeriesRow = { id: string; slot_index: number };
+export type DailySeriesRow = { id: string; slot_index: number; competition_id: string };
 
 async function fetchDailySeries(): Promise<DailySeriesRow[]> {
-  const { data, error } = await getAnonClient().from("series").select("id, slot_index").eq("round", "DAILY");
+  const { data, error } = await getAnonClient().from("series").select("id, slot_index, competition_id").eq("round", "DAILY");
   if (error) throw new Error(error.message);
   return (data ?? []) as DailySeriesRow[];
 }
 
-const cachedDailySeries = unstable_cache(fetchDailySeries, ["common-daily-series"], {
+const cachedDailySeries = unstable_cache(fetchDailySeries, ["common-daily-series-v2"], {
   revalidate: COMMON_TTL.series,
   tags: [COMMON_TAGS.series],
 });
@@ -124,7 +143,9 @@ export async function getDailySeriesRows(supabase: SupabaseServerClient): Promis
   try {
     return await cachedDailySeries();
   } catch {
-    const { data } = await supabase.from("series").select("id, slot_index").eq("round", "DAILY");
+    const { data, error } = await supabase.from("series").select("id, slot_index, competition_id").eq("round", "DAILY");
+    // Sans la liste, rien ne serait masqué : on échoue plutôt que de publier.
+    if (error) throw new Error(error.message);
     return (data ?? []) as DailySeriesRow[];
   }
 }
