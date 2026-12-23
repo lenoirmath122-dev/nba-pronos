@@ -386,15 +386,17 @@ export function UpcomingRow({ match, maxBetPoints }: UpcomingRowProps) {
           </div>
         )}
 
-        <MatchBetZone
-          matchId={match.matchId}
-          seriesId={match.seriesId}
-          bet={match.bet}
-          closedMessage={quotaReached ? "Quota de pronos atteint pour cette série." : null}
-          placeholderTeam={shortTeamName}
-          maxPoints={maxBetPoints}
-          onViewOthers={() => setOthersOpen(true)}
-        />
+        <div data-tour={tourable ? TOUR_TARGETS.matchBet : undefined}>
+          <MatchBetZone
+            matchId={match.matchId}
+            seriesId={match.seriesId}
+            bet={match.bet}
+            closedMessage={quotaReached ? "Quota de pronos atteint pour cette série." : null}
+            placeholderTeam={shortTeamName}
+            maxPoints={maxBetPoints}
+            onViewOthers={() => setOthersOpen(true)}
+          />
+        </div>
       </div>
 
       <OthersOnMatch

@@ -6,10 +6,13 @@
   padding: var(--space-3) var(--space-4);
 }
 
+/* Passe à la ligne sur les écrans étroits (320 px) au lieu d'élargir la page. */
 .header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .headerRight {

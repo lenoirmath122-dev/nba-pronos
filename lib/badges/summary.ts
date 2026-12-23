@@ -40,5 +40,5 @@ export function closestBadges(badges: BadgeDisplay[], max: number): ClosestBadge
 
 /** Les 5 seuils d'un badge à paliers, [] pour les autres. */
 export function tierThresholds(badge: BadgeDisplay): readonly number[] {
-  return badge.kind === "tiered" ? TIERED_BADGE_THRESHOLDS[badge.id] : [];
+  return badge.kind === "tiered" ? (badge.thresholds ?? TIERED_BADGE_THRESHOLDS[badge.id]) : [];
 }

@@ -41,7 +41,7 @@ export default async function PlayUpcomingPage() {
 
   if (!data) {
     return (
-      <div className={`${styles.page} photo-page`}>
+      <div className={`${styles.page} photo-page`} data-tour-page="/play" data-tour-matches={0}>
         <div className={`${styles.header} glass-card`}>
           <h1 className={styles.title}>Jouer</h1>
         </div>
@@ -76,7 +76,13 @@ export default async function PlayUpcomingPage() {
 
   return (
     <ShowcaseProvider showcases={showcases}>
-    <div className={`${styles.page} photo-page`}>
+    {/* data-tour-page : la page est rendue, le guide peut conclure qu'une cible
+        manque vraiment ; data-tour-matches : y a-t-il des matchs à venir ? */}
+    <div
+      className={`${styles.page} photo-page`}
+      data-tour-page="/play"
+      data-tour-matches={[...data.days, ...data.daysBeyondWindow].reduce((sum, day) => sum + day.matches.length, 0)}
+    >
       <div className={`${styles.header} glass-card`}>
         <div className={styles.heading}>
           <div className={styles.titleRow}>
@@ -86,7 +92,7 @@ export default async function PlayUpcomingPage() {
               label="Comment sont notés les pronos"
               tourTarget={TOUR_TARGETS.matchBareme}
             >
-              <MatchBaremeGrid />
+              <MatchBaremeGrid daily={data.competitionType === "DAILY_MATCH"} />
             </RuleHelpButton>
           </div>
           <p className={styles.tagline}>{competitionTagline(data.competitionName, data.competitionSchedule)}</p>

@@ -2,7 +2,13 @@
 // Séparée du composant pour être testée sans DOM.
 
 export type Box = { top: number; left: number; width: number; height: number };
-export type Viewport = { width: number; height: number };
+export type Viewport = {
+  width: number;
+  height: number;
+  /** Zone réellement visible (visualViewport) : réduite quand le clavier est ouvert. */
+  visibleTop?: number;
+  visibleHeight?: number;
+};
 
 /** Marge autour de la cible éclairée (px). */
 export const SPOTLIGHT_PADDING = 6;
@@ -10,6 +16,16 @@ export const SPOTLIGHT_PADDING = 6;
 export const BUBBLE_GAP = 12;
 /** Hauteur sous laquelle la bulle (texte + boutons) n'est plus utilisable (px). */
 export const MIN_BUBBLE_HEIGHT = 240;
+/** Clavier ouvert : on préfère une bulle basse (à faire défiler) à une cible masquée. */
+export const KEYBOARD_MIN_BUBBLE_HEIGHT = 96;
+/** Réduction de la zone visible au-delà de laquelle le clavier est ouvert (px). */
+const KEYBOARD_THRESHOLD = 100;
+
+function visibleArea(viewport: Viewport): { top: number; bottom: number; keyboard: boolean } {
+  const top = viewport.visibleTop ?? 0;
+  const height = viewport.visibleHeight ?? viewport.height;
+  return { top, bottom: top + height, keyboard: viewport.height - height > KEYBOARD_THRESHOLD };
+}
 
 /** Découpe = cible + marge, rognée à l'écran (une cible plus haute que l'écran ne déborde pas). */
 export function spotlightBox(target: Box, viewport: Viewport, padding = SPOTLIGHT_PADDING): Box {
@@ -34,19 +50,29 @@ export type BubblePlacement =
  * mobile) : bulle en bas de l'écran, par-dessus la cible.
  */
 export function placeBubble(spot: Box, viewport: Viewport, gap = BUBBLE_GAP): BubblePlacement {
-  const spaceAbove = spot.top;
-  const spaceBelow = viewport.height - (spot.top + spot.height);
-  if (Math.max(spaceAbove, spaceBelow) - gap * 2 < MIN_BUBBLE_HEIGHT) return { side: "above", bottom: gap };
+  const visible = visibleArea(viewport);
+  // Distance entre le bas de l'écran et le bas de la zone visible (clavier).
+  const hidden = Math.max(0, viewport.height - visible.bottom);
+  const spaceAbove = spot.top - visible.top;
+  const spaceBelow = visible.bottom - (spot.top + spot.height);
+  const minHeight = visible.keyboard ? KEYBOARD_MIN_BUBBLE_HEIGHT : MIN_BUBBLE_HEIGHT;
+  if (Math.max(spaceAbove, spaceBelow) - gap * 2 < minHeight) return { side: "above", bottom: hidden + gap };
   if (spaceBelow >= spaceAbove) {
-    return { side: "below", top: Math.min(viewport.height, spot.top + spot.height + gap) };
+    return { side: "below", top: Math.max(visible.top + gap, Math.min(visible.bottom, spot.top + spot.height + gap)) };
   }
   // Cible sous l'écran (défilement pas fini) : la bulle reste visible, jamais plus bas que le bord.
-  return { side: "above", bottom: Math.max(gap, Math.min(viewport.height, viewport.height - spot.top + gap)) };
+  const bottom = viewport.height - spot.top + gap;
+  return { side: "above", bottom: Math.max(hidden + gap, Math.min(viewport.height - visible.top, bottom)) };
 }
 
 /** Cible entièrement hors de l'écran (au-dessus ou en dessous). */
 export function isOffScreen(target: { top: number; height: number }, viewportHeight: number): boolean {
   return target.top + target.height <= 0 || target.top >= viewportHeight;
+}
+
+/** Cible qui dépasse d'un bord alors qu'elle tiendrait entière dans l'écran. */
+export function isClipped(target: { top: number; height: number }, viewportHeight: number): boolean {
+  return target.height <= viewportHeight && (target.top < 0 || target.top + target.height > viewportHeight);
 }
 
 /** Cible trop haute pour être centrée avec la bulle à côté : on montre son début. */
@@ -56,6 +82,10 @@ export function isTallTarget(targetHeight: number, viewportHeight: number): bool
 
 /** Place disponible pour la bulle (px), pour limiter sa hauteur. */
 export function bubbleMaxHeight(placement: BubblePlacement, viewport: Viewport, margin = BUBBLE_GAP): number {
-  const offset = placement.side === "below" ? placement.top : placement.bottom;
-  return Math.max(0, viewport.height - offset - margin);
+  const visible = visibleArea(viewport);
+  const room =
+    placement.side === "below"
+      ? visible.bottom - placement.top
+      : viewport.height - placement.bottom - visible.top;
+  return Math.max(0, room - margin);
 }

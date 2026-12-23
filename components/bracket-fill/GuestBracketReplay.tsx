@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { saveBracketPick } from "@/lib/actions/bracket-fill";
 import type { BracketFillData } from "@/lib/queries/bracket-fill";
-import { picksInSaveOrder, type GuestPicks } from "@/lib/bracketFill/guestDraft";
+import { picksInSaveOrder, type GuestPicks, type GuestScores } from "@/lib/bracketFill/guestDraft";
 import { useBracketDraft } from "./useBracketDraft";
 import styles from "./FillPosterView.module.css";
 
@@ -18,9 +18,9 @@ import styles from "./FillPosterView.module.css";
 
 type Status = "idle" | "saving" | "saved" | "failed" | "kept";
 
-async function savePicks(data: BracketFillData, picks: GuestPicks): Promise<boolean> {
-  for (const { seriesId, winnerTeamId } of picksInSaveOrder(data.rounds, picks)) {
-    const result = await saveBracketPick({ seriesId, winnerTeamId, scoreFormat: null });
+async function savePicks(data: BracketFillData, picks: GuestPicks, scores: GuestScores): Promise<boolean> {
+  for (const pick of picksInSaveOrder(data.rounds, picks, scores)) {
+    const result = await saveBracketPick(pick);
     if (!result.success) return false;
   }
   return true;
@@ -28,16 +28,18 @@ async function savePicks(data: BracketFillData, picks: GuestPicks): Promise<bool
 
 export function GuestBracketReplay({ data, competitionId }: { data: BracketFillData; competitionId: string }) {
   const router = useRouter();
-  const { picks, clear } = useBracketDraft(competitionId);
+  const { picks, scores, clear } = useBracketDraft(competitionId);
   const [status, setStatus] = useState<Status>("idle");
   const startedRef = useRef(false);
 
   const hasDraft = Object.keys(picks).length > 0;
+  // Pas filledCount : en playoffs, un vainqueur sans score n'y compte pas.
+  const hasSavedPick = data.rounds.some((round) => round.series.some((s) => s.myPick.winnerTeamId !== null));
 
   async function run() {
     startedRef.current = true;
     setStatus("saving");
-    const ok = await savePicks(data, picks);
+    const ok = await savePicks(data, picks, scores);
     clear();
     setStatus(ok ? "saved" : "failed");
     router.refresh();
@@ -51,7 +53,7 @@ export function GuestBracketReplay({ data, competitionId }: { data: BracketFillD
     // minuteur est annulé et c'est le 2e qui doit partir.
     const timer = window.setTimeout(() => {
       if (startedRef.current) return;
-      if (data.filledCount > 0) {
+      if (hasSavedPick) {
         startedRef.current = true;
         clear();
         setStatus("kept");
@@ -62,7 +64,7 @@ export function GuestBracketReplay({ data, competitionId }: { data: BracketFillD
     return () => window.clearTimeout(timer);
     // run lit les props du rendu courant ; seul le premier passage compte.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasDraft, data.filledCount]);
+  }, [hasDraft, hasSavedPick]);
 
   if (status === "kept") {
     return (

@@ -4,6 +4,7 @@ import {
   applyGuestPick,
   bracketDraftKey,
   parseBracketDraft,
+  parseBracketDraftScores,
   picksInSaveOrder,
   prunePicks,
   serializeBracketDraft,
@@ -71,6 +72,24 @@ describe("ordre d'enregistrement", () => {
   });
 
   it("séries inconnues ignorées", () => {
-    expect(picksInSaveOrder(ROUNDS, { zz: "A", q1: "A" })).toEqual([{ seriesId: "q1", winnerTeamId: "A" }]);
+    expect(picksInSaveOrder(ROUNDS, { zz: "A", q1: "A" })).toEqual([{ seriesId: "q1", winnerTeamId: "A", scoreFormat: null }]);
+  });
+});
+
+describe("playoffs : scores de série", () => {
+  it("aller-retour, gardés seulement pour les séries choisies et les formats connus", () => {
+    const raw = serializeBracketDraft("po", { q1: "A", q2: "C" }, NOW, { q1: "4-2", q3: "4-0" });
+    expect(parseBracketDraftScores(raw, "po", NOW)).toEqual({ q1: "4-2" });
+    expect(parseBracketDraftScores(raw, "autre", NOW)).toEqual({});
+    const bad = JSON.stringify({ competitionId: "po", updatedAt: NOW, picks: { q1: "A" }, scores: { q1: "9-9" } });
+    expect(parseBracketDraftScores(bad, "po", NOW)).toEqual({});
+  });
+
+  it("le score part avec le choix à l'enregistrement", () => {
+    const rounds = [{ series: [{ seriesId: "q1" }, { seriesId: "q2" }] }];
+    expect(picksInSaveOrder(rounds, { q1: "A", q2: "C" }, { q1: "4-1" })).toEqual([
+      { seriesId: "q1", winnerTeamId: "A", scoreFormat: "4-1" },
+      { seriesId: "q2", winnerTeamId: "C", scoreFormat: null },
+    ]);
   });
 });

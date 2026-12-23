@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   advanceTourProgress,
+  isTourHoldingPopups,
   isTourPendingFrom,
+  markTourShownThisVisit,
+  subscribeTourStorage,
+  writeTourProgress,
   previousTourIndex,
   parseTourProgress,
   resolveTourStartIndex,
@@ -93,15 +97,15 @@ describe("étapes", () => {
       kind: "info",
       title: "Cup",
       body: "",
-      when: (context) => context.nbaCupActive,
+      when: (context) => context.bracketAvailable,
     },
     { id: "nav", route: "*", target: "tab-bar", kind: "action", title: "Nav", body: "", advanceOn: "tour:winner-picked" },
   ];
-  const context = { isGuest: false, hasLeagues: false, nbaCupActive: false };
+  const context = { isGuest: false, hasLeagues: false, bracketAvailable: false };
 
   it("filtre les étapes conditionnelles", () => {
     expect(visibleTourSteps(steps, context).map((s) => s.id)).toEqual(["a", "nav"]);
-    expect(visibleTourSteps(steps, { ...context, nbaCupActive: true }).map((s) => s.id)).toEqual([
+    expect(visibleTourSteps(steps, { ...context, bracketAvailable: true }).map((s) => s.id)).toEqual([
       "a",
       "cup",
       "nav",
@@ -154,5 +158,43 @@ describe("previousTourIndex (bouton « Retour »)", () => {
     const progress: TourProgress = { status: "in-progress", stepId: ids[back ?? 0] };
     expect(serializeTourProgress(progress)).toBe("step:c");
     expect(resolveTourStartIndex({ disabled: false, progress: parseTourProgress("step:c"), stepIds: ids })).toBe(3);
+  });
+});
+
+describe("popups : le guide d'abord, les annonces à la visite suivante", () => {
+  function storage(): Storage {
+    const values = new Map<string, string>();
+    return {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => void values.set(key, value),
+      removeItem: (key: string) => void values.delete(key),
+    } as Storage;
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("retenues tant que le guide est à faire, puis jusqu'à la fin de la visite où il a été montré", () => {
+    const localStorage = storage();
+    vi.stubGlobal("window", { localStorage, sessionStorage: storage() });
+    expect(isTourHoldingPopups()).toBe(true);
+    const sessionStorage = storage();
+    vi.stubGlobal("window", { localStorage, sessionStorage, addEventListener() {}, removeEventListener() {} });
+    const listener = vi.fn();
+    const unsubscribe = subscribeTourStorage(listener);
+    markTourShownThisVisit();
+    expect(listener).toHaveBeenCalledTimes(1);
+    writeTourProgress({ status: "done" });
+    expect(isTourHoldingPopups()).toBe(true);
+    unsubscribe();
+    // Visite suivante : nouvel onglet, même appareil.
+    vi.stubGlobal("window", { localStorage, sessionStorage: storage() });
+    expect(isTourHoldingPopups()).toBe(false);
+  });
+
+  it("guide déjà fait avant cette visite : rien n'attend", () => {
+    const localStorage = storage();
+    localStorage.setItem("tour:play:v1", "done");
+    vi.stubGlobal("window", { localStorage, sessionStorage: storage() });
+    expect(isTourHoldingPopups()).toBe(false);
   });
 });

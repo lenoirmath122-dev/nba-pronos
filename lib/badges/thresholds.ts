@@ -102,12 +102,26 @@ export const TIERED_BADGE_THRESHOLDS: Record<TieredBadgeId, TierThresholds> = {
   // l'ancien badge Pilier depuis le 10/08/2026 (migration #28, fusion).
   FIDELE: [5, 15, 30, 50, 80],
 
-  VETERAN: [1, 2, 4, 6, 10],
+  // Palier 1 à la 2e compétition : un nouveau n'est pas « vétéran » (chantier
+  // après la Christmas Cup, lot 3). Comptes antérieurs : VETERAN_LEGACY_THRESHOLDS.
+  VETERAN: [2, 3, 4, 6, 10],
   // Ancienneté du compte en JOURS (1 mois/3 mois/6 mois/1 an/2 ans,
   // approximés à 30/91/182/365/730 jours) — comparé à
   // (now() - users.created_at) calculé côté requête (lib/queries/badges.ts).
   DOYEN: [30, 91, 182, 365, 730],
 };
+
+// Ancienne échelle Vétéran, gardée aux comptes créés avant la mise à jour :
+// les paliers sont calculés à la volée, la changer pour eux retirerait un badge
+// déjà obtenu. Date à caler sur la mise en ligne.
+export const VETERAN_LEGACY_BEFORE = "2026-12-26T00:00:00Z";
+export const VETERAN_LEGACY_THRESHOLDS: TierThresholds = [1, 2, 4, 6, 10];
+
+export function veteranThresholds(accountCreatedAt: string | null | undefined): TierThresholds {
+  return accountCreatedAt && Date.parse(accountCreatedAt) < Date.parse(VETERAN_LEGACY_BEFORE)
+    ? VETERAN_LEGACY_THRESHOLDS
+    : TIERED_BADGE_THRESHOLDS.VETERAN;
+}
 
 // Échelle dédiée "prise de risque" (spec §4.III) — 5 badges DISTINCTS, un
 // par niveau de difficulté de pari (1 à 5), PAS un badge à 5 paliers

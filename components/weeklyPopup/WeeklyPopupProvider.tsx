@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useSyncExternalStore } from "react";
-import { isTourPending, subscribeTourStorage } from "@/lib/tour/state";
+import { isTourHoldingPopups, subscribeTourStorage } from "@/lib/tour/state";
 
 // État « la popup hebdo occupe l'écran » (lot 5, PR 5), lu par
 // NewBadgesWatcher pour passer APRÈS elle (ordre : « Pari validé », popup
@@ -122,13 +122,14 @@ export function useSetOnboardingGuideOpen(): (open: boolean) => void {
 
 /**
  * Visite guidée de /play (components/tour) pas encore finie ni passée : elle
- * passe AVANT tout le reste (guide d'arrivée, NBA Cup, hebdo, récap, badges).
+ * passe AVANT tout le reste (guide d'arrivée, NBA Cup, hebdo, récap, badges),
+ * et tout le reste attend la visite suivante (une fenêtre à la fois).
  * Lu dans le stockage de l'appareil, pas dans un contexte : marche aussi hors
  * provider (invités). Vrai côté serveur et à l'hydratation, comme les autres
  * états « occupé », pour qu'aucune popup ne s'affiche puis disparaisse.
  */
 export function useIsGuidedTourOpen(): boolean {
-  return useSyncExternalStore(subscribeTourStorage, isTourPending, () => true);
+  return useSyncExternalStore(subscribeTourStorage, isTourHoldingPopups, () => true);
 }
 
 /** Journal affiché ou en attente : toutes les autres popups éditoriales patientent. */

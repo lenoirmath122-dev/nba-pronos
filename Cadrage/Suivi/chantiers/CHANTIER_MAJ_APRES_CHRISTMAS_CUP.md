@@ -59,8 +59,11 @@ Fichiers : `lib/tour/steps.ts`, `lib/tour/state.ts`, `components/tour/GuidedTour
 `components/consent/ConsentBanner.tsx`, `components/xmasCupPopup/`, `components/nightJournal/NightJournalWatcher.tsx`.
 1. Les 10 étapes : tes pronos, vainqueur, écart, barème, valider ou brouillon, **prono perso (nouvelle)**, résultats,
    score et points, entre amis, barre du bas.
-2. Bracket : étape retirée de la suite normale, présente seulement en `NBA_CUP` (11 étapes alors). Garder
-   `TOUR_BRACKET_SEEN_KEY`.
+2. Bracket : étape présente en `NBA_CUP` et en `PLAYOFFS` (11 étapes), absente en `DAILY_MATCH` (10)
+   (correction de l'utilisateur, 22/12 : « le bracket doit apparaître en NBA Cup et en playoff »).
+   Invités compris : le bracket des playoffs leur est ouvert (choix de l'utilisateur, 22/12), avec les
+   scores de série, comme en NBA Cup. Seule la NBA Cup
+   marque `TOUR_BRACKET_SEEN_KEY` (popup NBA Cup).
 3. Barème : le tableau complet, tiré de `MATCH_WINNER_POINTS` et `MARGIN_BONUS_DISPLAY_TIERS`
    (`lib/scoring/engine.ts`), jamais recopié à la main. Vérifier la règle affichée en Match du jour.
 4. Prono perso : facultatif, points maximum selon la compétition (15 en Match du jour), aucune pénalité si raté.
@@ -125,3 +128,9 @@ Si besoin de réduire : lots 1, 2 et 4 d'abord, lot 3 dès qu'il est prêt.
 - Lots 2 et 3 touchent la carte de match : le lot 3 part du lot 2 mergé.
 - Retour arrière : revert du merge. La migration n'ouvre qu'un droit : l'ancien code continue de marcher avec elle.
 - Non vérifié : écart 19e / 21e entre classement et profil ; stats OKC-DET qui ne se chargent pas.
+
+## Avancement (22/12/2026)
+
+- Lots 1, 2 et 4 réunis dans `feat/maj-apres-xmas` et en ligne sur test.panierballon.fr ; migration du chat appliquée à la base de test seulement.
+- Corrigé pendant la vérification : bulle du guide écrasée ou hors écran, cartes d'équipe inégales, débordements à 320 px.
+- À traiter au lot 3 : étape 5 du guide, bulle à faire défiler à 375 × 667 ; à 320 px, la ligne de résultat (`LockedRow`) élargit la page à 363 px (défaut antérieur aux lots, présent en production).

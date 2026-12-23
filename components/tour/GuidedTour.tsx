@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { FocusTrap } from "@/components/ui/FocusTrap";
-import { bubbleMaxHeight, isOffScreen, isTallTarget, placeBubble, spotlightBox, type Box, type Viewport } from "@/lib/tour/geometry";
+import { bubbleMaxHeight, isClipped, isOffScreen, isTallTarget, placeBubble, spotlightBox, type Box, type Viewport } from "@/lib/tour/geometry";
 import {
   advanceTourProgress,
   isTourDisabled,
   markTourBracketSeen,
+  markTourShownThisVisit,
   parseTourProgress,
   previousTourIndex,
   readTourRaw,
@@ -16,14 +17,22 @@ import {
   subscribeTourStorage,
   writeTourProgress,
 } from "@/lib/tour/state";
-import { DEFAULT_DONE_HINT, TOUR_EVENTS, tourStepMatchesRoute, tourTargetSelector, type TourStep } from "@/lib/tour/steps";
+import {
+  DEFAULT_DONE_HINT,
+  TOUR_EVENTS,
+  tourStepBody,
+  tourStepMatchesRoute,
+  tourTargetSelector,
+  type TourStep,
+} from "@/lib/tour/steps";
+import { DemoLeagueRow } from "./DemoLeagueRow";
 import { DemoMatchCard } from "./DemoMatchCard";
 import { DemoResultRow } from "./DemoResultRow";
 import styles from "./GuidedTour.module.css";
 
 // Visite guidée « projecteur » (chantier CHANTIER_GUIDE_INTERACTIF). Fond
 // assombri percé autour de l'élément `data-tour` de l'étape, bulle au-dessus
-// ou en dessous, clics bloqués hors de la découpe. Étape `info` : « OK » ;
+// ou en dessous, clics bloqués hors de la découpe. Étape `info` : « Suivant » ;
 // `action` : la découpe laisse passer le geste, on avance sur l'événement émis
 // par le composant (emitTourEvent) ; `choice` : « Valider maintenant » /
 // « Plus tard ».
@@ -31,25 +40,53 @@ import styles from "./GuidedTour.module.css";
 // Avancement mémorisé sur l'appareil (lib/tour/state.ts) : rien n'est rendu
 // côté serveur ni à l'hydratation, le guide apparaît au premier rendu client.
 // Le guide se met en pause tant qu'un autre dialogue modal est ouvert (sa
-// propre confirmation de validation, l'aide « ? », une autre popup) ;
-// l'ordre fin avec les popups de la coquille vient au lot 4.
+// propre confirmation de validation, l'aide « ? », une autre popup) ou que le
+// bandeau cookies est là : une fenêtre à la fois.
 
 /** Délai d'attente d'une cible absente avant de montrer la bulle seule (jamais coincé). */
 const TARGET_WAIT_MS = 4000;
-/** Délai avant de conclure qu'une cible « démo » ou « facultative » n'est pas sur la page. */
+/** Délai, une fois la page rendue, avant de conclure qu'une cible « démo » ou « facultative » n'y est pas. */
 const MISSING_WAIT_MS = 1200;
+/** Page sans repère `data-tour-page` (chargement très lent, erreur) : on conclut quand même. */
+const PAGE_WAIT_MS = 10000;
 /** Contrôles après le défilement : un changement de page peut l'interrompre et laisser la cible hors écran. */
 const SCROLL_CHECKS_MS = [900, 2000, 3500];
 
 const TOUR_UI_ATTRIBUTE = "data-tour-ui";
-/** Étape 6 : une fois vue, la popup NBA Cup ne revient plus (NbaCupPopupWatcher). */
+/** Étape bracket : vue en NBA Cup, la popup NBA Cup ne revient plus (NbaCupPopupWatcher). */
 const BRACKET_STEP_ID = "bracket-entry";
-const OTHER_DIALOG_SELECTOR = `[aria-modal="true"]:not([${TOUR_UI_ATTRIBUTE}])`;
+const OTHER_DIALOG_SELECTOR = `[aria-modal="true"]:not([${TOUR_UI_ATTRIBUTE}]), [data-consent-banner]`;
+const NO_DEMO: Record<DemoKind, boolean> = { match: false, result: false, league: false };
 
 function subscribeDialogs(onChange: () => void): () => void {
   const observer = new MutationObserver(onChange);
   observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-modal"] });
   return () => observer.disconnect();
+}
+
+/** La carte d'exemple, quand elle est affichée, l'emporte sur la page qu'elle couvre. */
+function findTarget(target: string): HTMLElement | null {
+  const selector = tourTargetSelector(target);
+  return (
+    document.querySelector<HTMLElement>(`[data-tour-demo] ${selector}`) ?? document.querySelector<HTMLElement>(selector)
+  );
+}
+
+function scrollToTarget(element: HTMLElement, block: "start" | undefined, behavior: ScrollBehavior): void {
+  const tall = isTallTarget(element.getBoundingClientRect().height, window.innerHeight);
+  const resolved = block ?? (tall ? "start" : "center");
+  element.scrollIntoView({ block: resolved, behavior });
+}
+
+function readViewport(): Viewport {
+  const viewport: Viewport = { width: window.innerWidth, height: window.innerHeight };
+  const visual = window.visualViewport;
+  // Zoom à deux doigts : la zone visible ne dit plus rien du clavier.
+  if (visual && Math.abs(visual.scale - 1) < 0.01) {
+    viewport.visibleTop = visual.offsetTop;
+    viewport.visibleHeight = visual.height;
+  }
+  return viewport;
 }
 
 function isOtherDialogOpen(): boolean {
@@ -60,10 +97,14 @@ type GuidedTourProps = {
   /** Étapes déjà filtrées pour ce joueur (visibleTourSteps). */
   steps: readonly TourStep[];
   isGuest: boolean;
+  /** Points maximum d'un prono perso dans la compétition en cours. */
+  maxBetPoints: number;
+  /** NBA Cup : l'étape bracket vue dispense de la popup NBA Cup. */
+  marksBracketSeen?: boolean;
   onEnd?: (outcome: "done" | "skipped") => void;
 };
 
-export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
+export function GuidedTour({ steps, isGuest, maxBetPoints, marksBracketSeen = false, onEnd }: GuidedTourProps) {
   const pathname = usePathname();
   const router = useRouter();
   // `undefined` = rendu serveur / hydratation : on ne sait pas encore, on ne montre rien.
@@ -72,25 +113,34 @@ export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
   const paused = useSyncExternalStore(subscribeDialogs, isOtherDialogOpen, () => false);
   // Cible absente (aucun match ouvert / terminé) : les étapes `demo` de ce
   // type se jouent sur la maquette correspondante.
-  const [demoKinds, setDemoKinds] = useState<Record<DemoKind, boolean>>({ match: false, result: false });
+  const [demoKinds, setDemoKinds] = useState<Record<DemoKind, boolean>>(NO_DEMO);
   const stepIds = useMemo(() => steps.map((step) => step.id), [steps]);
   // Mémoire de la visite en cours (pas du stockage : sans gravité si perdue).
   // Étapes facultatives sautées faute de cible : sautées aussi en reculant.
   const [skippedIds, setSkippedIds] = useState<ReadonlySet<string>>(() => new Set());
   // Étape la plus loin atteinte : en dessous, une étape geste est déjà faite
-  // et propose « Continuer » (le geste reste possible).
+  // et propose « Suivant » (le geste reste possible).
   const [furthestIndex, setFurthestIndex] = useState(0);
-  // Dernier mouvement = « Retour » : une étape facultative sans cible recule encore.
+  // Dernier mouvement = « Précédent » : une étape facultative sans cible recule encore.
   const [goingBack, setGoingBack] = useState(false);
   // Choix faits sur le match d'exemple, gardés même quand la carte se démonte
-  // (étapes 6 et plus, puis « Retour »).
+  // (étapes 6 et plus, puis « Précédent »).
   const [demoPick, setDemoPick] = useState<DemoPick>({ winner: null, margin: null });
-  // Page quittée par « Retour » : l'étape « va sur cette page » (7) ne doit
+  // Page quittée par « Précédent » : l'étape « va sur cette page » (7) ne doit
   // pas se revalider tant qu'on n'en est pas sorti.
   const backFromPathRef = useRef<string | null>(null);
 
   const index =
     raw === undefined ? null : resolveTourStartIndex({ disabled, progress: parseTourProgress(raw), stepIds });
+
+  // Fin de visite : relancé depuis le Profil, le guide repart de zéro.
+  const resetVisit = useCallback(() => {
+    setDemoKinds(NO_DEMO);
+    setSkippedIds(new Set());
+    setFurthestIndex(0);
+    setGoingBack(false);
+    setDemoPick({ winner: null, margin: null });
+  }, []);
 
   const advance = useCallback(() => {
     if (index === null) return;
@@ -98,8 +148,15 @@ export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
     setGoingBack(false);
     setFurthestIndex((current) => Math.max(current, index + 1));
     writeTourProgress(next);
-    if (next.status === "done") onEnd?.("done");
-  }, [index, stepIds, onEnd]);
+    if (next.status === "done") {
+      resetVisit();
+      onEnd?.("done");
+      return;
+    }
+    // « Suivant » sur une étape dont la suite est sur une autre page : on y va.
+    const nextStep = steps[index + 1];
+    if (nextStep && !tourStepMatchesRoute(nextStep, pathname)) router.push(nextStep.route);
+  }, [index, stepIds, steps, pathname, router, resetVisit, onEnd]);
 
   const back = useCallback(() => {
     if (index === null) return;
@@ -129,11 +186,13 @@ export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
 
   const skip = useCallback(() => {
     writeTourProgress({ status: "skipped" });
+    resetVisit();
     onEnd?.("skipped");
-  }, [onEnd]);
+  }, [resetVisit, onEnd]);
 
   const enterMatchDemo = useCallback(() => setDemoKinds((current) => ({ ...current, match: true })), []);
   const enterResultDemo = useCallback(() => setDemoKinds((current) => ({ ...current, result: true })), []);
+  const enterLeagueDemo = useCallback(() => setDemoKinds((current) => ({ ...current, league: true })), []);
 
   // Étape « touche l'onglet » : on avance dès que le joueur arrive sur la page
   // visée (lien touché dans la découpe, ou tout autre chemin).
@@ -167,8 +226,16 @@ export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
   const canGoBack = previousTourIndex(index, stepIds, skippedIds) !== null;
   const showMatchDemo = demoKinds.match && index <= lastMatchDemoIndex;
   const showResultDemo = demoKinds.result && step.demo === "result";
+  const showLeagueDemo = demoKinds.league && step.demo === "league";
   const stepDemo = step.demo !== undefined && demoKinds[step.demo];
-  const enterDemo = step.demo === "match" ? enterMatchDemo : step.demo === "result" ? enterResultDemo : undefined;
+  const enterDemo =
+    step.demo === "match"
+      ? enterMatchDemo
+      : step.demo === "result"
+        ? enterResultDemo
+        : step.demo === "league"
+          ? enterLeagueDemo
+          : undefined;
 
   return createPortal(
     <div className={styles.root}>
@@ -178,9 +245,11 @@ export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
           hidden={paused}
           pick={demoPick}
           onPick={setDemoPick}
+          maxBetPoints={maxBetPoints}
         />
       ) : null}
       {showResultDemo ? <DemoResultRow hidden={paused} /> : null}
+      {showLeagueDemo ? <DemoLeagueRow hidden={paused} /> : null}
       {paused ? null : (
         <TourStepView
           key={step.id}
@@ -189,6 +258,8 @@ export function GuidedTour({ steps, isGuest, onEnd }: GuidedTourProps) {
           total={steps.length}
           demo={stepDemo}
           isGuest={isGuest}
+          maxBetPoints={maxBetPoints}
+          marksBracketSeen={marksBracketSeen}
           revisit={index < furthestIndex}
           onAdvance={advance}
           onBack={canGoBack ? back : undefined}
@@ -205,7 +276,8 @@ type DemoKind = NonNullable<TourStep["demo"]>;
 
 export type DemoPick = { winner: string | null; margin: number | null };
 
-type Layout = { rect: Box | null; viewport: Viewport };
+/** `busy` : la page a des matchs à venir (on ne dit pas « pas de match »). */
+type Layout = { rect: Box | null; viewport: Viewport; busy: boolean };
 
 function sameLayout(a: Layout, b: Layout): boolean {
   const r1 = a.rect;
@@ -218,37 +290,86 @@ function sameLayout(a: Layout, b: Layout): boolean {
       r1.left === r2.left &&
       r1.width === r2.width &&
       r1.height === r2.height);
-  return sameRect && a.viewport.width === b.viewport.width && a.viewport.height === b.viewport.height;
+  return (
+    sameRect &&
+    a.busy === b.busy &&
+    a.viewport.width === b.viewport.width &&
+    a.viewport.height === b.viewport.height &&
+    a.viewport.visibleTop === b.viewport.visibleTop &&
+    a.viewport.visibleHeight === b.viewport.visibleHeight
+  );
 }
 
 /** Position de la cible, suivie au scroll, au redimensionnement et aux changements du DOM. */
 function useTargetLayout(
-  target: string,
+  step: TourStep,
   onMissing: (() => void) | undefined
 ): { layout: Layout | null; timedOut: boolean } {
   const [layout, setLayout] = useState<Layout | null>(null);
   const [timedOut, setTimedOut] = useState(false);
+  const { target, route, scrollBlock } = step;
 
   useEffect(() => {
-    const selector = tourTargetSelector(target);
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const pageSelector = route === "*" ? null : `[data-tour-page="${route}"]`;
     let frame = 0;
     let scrolled = false;
     let found = false;
+    let armed = false;
+    let missingTimer = 0;
+    let timeoutTimer = 0;
+
+    // Les délais « cible absente » ne courent qu'une fois la page rendue : sur
+    // un réseau lent, on ne conclut pas « pas de match » pendant le chargement.
+    function arm() {
+      if (armed) return;
+      armed = true;
+      window.clearTimeout(pageTimer);
+      if (onMissing) {
+        missingTimer = window.setTimeout(() => {
+          if (!found) onMissing();
+        }, MISSING_WAIT_MS);
+      }
+      timeoutTimer = window.setTimeout(() => {
+        if (!found) setTimedOut(true);
+      }, TARGET_WAIT_MS);
+    }
+
+    // Rattrapage sans animation, en nombre limité : on ne lutte pas contre le
+    // joueur qui défile. Compté depuis l'apparition de la cible : une page lente
+    // à charger arrive bien après le montage de l'étape.
+    let scrollChecks: number[] = [];
+    function watchScroll() {
+      scrollChecks = SCROLL_CHECKS_MS.map((delay) =>
+        window.setTimeout(() => {
+          const element = findTarget(target);
+          if (!element) return;
+          const box = element.getBoundingClientRect();
+          // Hors écran, ou rognée par un bord (défilement arrêté en route).
+          if (!isOffScreen(box, window.innerHeight) && !isClipped(box, window.innerHeight)) return;
+          scrollToTarget(element, scrollBlock, "auto");
+        }, delay)
+      );
+    }
 
     function measure() {
       frame = 0;
-      const element = document.querySelector<HTMLElement>(selector);
+      const page = pageSelector ? document.querySelector(pageSelector) : null;
+      if (page || !pageSelector) arm();
+      const element = findTarget(target);
       if (element && !scrolled) {
         scrolled = true;
-        const tall = isTallTarget(element.getBoundingClientRect().height, window.innerHeight);
-        element.scrollIntoView({ block: tall ? "start" : "center", behavior: reduceMotion ? "auto" : "smooth" });
+        // Carte rangée dans une section repliée (« plus tard ») : on l'ouvre.
+        element.closest("details:not([open])")?.setAttribute("open", "");
+        scrollToTarget(element, scrollBlock, reduceMotion ? "auto" : "smooth");
+        watchScroll();
       }
       if (element) found = true;
       const box = element?.getBoundingClientRect();
       const next: Layout = {
         rect: box ? { top: box.top, left: box.left, width: box.width, height: box.height } : null,
-        viewport: { width: window.innerWidth, height: window.innerHeight },
+        viewport: readViewport(),
+        busy: Number(page?.getAttribute("data-tour-matches") ?? 0) > 0,
       };
       setLayout((previous) => (previous && sameLayout(previous, next) ? previous : next));
     }
@@ -257,28 +378,15 @@ function useTargetLayout(
       if (frame === 0) frame = window.requestAnimationFrame(measure);
     }
 
-    // Rattrapage sans animation, en nombre limité : on ne lutte pas contre le joueur qui défile.
-    const scrollChecks = SCROLL_CHECKS_MS.map((delay) =>
-      window.setTimeout(() => {
-        const element = document.querySelector<HTMLElement>(selector);
-        if (!element || !isOffScreen(element.getBoundingClientRect(), window.innerHeight)) return;
-        const tall = isTallTarget(element.getBoundingClientRect().height, window.innerHeight);
-        element.scrollIntoView({ block: tall ? "start" : "center", behavior: "auto" });
-      }, delay)
-    );
-
+    const pageTimer = window.setTimeout(arm, PAGE_WAIT_MS);
     schedule();
-    const missingTimer = onMissing
-      ? window.setTimeout(() => {
-          if (!found) onMissing();
-        }, MISSING_WAIT_MS)
-      : 0;
-    const timer = window.setTimeout(() => {
-      if (!found) setTimedOut(true);
-    }, TARGET_WAIT_MS);
     // Cible rendue plus tard (chargement) ou déplacée par un contenu inséré au-dessus.
     const observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["open"] });
+    // Image ou police chargée après coup : la page bouge sans changement du DOM,
+    // et une découpe restée à l'ancienne place bloquerait le geste.
+    const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
+    resizeObserver?.observe(document.body);
     window.addEventListener("scroll", schedule, { capture: true, passive: true });
     window.addEventListener("resize", schedule);
     // iOS : barre d'adresse et clavier changent la zone visible sans « resize » fiable.
@@ -288,15 +396,17 @@ function useTargetLayout(
     return () => {
       if (frame !== 0) window.cancelAnimationFrame(frame);
       scrollChecks.forEach((id) => window.clearTimeout(id));
+      window.clearTimeout(pageTimer);
       window.clearTimeout(missingTimer);
-      window.clearTimeout(timer);
+      window.clearTimeout(timeoutTimer);
       observer.disconnect();
+      resizeObserver?.disconnect();
       window.removeEventListener("scroll", schedule, { capture: true });
       window.removeEventListener("resize", schedule);
       window.visualViewport?.removeEventListener("resize", schedule);
       window.visualViewport?.removeEventListener("scroll", schedule);
     };
-  }, [target, onMissing]);
+  }, [target, route, scrollBlock, onMissing]);
 
   return { layout, timedOut };
 }
@@ -308,7 +418,9 @@ type TourStepViewProps = {
   /** Étape jouée sur le match générique. */
   demo: boolean;
   isGuest: boolean;
-  /** Étape déjà passée (on y est revenu par « Retour ») : geste déjà fait. */
+  maxBetPoints: number;
+  marksBracketSeen: boolean;
+  /** Étape déjà passée (on y est revenu par « Précédent ») : geste déjà fait. */
   revisit: boolean;
   onAdvance: () => void;
   /** Absent sur la première étape. */
@@ -324,15 +436,17 @@ function TourStepView({
   total,
   demo,
   isGuest,
+  maxBetPoints,
+  marksBracketSeen,
   revisit,
   onAdvance,
   onBack,
   onSkip,
   onMissing,
 }: TourStepViewProps) {
-  const { layout, timedOut } = useTargetLayout(step.target, onMissing);
+  const { layout, timedOut } = useTargetLayout(step, onMissing);
   const rect = layout?.rect ?? null;
-  // Geste fait sur une étape `confirmGesture` : « Continuer » apparaît.
+  // Geste fait sur une étape `confirmGesture` : « Suivant » apparaît.
   const [gestureMade, setGestureMade] = useState(false);
 
   // Étape geste ou choix : le composant signale que c'est fait.
@@ -348,8 +462,14 @@ function TourStepView({
   // Bracket NBA Cup montré par le guide : plus besoin de la popup NBA Cup.
   const targetShown = rect !== null;
   useEffect(() => {
-    if (step.id === BRACKET_STEP_ID && targetShown) markTourBracketSeen();
-  }, [step.id, targetShown]);
+    if (marksBracketSeen && step.id === BRACKET_STEP_ID && targetShown) markTourBracketSeen();
+  }, [marksBracketSeen, step.id, targetShown]);
+
+  // Bulle à l'écran : les annonces attendront la visite suivante.
+  const shown = layout !== null && (rect !== null || timedOut);
+  useEffect(() => {
+    if (shown) markTourShownThisVisit();
+  }, [shown]);
 
   // Cible pas encore là : on attend sans rien bloquer, puis bulle seule (jamais coincé).
   if (!layout || (!rect && !timedOut)) return null;
@@ -363,8 +483,8 @@ function TourStepView({
   const canContinue = !waitsForGesture || gestureMade || revisit;
   // Choix réel seulement sur un vrai match éclairé ; en démo il n'y a rien à valider.
   const offersChoice = step.kind === "choice" && spot !== null && !demo;
-  const okLabel = step.kind === "info" ? (step.okLabel ?? "OK") : step.kind === "choice" && demo ? "OK" : "Continuer";
-  const body = demo && step.demoBody ? step.demoBody : isGuest && step.guestBody ? step.guestBody : step.body;
+  const okLabel = step.kind === "info" ? (step.okLabel ?? "Suivant") : "Suivant";
+  const body = tourStepBody(step, { demo, busy: layout.busy, isGuest, maxBetPoints });
 
   function requestFromTarget() {
     if (step.kind !== "choice") return;
@@ -429,6 +549,16 @@ function TourStepView({
         <p id={bodyId} className={styles.body}>
           {body}
         </p>
+        {step.table ? (
+          <dl className={styles.table}>
+            {step.table.map((row) => (
+              <div key={row.label} className={styles.tableRow}>
+                <dt>{row.label}</dt>
+                <dd>{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
         {waitsForGesture ? (
           <p className={styles.hint}>
             {canContinue
@@ -452,7 +582,7 @@ function TourStepView({
           <div className={styles.actions}>
             {canContinue ? (
               <button type="button" className={styles.primary} onClick={onAdvance}>
-                {waitsForGesture ? "Continuer" : okLabel}
+                {okLabel}
               </button>
             ) : null}
             <TourLinks onBack={onBack} onSkip={onSkip} />
@@ -463,17 +593,17 @@ function TourStepView({
   );
 }
 
-/** Liens discrets sous la bulle : « Retour » (sauf étape 1) et « Passer le guide ». */
+/** Liens discrets sous la bulle : « Précédent » (sauf étape 1) et « Passer ». */
 function TourLinks({ onBack, onSkip }: { onBack: (() => void) | undefined; onSkip: () => void }) {
   return (
     <div className={styles.links}>
       {onBack ? (
         <button type="button" className={styles.skip} onClick={onBack}>
-          Retour
+          Précédent
         </button>
       ) : null}
       <button type="button" className={styles.skip} onClick={onSkip}>
-        Passer le guide
+        Passer
       </button>
     </div>
   );

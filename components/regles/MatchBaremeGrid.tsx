@@ -5,7 +5,8 @@ import { MATCH_WINNER_POINTS, MARGIN_BONUS_DISPLAY_TIERS } from "@/lib/scoring/e
 // (28/08/2026) pour être réutilisé tel quel dans le pop-up d'aide de l'écran
 // Jouer (RuleHelpButton sur app/(app)/play/page.tsx). Valeurs lues depuis
 // lib/scoring/engine.ts (C3/ARCH-002) plutôt que recopiées à la main.
-export function MatchBaremeGrid() {
+// `daily` : Match du jour, sans bracket.
+export function MatchBaremeGrid({ daily = false }: { daily?: boolean }) {
   const maxMarginBonus = MARGIN_BONUS_DISPLAY_TIERS[0].points;
   return (
     <>
@@ -27,7 +28,7 @@ export function MatchBaremeGrid() {
         {MATCH_WINNER_POINTS + maxMarginBonus} points.
       </p>
       <p className={styles.note}>
-        Une fois le match terminé, tes points (et ceux du bracket si la série est décidée) sont
+        Une fois le match terminé, tes points{daily ? "" : " (et ceux du bracket si la série est décidée)"} sont
         calculés automatiquement, généralement dans les 30 minutes qui suivent — pas besoin
         d&apos;attendre un admin.
       </p>

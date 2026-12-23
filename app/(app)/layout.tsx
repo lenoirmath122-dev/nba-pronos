@@ -25,6 +25,7 @@ import { NightJournalWatcher } from "@/components/nightJournal/NightJournalWatch
 import { isNightJournalEnabled } from "@/lib/nightJournal/flag";
 import { ThemeSync } from "@/components/theme/ThemeSync";
 import { PlayTour } from "@/components/tour/PlayTour";
+import { getActiveCompetition } from "@/lib/cache/commonData";
 import type { BackgroundTheme, ThemePreference } from "@/lib/theme/cookie";
 import styles from "./layout.module.css";
 
@@ -43,6 +44,10 @@ export default async function AppLayout({
     data: { user },
   } = await supabase.auth.getUser();
 
+  // Pour le guide : étape bracket (NBA Cup) et points maximum du prono perso.
+  // Lecture en cache (lib/cache/commonData.ts).
+  const competitionType = (await getActiveCompetition(supabase).catch(() => null))?.type ?? null;
+
   if (!user) {
     return (
       <div className={styles.shell}>
@@ -58,7 +63,7 @@ export default async function AppLayout({
                 {/* Christmas Cup (chantier du 14/12/2026), visiteurs compris. */}
                 <XmasCupPopupWatcher />
                 {/* Visite guidée de /play (components/tour), aussi pour l'invité. */}
-                <PlayTour isGuest />
+                <PlayTour isGuest competitionType={competitionType} />
               </ValidatedDialogProvider>
             </ToastProvider>
           </UnsavedGuardProvider>
@@ -135,10 +140,9 @@ export default async function AppLayout({
             {/* Guide d'arrivée : notifications + raccourci écran d'accueil. */}
             <OnboardingGuide />
             </WeeklyPopupProvider>
-            {/* Visite guidée de /play (components/tour). Se met en pause tant
-                qu'une autre popup modale est ouverte ; l'ordre fin avec les
-                popups ci-dessus vient au lot 4. */}
-            <PlayTour isGuest={false} />
+            {/* Visite guidée de /play (components/tour). Passe après le bandeau
+                cookies ; les popups ci-dessus attendent la visite suivante. */}
+            <PlayTour isGuest={false} competitionType={competitionType} />
           </ValidatedDialogProvider>
         </ToastProvider>
       </UnsavedGuardProvider>

@@ -52,9 +52,9 @@ type FillSeriesCardProps = {
   /** Ref de mesure pour TreeConnectors.tsx (traits de connexion) — posée
    *  sur `.card`, la SEULE boîte bordée de ce composant. */
   cardRef: (el: HTMLElement | null) => void;
-  /** Visiteur sans compte (bracket NBA Cup en invité, 28/11/2026) : le choix
+  /** Visiteur sans compte (bracket en invité) : le choix
    *  reste dans le navigateur, aucun appel serveur ni coche « Enregistré ». */
-  onGuestPick?: (seriesId: string, winnerTeamId: string) => void;
+  onGuestPick?: (seriesId: string, winnerTeamId: string, scoreFormat: BetSeriesFormat | null) => void;
 };
 
 export function FillSeriesCard({
@@ -109,7 +109,7 @@ export function FillSeriesCard({
     setScoreFormat(nextScoreFormat);
     onError(null);
     if (onGuestPick) {
-      onGuestPick(series.seriesId, nextWinnerTeamId);
+      onGuestPick(series.seriesId, nextWinnerTeamId, nextScoreFormat);
       return;
     }
     saveChainRef.current = saveChainRef.current.catch(() => {}).then(async () => {

@@ -191,7 +191,7 @@ export default async function ReglesPage() {
             (score erroné, mauvaise saisie...) directement depuis « Mes pronos » ou « Résultats ».
           </p>
           <p className={styles.baremeLabel}>Barème par match</p>
-          <MatchBaremeGrid />
+          <MatchBaremeGrid daily={isDailyMatch} />
         </section>
 
         <section className={`${styles.section} glass-card`} aria-label="Pronos personnalisés">
