@@ -1,5 +1,6 @@
 import "server-only";
 
+import { requireAdmin } from "@/lib/admin/requireAdmin";
 import { readPayload, type DraftPayload } from "@/lib/drafts/schema";
 import { parisDateKey } from "@/lib/dates/paris";
 import type { CompetitionType } from "@/lib/competitions/types";
@@ -97,7 +98,14 @@ export async function getDraftTeams(): Promise<DraftTeam[]> {
   return (data ?? []) as DraftTeam[];
 }
 
+/** La garde du layout ne suffit pas : ces lectures passent par service_role. */
+async function assertAdmin() {
+  const session = await requireAdmin();
+  if ("error" in session) throw new Error(session.error);
+}
+
 export async function getDraftContext(): Promise<DraftContext> {
+  await assertAdmin();
   const supabase = await getServerClient();
   const [teams, usedRefs, active] = await Promise.all([
     getDraftTeams(),
@@ -135,6 +143,7 @@ export type ActiveProgram = {
 };
 
 export async function getActiveProgram(nowMs: number = Date.now()): Promise<ActiveProgram | null> {
+  await assertAdmin();
   const supabase = await getServerClient();
   const { data: competition } = await supabase
     .from("competitions")

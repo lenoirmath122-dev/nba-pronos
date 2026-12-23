@@ -184,6 +184,7 @@ function fakeSupabase(state: FakeState): SupabaseClient {
           q.op = "delete";
           return b;
         },
+        in: () => b,
         maybeSingle: () => Promise.resolve(run(q, true)),
         single: () => Promise.resolve(run(q, true)),
         then: (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) => Promise.resolve(run(q, false)).then(res, rej),

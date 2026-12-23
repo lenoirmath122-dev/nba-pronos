@@ -193,6 +193,13 @@ begin
   end if;
   select coalesce(array_agg(x::date order by x), '{}') into v_off
   from jsonb_array_elements_text(v_calendar -> 'offDays') x;
+  -- Soirs laissés vides dans une semaine « à la main » : jamais tirés au sort.
+  if jsonb_typeof(p -> 'closedDays') = 'array' then
+    select coalesce(array_agg(distinct u.day order by u.day), '{}') into v_off
+    from (select unnest(v_off) as day
+          union all
+          select x::date from jsonb_array_elements_text(p -> 'closedDays') x) u;
+  end if;
 
   v_draw := case when d.type = 'DAILY_MATCH' then coalesce(p ->> 'drawMode', 'MANUAL') else 'MANUAL' end;
 
@@ -336,7 +343,12 @@ begin
         select x from jsonb_array_elements(v_picks) x where (x ->> 'day')::date = v_day
         order by (x ->> 'date')::timestamptz, x ->> 'ref'
       loop
-        v_game := v_game + 1;
+        -- Premier numéro libre : un match retiré laisse un trou.
+    select min(n) into v_game from generate_series(1, 20) n
+    where not exists (select 1 from public.matches m where m.series_id = v_series and m.game_number = n);
+    if v_game is null then
+      raise exception '20 matchs par soir au plus.';
+    end if;
         insert into public.matches (competition_id, series_id, game_number, scheduled_at, status, home_team_id, away_team_id)
         values (v_comp, v_series, v_game, (v_item ->> 'date')::timestamptz, 'SCHEDULED',
                 (v_item ->> 'home')::uuid, (v_item ->> 'away')::uuid)
@@ -463,7 +475,6 @@ begin
     values (c.id, 'DAILY', null, v_slot) returning id into v_series;
   end if;
 
-  select coalesce(max(m.game_number), 0) into v_game from public.matches m where m.series_id = v_series;
   for v_item in select x from jsonb_array_elements(p_matches) x order by (x ->> 'date')::timestamptz loop
     perform public.draft_check_match(v_item, p_day);
     if exists (select 1 from public.matches m where m.series_id = v_series
@@ -489,6 +500,14 @@ begin
     update public.series s set team1_id = m.home_team_id, team2_id = m.away_team_id
     from public.matches m where s.id = v_series and m.series_id = v_series;
   end if;
+
+  -- Soir éloigné : les jours intermédiaires ne doivent pas être tirés au sort.
+  update public.competitions set
+    off_days = off_days || array(
+      select g::date from generate_series((ends_on + 1)::timestamp, (p_day - 1)::timestamp, interval '1 day') g
+      union all
+      select g::date from generate_series((p_day + 1)::timestamp, (starts_on - 1)::timestamp, interval '1 day') g)
+  where id = c.id and off_days is not null;
 
   update public.competitions set
     off_days = case when off_days is null then null else array_remove(off_days, p_day) end,

@@ -121,7 +121,8 @@ export async function syncSchedule(referenceDate: Date = new Date()): Promise<Sy
 
   const [{ data: teamMapData }, { data: matchMapData }, { data: seriesData }] = await Promise.all([
     supabase.from("entity_mappings").select("internal_id, source_ref").eq("entity_type", "TEAM").eq("source_type", "HIGHLIGHTLY"),
-    supabase.from("entity_mappings").select("internal_id, source_ref").eq("entity_type", "MATCH").eq("source_type", "HIGHLIGHTLY"),
+    supabase.from("entity_mappings").select("internal_id, source_ref").eq("entity_type", "MATCH").eq("source_type", "HIGHLIGHTLY")
+      .in("source_ref", allMatches.map((m) => String(m.id))),
     supabase.from("series").select("id, competition_id, team1_id, team2_id, official_status, slot_index, round").eq("competition_id", activeCompetition.id),
   ]);
 

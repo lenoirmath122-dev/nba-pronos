@@ -4,6 +4,7 @@ import {
   deriveCalendar,
   draftWeekRanges,
   loadDays,
+  manualEmptyNights,
   missingItems,
   pickTeamGames,
   scheduleChanges,
@@ -202,5 +203,27 @@ describe("calendrier et horaires", () => {
     ];
     const changes = scheduleChanges(selected, { d: [{ ref: "1", date: "2027-01-05T00:30:00Z", home: BOS, away: NYK }] });
     expect(changes.map((c) => [c.ref, c.kind])).toEqual([["1", "moved"], ["2", "gone"]]);
+  });
+});
+
+describe("manualEmptyNights", () => {
+  const base = () => {
+    const payload = emptyPayload("2027-01-01");
+    payload.calendar.startsOn = "2027-01-11";
+    payload.calendar.endsOn = "2027-01-13";
+    return payload;
+  };
+
+  it("ferme les soirs vides d'une semaine à la main quand le reste est tiré au sort", () => {
+    const payload = base();
+    payload.drawMode = "RANDOM";
+    payload.weeks = [
+      { weekEndDate: weekEndOfDay("2027-01-11"), name: "", question: "", teams: [], publish: false, drawMode: "MANUAL" },
+    ];
+    expect(manualEmptyNights(payload)).toEqual(["2027-01-11", "2027-01-12", "2027-01-13"]);
+  });
+
+  it("ne ferme rien sans tirage au sort", () => {
+    expect(manualEmptyNights(base())).toEqual([]);
   });
 });

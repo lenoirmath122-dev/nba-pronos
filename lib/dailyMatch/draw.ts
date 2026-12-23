@@ -265,11 +265,7 @@ export async function runDailyDraw(deps: DrawDeps, opts: DrawOptions): Promise<D
     "Mappings équipes"
   ) as { internal_id: string; source_ref: string }[];
   const teamIdByRef = new Map(teamMaps.map((r) => [r.source_ref, r.internal_id]));
-  const matchMaps = must(
-    await supabase.from("entity_mappings").select("source_ref").eq("entity_type", "MATCH").eq("source_type", "HIGHLIGHTLY"),
-    "Mappings matchs"
-  ) as { source_ref: string }[];
-  const mappedMatchRefs = new Set(matchMaps.map((r) => r.source_ref));
+  const mappedMatchRefs = new Set<string>();
 
   const existingSeries = must(
     await supabase.from("series").select("id, slot_index").eq("competition_id", competition.id).eq("round", "DAILY"),
@@ -300,6 +296,13 @@ export async function runDailyDraw(deps: DrawDeps, opts: DrawOptions): Promise<D
     }
 
     const { data: apiMatches, requestsRemaining } = await deps.fetchDay(day);
+    // Lecture limitée aux matchs du jour : la table entière dépasse 1000 lignes.
+    const matchMaps = must(
+      await supabase.from("entity_mappings").select("source_ref").eq("entity_type", "MATCH").eq("source_type", "HIGHLIGHTLY")
+        .in("source_ref", apiMatches.map((m) => String(m.id))),
+      "Mappings matchs"
+    ) as { source_ref: string }[];
+    for (const r of matchMaps) mappedMatchRefs.add(r.source_ref);
     const candidates = filterCandidates(
       apiMatches.map((m) => ({
         id: m.id,

@@ -68,6 +68,14 @@ export function weekMode(payload: DraftPayload, weekEndDate: string): DrawMode {
   return payload.weeks.find((w) => w.weekEndDate === weekEndDate)?.drawMode ?? payload.drawMode;
 }
 
+/** Soirs laissés vides dans une semaine « à la main » alors que la compétition
+ *  tire au sort : au lancement ils deviennent des jours sans match. */
+export function manualEmptyNights(payload: DraftPayload): string[] {
+  if (payload.drawMode === "MANUAL") return [];
+  const filled = new Set(payload.picks.map((p) => p.day));
+  return competitionDays(payload).filter((d) => !filled.has(d) && weekMode(payload, weekEndOfDay(d)) === "MANUAL");
+}
+
 /** Recalcule la proposition. Les choix à la main sont gardés, les matchs retirés
  *  à la main ne reviennent pas, et un jour sans calendrier chargé ou « à la
  *  main » reste tel quel. */
@@ -221,6 +229,11 @@ export function missingItems(input: {
       }
     }
     if (twice.size > 0) blocking.push(`Une équipe joue deux fois le même soir : ${listDays([...twice])}.`);
+
+    const early = publishFrom ? payload.picks.filter((p) => p.day < publishFrom) : [];
+    if (early.length > 0) {
+      warnings.push(`Matchs avant le premier jour d'apparition, publiés le jour même : ${listDays([...new Set(early.map((p) => p.day))])}.`);
+    }
 
     const filled = new Set(payload.picks.map((p) => p.day));
     const empty = competitionDays(payload).filter((d) => !offDays.has(d) && !filled.has(d));

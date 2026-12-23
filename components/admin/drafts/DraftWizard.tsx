@@ -341,7 +341,10 @@ export function DraftWizard({ draft, context, initialStep }: { draft: Draft; con
                         ? await launchDraft({ id: draft.id, acceptUnverified })
                         : await deleteDraft(draft.id);
                     setConfirm(null);
-                    if (!result.success) return setFeedback({ error: true, text: result.error });
+                    if (!result.success) {
+                      if ("updatedAt" in result && result.updatedAt) setUpdatedAt(result.updatedAt);
+                      return setFeedback({ error: true, text: result.error });
+                    }
                     setDirty(false);
                     router.push("/admin/competitions");
                     router.refresh();

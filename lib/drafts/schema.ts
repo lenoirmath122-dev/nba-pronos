@@ -100,6 +100,8 @@ export type ScheduleCheck = {
 export type DraftPayload = DraftEditable & {
   calendarDays: Record<string, CalendarGame[]>;
   check: ScheduleCheck | null;
+  /** Calculé au lancement, lu par launch_competition. */
+  closedDays?: string[];
 };
 
 export function emptyPayload(today: string): DraftPayload {

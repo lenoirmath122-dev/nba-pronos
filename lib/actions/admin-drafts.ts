@@ -12,7 +12,7 @@ import { CRON_MIN_REMAINING } from "@/lib/dailyMatch/draw";
 import { parisDateKey } from "@/lib/dates/paris";
 import { calendarFetcher } from "@/lib/drafts/calendar";
 import { attachCupGames } from "@/lib/drafts/cup";
-import { competitionDays, deriveCalendar, loadDays, missingItems, scheduleChanges } from "@/lib/drafts/rules";
+import { competitionDays, deriveCalendar, loadDays, manualEmptyNights, missingItems, scheduleChanges } from "@/lib/drafts/rules";
 import {
   editableSchema,
   emptyPayload,
@@ -29,9 +29,11 @@ import { getUsedMatchRefs } from "@/lib/queries/admin-drafts";
 
 export type DraftResult =
   | { success: true; updatedAt: string; payload: DraftPayload; message?: string }
-  | { success: false; error: string };
+  | { success: false; error: string; updatedAt?: string };
 
-export type SimpleResult = { success: true; message: string } | { success: false; error: string };
+export type SimpleResult =
+  | { success: true; message: string }
+  | { success: false; error: string; updatedAt?: string };
 
 /** Jours chargés par clic (une requête Highlightly chacun). */
 const DAYS_PER_LOAD = 7;
@@ -116,7 +118,11 @@ export async function saveDraft(input: {
   if (!row) return { success: false, error: "Brouillon introuvable." };
   if (row.updated_at !== input.updatedAt) return { success: false, error: STALE };
   const stored = readPayload(row.payload, parisDateKey(Date.now()));
-  return writeDraft(session, row, { ...stored, ...parsed.data }, name.data);
+  const next = { ...stored, ...parsed.data };
+  // Matchs ou dates modifiés : la relecture des horaires ne vaut plus.
+  const checked = (d: DraftPayload) => JSON.stringify([d.picks, d.cup, d.calendar]);
+  if (checked(next) !== checked(stored)) next.check = null;
+  return writeDraft(session, row, next, name.data);
 }
 
 /** Charge les prochains jours demandés qui ne sont pas encore dans le
@@ -237,10 +243,11 @@ export async function launchDraft(input: {
     }
   }
 
-  const written = await writeDraft(session, row, payload);
+  const written = await writeDraft(session, row, { ...payload, closedDays: manualEmptyNights(payload) });
   if (!written.success) return written;
   const { error } = await session.supabase.rpc("launch_competition", { p_draft_id: row.id });
-  if (error) return { success: false, error: error.message };
+  // Le brouillon vient d'être réécrit : l'écran doit suivre, sinon « a changé ailleurs ».
+  if (error) return { success: false, error: error.message, updatedAt: written.updatedAt };
   invalidateAllCommonData();
   revalidatePath("/", "layout");
   return { success: true, message: "Compétition lancée." };
