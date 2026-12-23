@@ -6,12 +6,14 @@
 
 .top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }
 
 .identity {
-  flex: 1;
+  flex: 1 1 10rem;
+  overflow-wrap: anywhere;
   min-width: 0;
 }
 
