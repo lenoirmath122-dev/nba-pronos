@@ -116,6 +116,9 @@ export default async function AdminCompetitionsPage() {
               )}
             </div>
           )}
+          <Link href="/admin/competitions/semaines" className={styles.createLink}>
+            Préparer les semaines
+          </Link>
           <Link href="/admin/competitions/results" className={styles.createLink}>
             Saisir les résultats
           </Link>

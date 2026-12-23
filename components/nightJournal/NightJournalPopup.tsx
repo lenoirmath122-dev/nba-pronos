@@ -139,6 +139,16 @@ export function NightJournalPopup({ view, names, onClose, themeOverride, onPrima
               Fermer
             </button>
           </div>
+          {content.week ? (
+            <div className={s.week}>
+              <p className={s.weekName}>{content.week.name}</p>
+              <div className={s.weekLine} aria-hidden="true">
+                {content.week.colors.map((color) => (
+                  <span key={color} style={{ background: color }} />
+                ))}
+              </div>
+            </div>
+          ) : null}
           {!full && tabs.length > 0 ? (
             <div className={s.tabs} role="tablist" aria-label="Éditions du Journal">
               {tabs.map((t, i) => (

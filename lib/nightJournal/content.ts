@@ -151,6 +151,8 @@ export type JournalEditionContent = {
   primaryAction: PrimaryAction | null;
   /** Un résultat ou un bonus n'est pas encore arbitré. */
   provisional: boolean;
+  /** Semaine habillée, figée à la génération (absente : aucune). */
+  week?: { name: string; colors: string[] };
 };
 
 // ── Vue joueur (RPC current_night_journal → popup) ───────────────────────────
