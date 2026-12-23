@@ -149,3 +149,4 @@ Panel : https://claude.ai/artifact/WSFMQLbyoqUre9im1QXkig (copie locale de la pa
 2. Bilan, choix des corrections avec l'utilisateur, corrections sur la branche de travail puis sur le site de test. Jamais en production.
 3. **Après corrections** : rejouer le lot 2 ET tout le lot 1 (6 joueurs), phase « apres », pour comparer et vérifier que rien n'est cassé.
 4. Ensuite seulement, lot 5 (vraies personnes).
+- 23/12 : étape 1 faite (14 rapports, Claude et Muse) ; 19 corrections validées par l'utilisateur, plan dans `CHANTIER_MENUS_PROFIL.md`.
