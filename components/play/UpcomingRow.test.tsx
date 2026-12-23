@@ -223,3 +223,20 @@ describe("carte de match : brouillon automatique", () => {
     expect(screen.getByRole("status").textContent).toBe("");
   });
 });
+
+describe("carte de match : pastille d'état", () => {
+  it("suit la saisie à l'écran, même si le serveur n'a pas encore été relu", () => {
+    show({ myWinnerTeamId: HOME.id, viewStatus: "INCOMPLETE" });
+    expect(screen.getByText("incomplet")).toBeTruthy();
+    plus();
+    expect(screen.getByText("prêt")).toBeTruthy();
+    expect(screen.queryByText("incomplet")).toBeNull();
+  });
+
+  it("rien choisi : pas de pastille ; vainqueur seul : incomplet", () => {
+    show();
+    expect(screen.queryByText("incomplet")).toBeNull();
+    pickHome();
+    expect(screen.getByText("incomplet")).toBeTruthy();
+  });
+});

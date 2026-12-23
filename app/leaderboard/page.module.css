@@ -5,6 +5,11 @@
   padding-bottom: var(--space-6);
 }
 
+/* 16 px sous le bandeau (8 de gap + 8). */
+.page > header {
+  margin-bottom: var(--space-2);
+}
+
 .invite {
   padding: 0 var(--space-4);
 }

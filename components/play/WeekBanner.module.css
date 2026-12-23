@@ -50,6 +50,14 @@
   filter: grayscale(1) brightness(1.9);
 }
 
+.silhouette {
+  filter: brightness(0) invert(1);
+}
+
+.negative {
+  filter: grayscale(1) invert(1) brightness(1.6);
+}
+
 .banner::after {
   content: "";
   position: absolute;
