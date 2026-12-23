@@ -3,7 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { validateBracket } from "@/lib/actions/bracket-fill";
-import type { BracketFillData, BracketFillSeries } from "@/lib/queries/bracket-fill";
+import type { BracketFillData, BracketFillSeries, BetSeriesFormat } from "@/lib/queries/bracket-fill";
 import { buildMirroredPosterColumns, type PosterColumn } from "@/components/bracket/posterColumns";
 import { TreeConnectors } from "@/components/bracket/TreeConnectors";
 import { RuleHelpButton } from "@/components/regles/RuleHelpButton";
@@ -42,7 +42,7 @@ type FillPosterViewProps = {
    *  CHANTIER_BRACKET_INVITE.md) : choix gardés dans le navigateur ; « Valider »
    *  ouvre la modale de compte au lieu de valider, pas de remise à zéro. */
   guest?: {
-    onPick: (seriesId: string, winnerTeamId: string) => void;
+    onPick: (seriesId: string, winnerTeamId: string, scoreFormat: BetSeriesFormat | null) => void;
     onValidate: () => void;
   };
   /** Bandeau au-dessus du bouton Valider (reprise après inscription). */

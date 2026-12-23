@@ -121,13 +121,9 @@ export const TOUR_TARGETS = {
   tabBar: "tab-bar",
 } as const;
 
-/**
- * L'étape bracket : NBA Cup et playoffs, jamais en Match du jour. En playoffs,
- * un invité n'a pas l'entrée Bracket (lib/queries/bracket-fill.ts) : pas d'étape.
- */
-export function hasBracketStep(type: CompetitionType | null, isGuest: boolean): boolean {
-  if (type === null || !hasBracket(type)) return false;
-  return !isGuest || type === "NBA_CUP";
+/** L'étape bracket : NBA Cup et playoffs, jamais en Match du jour. */
+export function hasBracketStep(type: CompetitionType | null): boolean {
+  return type !== null && hasBracket(type);
 }
 
 export type TourTableRow = { label: string; value: string };

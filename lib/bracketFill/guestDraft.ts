@@ -1,8 +1,9 @@
 import type { CompetitionType } from "@/lib/competitions/types";
-import type { BracketFillData, GuestBracketStructure } from "@/lib/queries/bracket-fill";
+import type { BetSeriesFormat, BracketFillData, GuestBracketStructure } from "@/lib/queries/bracket-fill";
 import { computeCandidateTeamIds, type CascadeSeriesRow } from "./cascade";
 
-// Bracket NBA Cup rempli en invité (chantier du 28/11/2026,
+// Bracket rempli en invité (NBA Cup, et playoffs depuis le 22/12/2026 :
+// vainqueur et score de série). Chantier (chantier du 28/11/2026,
 // Cadrage/Suivi/chantiers/CHANTIER_BRACKET_INVITE.md) : les choix du visiteur
 // vivent dans SON navigateur (localStorage), rien en base. À la validation, la
 // modale de compte s'ouvre ; après inscription, la reprise
@@ -16,13 +17,38 @@ export const BRACKET_DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 /** seriesId → équipe choisie comme vainqueur. */
 export type GuestPicks = Record<string, string>;
 
+/** seriesId → score de série choisi (playoffs seulement). */
+export type GuestScores = Record<string, BetSeriesFormat>;
+
+const SCORE_FORMATS: readonly string[] = ["4-0", "4-1", "4-2", "4-3"];
+
 /** Clé par compétition : un brouillon d'une autre Cup ne fuit jamais. */
 export function bracketDraftKey(competitionId: string): string {
   return BRACKET_DRAFT_PREFIX + competitionId;
 }
 
-export function serializeBracketDraft(competitionId: string, picks: GuestPicks, nowMs: number): string {
-  return JSON.stringify({ competitionId, picks, updatedAt: nowMs });
+export function serializeBracketDraft(
+  competitionId: string,
+  picks: GuestPicks,
+  nowMs: number,
+  scores: GuestScores = {}
+): string {
+  return JSON.stringify({ competitionId, picks, scores, updatedAt: nowMs });
+}
+
+/** Scores du même brouillon (mêmes contrôles de compétition et d'âge). */
+export function parseBracketDraftScores(raw: string | null, competitionId: string, nowMs: number): GuestScores {
+  const picks = parseBracketDraft(raw, competitionId, nowMs);
+  if (!raw || Object.keys(picks).length === 0) return {};
+  const { scores } = JSON.parse(raw) as { scores?: unknown };
+  if (typeof scores !== "object" || scores === null) return {};
+  const clean: GuestScores = {};
+  for (const [seriesId, format] of Object.entries(scores)) {
+    if (picks[seriesId] && typeof format === "string" && SCORE_FORMATS.includes(format)) {
+      clean[seriesId] = format as BetSeriesFormat;
+    }
+  }
+  return clean;
 }
 
 export function parseBracketDraft(raw: string | null, competitionId: string, nowMs: number): GuestPicks {
@@ -88,13 +114,14 @@ export function applyGuestPick(
  *  connus en base. Séries inconnues ignorées. */
 export function picksInSaveOrder(
   rounds: { series: { seriesId: string }[] }[],
-  picks: GuestPicks
-): { seriesId: string; winnerTeamId: string }[] {
-  const ordered: { seriesId: string; winnerTeamId: string }[] = [];
+  picks: GuestPicks,
+  scores: GuestScores = {}
+): { seriesId: string; winnerTeamId: string; scoreFormat: BetSeriesFormat | null }[] {
+  const ordered: { seriesId: string; winnerTeamId: string; scoreFormat: BetSeriesFormat | null }[] = [];
   for (const round of rounds) {
     for (const { seriesId } of round.series) {
       const winnerTeamId = picks[seriesId];
-      if (winnerTeamId) ordered.push({ seriesId, winnerTeamId });
+      if (winnerTeamId) ordered.push({ seriesId, winnerTeamId, scoreFormat: scores[seriesId] ?? null });
     }
   }
   return ordered;
@@ -105,7 +132,8 @@ export function picksInSaveOrder(
 export function withGuestPicks(
   data: BracketFillData,
   structure: GuestBracketStructure,
-  picks: GuestPicks
+  picks: GuestPicks,
+  scores: GuestScores = {}
 ): BracketFillData {
   const candidates = computeCandidateTeamIds(structure.series, picksMap(picks), data.competitionType);
   const team = (id: string | null) => {
@@ -123,9 +151,11 @@ export function withGuestPicks(
         teamA,
         teamB,
         isSelectable: teamA !== null && teamB !== null,
-        myPick: { winnerTeamId: picks[s.seriesId] ?? null, scoreFormat: null },
+        myPick: { winnerTeamId: picks[s.seriesId] ?? null, scoreFormat: scores[s.seriesId] ?? null },
       };
     }),
   }));
-  return { ...data, rounds, filledCount: Object.keys(picks).length };
+  // Même définition de « rempli » que pour un connecté (lib/queries/bracket-fill.ts).
+  const filledCount = Object.keys(picks).filter((id) => data.competitionType === "NBA_CUP" || scores[id]).length;
+  return { ...data, rounds, filledCount };
 }

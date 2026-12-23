@@ -67,13 +67,12 @@ describe("PLAY_TOUR_STEPS", () => {
     ["NBA_CUP", false, 11],
     ["NBA_CUP", true, 11],
     ["PLAYOFFS", false, 11],
-    // Playoffs : la page Bracket est réservée aux comptes, l'invité n'a pas l'entrée.
-    ["PLAYOFFS", true, 10],
+    ["PLAYOFFS", true, 11],
     ["DAILY_MATCH", false, 10],
     ["DAILY_MATCH", true, 10],
     [null, false, 10],
   ] as const)("%s, invité %s : %i étapes", (type, isGuest, count) => {
-    const bracketAvailable = hasBracketStep(type, isGuest);
+    const bracketAvailable = hasBracketStep(type);
     const steps = visibleTourSteps(PLAY_TOUR_STEPS, { isGuest, hasLeagues: false, bracketAvailable });
     expect(steps).toHaveLength(count);
     expect(steps.some((step) => step.id === "bracket-entry")).toBe(count === 11);

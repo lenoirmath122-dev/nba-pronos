@@ -13,7 +13,7 @@ import { GuidedTour } from "./GuidedTour";
 type PlayTourProps = { isGuest: boolean; competitionType: CompetitionTypeValue | null };
 
 export function PlayTour({ isGuest, competitionType }: PlayTourProps) {
-  const bracketAvailable = hasBracketStep(competitionType, isGuest);
+  const bracketAvailable = hasBracketStep(competitionType);
   // hasLeagues : aucune étape ne s'en sert (sans ligue, « Entre amis » se joue
   // sur un exemple quand LeagueScopeChips ne pose pas son repère).
   const steps = useMemo(
