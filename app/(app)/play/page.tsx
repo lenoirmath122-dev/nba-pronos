@@ -15,6 +15,9 @@ import { BeyondWindowSection } from "@/components/play/BeyondWindowSection";
 import { maxBetPoints as maxBetPointsFor } from "@/components/play/betSlot";
 import { LiveTicker } from "@/components/play/LiveTicker";
 import { formatPronoRecap } from "@/lib/labels/pronos";
+import { PendingActionReplay } from "@/components/auth/PendingActionReplay";
+import { tooLateMessage } from "@/lib/auth/pendingAction";
+import { getServerClient } from "@/lib/supabase/server";
 import { TOUR_TARGETS } from "@/lib/tour/steps";
 import styles from "./page.module.css";
 
@@ -36,8 +39,24 @@ export const metadata: Metadata = {
   twitter: { ...base.twitter, title: HOME_TITLE },
 };
 
-export default async function PlayUpcomingPage() {
+export default async function PlayUpcomingPage({ searchParams }: { searchParams?: Promise<{ tard?: string }> } = {}) {
   const data = await getPlayUpcoming();
+  const tard = (await searchParams)?.tard;
+  const lateMessage = tooLateMessage(tard);
+  const supabase = await getServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const lateNotice = (
+    <>
+      {user && <PendingActionReplay lateOnly />}
+      {lateMessage && (
+        <p className={`${styles.lateNotice} glass-card`} role="alert">
+          {lateMessage} {tard === "bracket" && <Link href="/bracket">Voir le bracket</Link>}
+        </p>
+      )}
+    </>
+  );
 
   if (!data) {
     return (
@@ -45,6 +64,7 @@ export default async function PlayUpcomingPage() {
         <div className={`${styles.header} glass-card`}>
           <h1 className={styles.title}>Jouer</h1>
         </div>
+        {lateNotice}
         <EmptyState title="Aucune compétition en cours" subtitle="La prochaine arrive bientôt." />
       </div>
     );
@@ -99,6 +119,7 @@ export default async function PlayUpcomingPage() {
         </div>
         <BracketEntry />
       </div>
+      {lateNotice}
       <PlayTabs active="UPCOMING" />
 
       {isEmpty ? (

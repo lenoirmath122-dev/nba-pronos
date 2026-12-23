@@ -71,6 +71,17 @@ Source : 14 tests simulés (7 Claude, 7 Muse), points douteux contrôlés sur le
     légales) : ramener à la page précédente attendue. Actions d'Aide et de Mes données présentées comme des boutons ; lien vers la
     suppression du compte dans « Mes données ».
 
+## Étape 6 — Défauts déjà connus (ajoutés et validés par l'utilisateur le 23/12, après le lancement)
+À faire après l'étape 5, avant de conclure ; un commit, puis nouvelle mise en ligne de test.
+21. **Choix de visiteur perdu** : date limite passée entre le choix et la fin de l'inscription ou de la connexion → message clair (« Trop tard
+    pour ce match : ton choix n'a pas été enregistré. ») et écran utile. Prono et bracket, inscription et connexion par mot de passe.
+    Départ : `components/auth/PendingActionReplay.tsx`, `lib/auth/pendingAction.ts`. Ne jamais enregistrer après la limite.
+22. **« Pas de prono » à 320 px** : `PronoBug.tsx`, `PredictionSummary.tsx`, `LockedRow.tsx` ; aucun débordement horizontal.
+23. **Erreur React #418 sur `/chat`** : corriger la cause, sans la masquer ; console vide.
+24. **Onglets du profil lents** : mesurer avant et après, supprimer les requêtes en série ou inutiles. Pas de cache partagé entre joueurs.
+
+Fin du chantier : les **24** points en ligne sur le site de test, et non 20.
+
 ## Vérification
 - vitest (`--maxWorkers` ≈ un tiers des cœurs), lint, types, build. Au navigateur : 320, 390, 1280 px, trois thèmes, texte à 200 %, clavier.
 - Relecture par l'agent `reviewer` si les données ou les droits sont touchés.

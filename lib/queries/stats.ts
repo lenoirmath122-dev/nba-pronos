@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { getServerClient } from "@/lib/supabase/server";
 import { resolveLeagueScope } from "@/lib/queries/leagues";
 import { assignRanks, type RankableScore } from "@/lib/scoring/ranking";
@@ -82,7 +83,13 @@ type BetRow = {
   scored_at: string | null;
 };
 
-export async function getProfileStats(leagueId?: string | null): Promise<ProfileStatsData> {
+export function getProfileStats(leagueId?: string | null): Promise<ProfileStatsData> {
+  return readProfileStats(leagueId);
+}
+
+// Lu une seule fois par requête, donc par joueur : l'en-tête et l'onglet du
+// profil demandent la même chose (jamais partagé entre deux joueurs).
+const readProfileStats = cache(async (leagueId: string | null | undefined): Promise<ProfileStatsData> => {
   const supabase = await getServerClient();
 
   const {
@@ -180,7 +187,7 @@ export async function getProfileStats(leagueId?: string | null): Promise<Profile
     evolution: { series },
     betRecord: computeBetRecord((betsData ?? []) as BetRow[]),
   };
-}
+});
 
 function computeBetRecord(bets: BetRow[]): ProfileStatsBetRecord {
   const wonBets = bets.filter((bet) => bet.status === "WON");

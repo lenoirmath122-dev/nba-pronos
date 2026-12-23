@@ -55,17 +55,26 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const profile = await getProfileData();
-  if (!profile) redirect(PROFILE_MENU_URL);
-
   const tab = parseProfileTab(sp.tab);
+  const shown = parseShownCount(sp.n);
 
-  // En-tête : rang, meilleur rang et nombre de badges comme dans le panneau.
-  const [summary, showcases, badges] = await Promise.all([
+  // Toutes les lectures partent ensemble (onglets lents, 23/12) : une seule
+  // pour l'onglet affiché ; les ligues servent aussi à « Inviter un ami »,
+  // présent partout. En-tête : mêmes chiffres que le panneau Profil.
+  const leaguesRead = getMyLeagues();
+  const [profile, summary, showcases, badges, pronos, history, weekly, myLeagues, invitableLeagues] = await Promise.all([
+    getProfileData(),
     getProfileMenuSummary().catch(() => null),
     getRowShowcases([user.id], 3).catch(() => new Map()),
     getProfileBadges().catch(() => null),
+    tab === "historique" ? getMyPronos(shown) : null,
+    tab === "palmares" ? getCompetitionHistory() : null,
+    tab === "palmares" ? getWeeklyPalmares(supabase, user.id) : null,
+    leaguesRead,
+    leaguesRead.then(toInvitableLeagues),
   ]);
+  if (!profile) redirect(PROFILE_MENU_URL);
+  const leagues = tab === "ligues" ? myLeagues : null;
   const unlockedBadges = badges ? badges.categories.flatMap((category) => category.badges).filter(isBadgeUnlocked) : [];
   const chips = [
     ...(summary?.rank != null
@@ -76,16 +85,6 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       : []),
     ...(summary?.bestRank != null ? [{ label: `Record au général : ${formatRank(summary.bestRank)}` }] : []),
   ];
-
-  // Une seule lecture par onglet affiché. Les ligues servent aussi à
-  // « Inviter un ami », présent sur tous les onglets.
-  const shown = parseShownCount(sp.n);
-  const pronos = tab === "historique" ? await getMyPronos(shown) : null;
-  const history = tab === "palmares" ? await getCompetitionHistory() : null;
-  const weekly = tab === "palmares" ? await getWeeklyPalmares(supabase, user.id) : null;
-  const myLeagues = await getMyLeagues();
-  const leagues = tab === "ligues" ? myLeagues : null;
-  const invitableLeagues = await toInvitableLeagues(myLeagues);
 
   return (
     <SubPageShell title="Mon profil">

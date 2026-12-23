@@ -92,7 +92,7 @@
 /* Vitrine pleine largeur : 3 colonnes égales, chaque badge centré avec son nom dessous. */
 .showcase {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(max(5rem, 28%), 100%), 1fr));
   gap: var(--space-2);
   margin: 0;
   padding: 0;

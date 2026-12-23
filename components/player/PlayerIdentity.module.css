@@ -37,6 +37,7 @@
 }
 
 .identity[data-size="header"] {
+  flex-wrap: wrap;
   gap: var(--space-3);
 }
 
@@ -52,6 +53,7 @@
      à côté de la roue et de l'écusson (23/11/2026). */
   font-size: clamp(var(--font-size-lg), 5.4vw, var(--font-size-xl));
   white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .identity[data-size="row"] .pseudo,

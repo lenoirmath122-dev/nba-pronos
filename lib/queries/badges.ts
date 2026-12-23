@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { getServerClient } from "@/lib/supabase/server";
 import {
   resolveTier,
@@ -83,7 +84,13 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
  *  agrégats seuls) et `users` a `users_select using (true)` -- déjà lisibles
  *  pour n'importe quel user_id, même contrainte que `getPlayerProfile()`
  *  (lib/queries/player-profile.ts). */
-export async function getProfileBadges(targetUserId?: string): Promise<ProfileBadgesData> {
+export function getProfileBadges(targetUserId?: string): Promise<ProfileBadgesData> {
+  return readProfileBadges(targetUserId);
+}
+
+// Lu une seule fois par requête, donc par joueur : l'en-tête et l'onglet du
+// profil demandent la même chose (jamais partagé entre deux joueurs).
+const readProfileBadges = cache(async (targetUserId: string | undefined): Promise<ProfileBadgesData> => {
   const supabase = await getServerClient();
 
   let userId = targetUserId;
@@ -106,7 +113,7 @@ export async function getProfileBadges(targetUserId?: string): Promise<ProfileBa
   ]);
 
   return buildProfileBadges(userId, badgeRow, profileRow, streakRows ?? []);
-}
+});
 
 type ProfileRow = { created_at: string; pinned_badge_ids: string[] } | null;
 

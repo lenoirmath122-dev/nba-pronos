@@ -83,7 +83,11 @@ function GuestBracketFill({
             applyGuestPick(structure.series, picks, seriesId, winnerTeamId, data.competitionType),
             scoreFormat ? { ...scores, [seriesId]: scoreFormat } : scores
           ),
-        onValidate: () => requireAuth({ type: "bracket", returnUrl: "/play/bracket" }),
+        onValidate: () => requireAuth({
+            type: "bracket",
+            returnUrl: "/play/bracket",
+            payload: data.deadline ? { closesAt: Date.parse(data.deadline) } : undefined,
+          }),
       }}
     />
   );
