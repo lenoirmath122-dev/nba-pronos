@@ -17,8 +17,8 @@ export function WeekBanner({ theme }: { theme: WeekTheme }) {
             <Image
               src={`/logos/teams/${abbreviation}.svg`}
               alt=""
-              width={130}
-              height={130}
+              width={160}
+              height={160}
               unoptimized
               className={styles.logo}
             />
