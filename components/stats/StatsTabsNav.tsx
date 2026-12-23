@@ -1,12 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import styles from "./StatsTabsNav.module.css";
 
-// Lot Q (23/10/2026) : les onglets de /stats défilent horizontalement, l'onglet
-// actif (ex. « Badges ») pouvait être hors écran à 375 px. On le recentre au
-// chargement, sans faire défiler la page (block: "nearest").
+// Sous-onglets des Stats : ils passent à la ligne, tous visibles en entier.
 
 export function StatsTabsNav({
   tabs,
@@ -18,21 +16,20 @@ export function StatsTabsNav({
   /** Début de l'URL d'une section, la clé s'ajoute au bout (ex. `/profile?tab=stats&section=`). */
   basePath: string;
 }) {
-  const activeRef = useRef<HTMLAnchorElement>(null);
-
-  useEffect(() => {
-    activeRef.current?.scrollIntoView({ inline: "center", block: "nearest" });
-  }, [active]);
+  // Onglet touché, mis en avant sans attendre la nouvelle page.
+  const [pressed, setPressed] = useState<{ from: string; to: string } | null>(null);
+  const shown = pressed?.from === active ? pressed.to : active;
 
   return (
     <nav className={styles.tabs} aria-label="Sections des stats">
       {tabs.map((t) => (
         <Link
           key={t.key}
-          ref={t.key === active ? activeRef : undefined}
           href={`${basePath}${t.key}`}
           replace
-          className={t.key === active ? styles.tabActive : styles.tab}
+          scroll={false}
+          onClick={() => setPressed({ from: active, to: t.key })}
+          className={t.key === shown ? styles.tabActive : styles.tab}
           aria-current={t.key === active ? "page" : undefined}
         >
           {t.label}

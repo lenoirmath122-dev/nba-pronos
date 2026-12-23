@@ -1,5 +1,6 @@
 import { getServerClient } from "@/lib/supabase/server";
 import { ScreenShell } from "@/components/nav/ScreenShell";
+import { BackButton } from "@/components/ui/BackButton";
 import styles from "./page.module.css";
 import { pageMetadata } from "@/lib/seo";
 
@@ -25,6 +26,7 @@ export default async function MentionsLegalesPage() {
     <ScreenShell authenticated={user !== null}>
       <div className={`${styles.page} photo-page`}>
         <div className={`${styles.header} glass-card`}>
+          <BackButton />
           <p className={styles.title}>Mentions légales</p>
           <p className={styles.intro}>Identification de l&apos;éditeur du service Panier Ballon (nba-pronos).</p>
         </div>

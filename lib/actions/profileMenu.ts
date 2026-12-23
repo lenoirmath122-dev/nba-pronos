@@ -11,6 +11,8 @@ import { getProfileBadges } from "@/lib/queries/badges";
 export type ProfileMenuSummary = {
   pseudo: string;
   rank: number | null;
+  /** Nombre de joueurs classés dans la compétition active. */
+  rankTotal: number | null;
   points: number | null;
   accuracyPct: number | null;
   bestRank: number | null;
@@ -35,6 +37,7 @@ export async function getProfileMenuSummary(): Promise<ProfileMenuSummary | null
   return {
     pseudo: profile.pseudo,
     rank: active?.rank.value ?? null,
+    rankTotal: active?.rank.totalPlayers ?? null,
     points: active?.pointsBreakdown.totalPoints ?? null,
     accuracyPct: active?.accuracy.winnerAccuracyPct ?? null,
     bestRank: ranks.length > 0 ? Math.min(...ranks) : null,

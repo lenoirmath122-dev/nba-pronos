@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { BadgePopover } from "@/components/badges/BadgePopover";
 import { PlayerIdentity } from "@/components/player/PlayerIdentity";
-import { GearIcon } from "@/components/icons/menu-icons";
 import { TeamLogo } from "@/components/ui/TeamLogo";
 import type { BadgeDisplay } from "@/lib/queries/badges";
 import type { TeamRef } from "@/lib/queries/matches";
@@ -58,17 +57,26 @@ export function ProfileHeader({
           <div className={styles.identity}>
             <PlayerIdentity userId={userId} pseudo={pseudo} avatarUrl={avatarUrl} size="header" linkToProfile={false} showBadges={false} />
           </div>
-          {editHref && (
-            <Link href={editHref} className={styles.edit} aria-label="Modifier le profil" title="Modifier le profil">
-              <GearIcon size={18} />
-            </Link>
-          )}
           {favoriteTeam && (
             <span className={styles.crest} aria-hidden="true">
               <TeamLogo abbreviation={favoriteTeam.abbreviation} alt="" size={44} />
             </span>
           )}
         </div>
+        {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
+        {bio && <p className={styles.bio}>{bio}</p>}
+        <div className={styles.chips}>
+          {chips.map((chip, i) => (
+            <span key={i} className={chip.accent ? styles.chipAccent : styles.chip}>
+              {chip.label}
+            </span>
+          ))}
+        </div>
+        {editHref && (
+          <Link href={editHref} className={styles.edit}>
+            Modifier le profil
+          </Link>
+        )}
         {showcaseSlot ??
           (showcase.length > 0 && (
             <ul className={styles.showcase} aria-label="Vitrine">
@@ -80,15 +88,6 @@ export function ProfileHeader({
               ))}
             </ul>
           ))}
-        {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
-        {bio && <p className={styles.bio}>{bio}</p>}
-        <div className={styles.chips}>
-          {chips.map((chip, i) => (
-            <span key={i} className={chip.accent ? styles.chipAccent : styles.chip}>
-              {chip.label}
-            </span>
-          ))}
-        </div>
       </div>
     </header>
   );

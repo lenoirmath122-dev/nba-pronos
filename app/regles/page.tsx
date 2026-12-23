@@ -1,5 +1,6 @@
 import { getServerClient } from "@/lib/supabase/server";
 import { ScreenShell } from "@/components/nav/ScreenShell";
+import { BackButton } from "@/components/ui/BackButton";
 import { BracketBaremeContent } from "@/components/regles/BracketBaremeContent";
 import { MatchBaremeGrid } from "@/components/regles/MatchBaremeGrid";
 import { BetDifficulteGrid } from "@/components/regles/BetDifficulteGrid";
@@ -9,7 +10,7 @@ import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { ReplayTourButton } from "@/components/tour/ReplayTourButton";
 import { XMAS_COMBO_SLOT_INDEX, XMAS_COMBO_TIERS, formatMultiplier } from "@/lib/scoring/xmasCombo";
-import { isNbaCupPrizeVisible } from "@/lib/competitions/nbaCupPrize";
+import { isNbaCupGameOpen, isNbaCupPrizeVisible } from "@/lib/competitions/nbaCupPrize";
 
 // Règles — route physique UNIQUE, hors des route groups (public)/(app),
 // même patron que /leaderboard et /bracket (T6a §3.2/§8.1) : visiteur ou
@@ -57,6 +58,7 @@ export default async function ReglesPage() {
     <ScreenShell authenticated={user !== null}>
       <div className={`${styles.page} photo-page`}>
         <div className={`${styles.header} glass-card`}>
+          <BackButton />
           <p className={styles.title}>Règles du jeu</p>
           <p className={styles.intro}>
             {isDailyMatch
@@ -68,7 +70,7 @@ export default async function ReglesPage() {
 
         {/* Lots NBA Cup : masqués dès qu'une compétition Match du jour est
             active (Christmas Cup), pour ne pas laisser croire qu'elle a des lots. */}
-        {!isDailyMatch && isNbaCupPrizeVisible() && (
+        {!isDailyMatch && isNbaCupGameOpen() && (
           <section id="nba-cup-lots" className={`${styles.section} glass-card`} aria-label="NBA Cup : deux cartes cadeaux à gagner">
             <h2 className={styles.sectionTitle}>NBA Cup : deux cartes cadeaux à gagner</h2>
             <p className={styles.body}>
@@ -80,6 +82,15 @@ export default async function ReglesPage() {
               points sur les pronos de matchs, du premier quart de finale à la finale.
             </p>
             <p className={styles.body}>Gratuit, sans achat, dès 15 ans, en France, Belgique ou Suisse.</p>
+            <Link href="/reglement-nba-cup" className={styles.prizeLink}>
+              Lire le règlement du jeu
+            </Link>
+          </section>
+        )}
+
+        {!isDailyMatch && !isNbaCupGameOpen() && isNbaCupPrizeVisible() && (
+          <section id="nba-cup-lots" className={`${styles.section} glass-card`} aria-label="NBA Cup : jeu terminé">
+            <h2 className={styles.sectionTitle}>NBA Cup : le jeu des cartes cadeaux est terminé</h2>
             <Link href="/reglement-nba-cup" className={styles.prizeLink}>
               Lire le règlement du jeu
             </Link>
@@ -319,7 +330,7 @@ export default async function ReglesPage() {
             En plus du classement, des badges permanents récompensent la régularité et les exploits (une
             série de bons pronos, un triple-double deviné...). Valables à vie, toutes compétitions
             confondues, la plupart sans comparaison entre joueurs — un accomplissement personnel,
-            consultable dans Profil &gt; Stats. Seul « Podiumista » fait exception : il compte tes jours
+            consultable dans Profil &gt; Badges. Seul « Podiumista » fait exception : il compte tes jours
             passés dans le top 3 du classement, donc par rapport aux autres.
           </p>
         </section>

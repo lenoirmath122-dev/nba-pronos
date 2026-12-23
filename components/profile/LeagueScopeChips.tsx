@@ -28,6 +28,7 @@ export function LeagueScopeChips({ myLeagues, activeLeagueId, section = "compara
   return (
     <nav className={styles.chips} aria-label="Filtrer par ligue">
       <Link
+          scroll={false}
         href={href(null)}
         className={activeLeagueId === null ? styles.chipActive : styles.chip}
         aria-current={activeLeagueId === null ? "true" : undefined}
@@ -36,6 +37,7 @@ export function LeagueScopeChips({ myLeagues, activeLeagueId, section = "compara
       </Link>
       {myLeagues.map((league) => (
         <Link
+          scroll={false}
           key={league.id}
           href={href(league.id)}
           className={league.id === activeLeagueId ? styles.chipActive : styles.chip}

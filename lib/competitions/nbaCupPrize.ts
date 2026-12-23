@@ -13,3 +13,12 @@ export const NBA_CUP_PRIZE_VISIBLE_UNTIL = new Date("2027-01-31T23:59:00+01:00")
 export function isNbaCupPrizeVisible(now: Date = new Date()): boolean {
   return now.getTime() <= NBA_CUP_PRIZE_VISIBLE_UNTIL.getTime();
 }
+
+// Fin du jeu : finale de la NBA Cup, prévue le 11/12/2026 (soirée aux États-Unis,
+// donc le 12 à Paris). Ensuite les lots ne sont plus annoncés comme à gagner ; le
+// règlement reste consultable.
+export const NBA_CUP_GAME_ENDS_AT = new Date("2026-12-12T23:59:00+01:00");
+
+export function isNbaCupGameOpen(now: Date = new Date()): boolean {
+  return now.getTime() <= NBA_CUP_GAME_ENDS_AT.getTime();
+}

@@ -1,20 +1,20 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus } from "lucide-react";
 import { Backdrop } from "@/components/ui/Backdrop";
 import { FocusTrap } from "@/components/ui/FocusTrap";
-import { setShowcaseBadgeFormAction, togglePinnedBadgeFormAction } from "@/lib/actions/profile";
+import { removeShowcaseBadgeAction, setShowcaseBadgeAction } from "@/lib/actions/profile";
 import { BadgeEmblem } from "@/components/badges/BadgeEmblem";
 import type { BadgeDisplay } from "@/lib/queries/badges";
 import styles from "./ShowcaseEditor.module.css";
 
 // Vitrine de l'en-tête de « Mon profil » : 3 emplacements. Un emplacement
 // libre (« + ») ou occupé ouvre une fenêtre qui liste les badges débloqués et
-// permet d'en choisir un directement, sans passer par l'onglet Badges.
-// Formulaires natifs (même patron que BadgesTab) : la page se recharge avec
-// la vitrine à jour.
+// permet d'en choisir un directement, sans passer par l'onglet Badges. Dès
+// l'appui, tout est bloqué : la liste se réordonne après l'enregistrement, un
+// second appui au même endroit choisirait un autre badge.
 const SLOTS = 3;
 
 type Props = {
@@ -22,13 +22,40 @@ type Props = {
   pinned: BadgeDisplay[];
   /** Badges débloqués, épinglés ou non. */
   unlocked: BadgeDisplay[];
-  /** Page à rouvrir après le choix (jamais une URL libre : validée côté serveur). */
-  returnTo: string;
 };
 
-export function ShowcaseEditor({ pinned, unlocked, returnTo }: Props) {
+export function ShowcaseEditor({ pinned, unlocked }: Props) {
   const [slot, setSlot] = useState<number | null>(null);
-  const close = useCallback(() => setSlot(null), []);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState("");
+  // Verrou immédiat : deux appuis dans le même rendu ne partent qu'une fois.
+  const lock = useRef(false);
+  const close = useCallback(() => {
+    setSlot(null);
+    setError(null);
+  }, []);
+
+  async function save(action: () => Promise<{ success: boolean; error?: string }>, done: string) {
+    if (lock.current) return;
+    lock.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await action();
+      if (result.success) {
+        setStatus(done);
+        close();
+      } else {
+        setError(result.error ?? "Erreur inattendue, réessaie.");
+      }
+    } catch {
+      setError("Enregistrement impossible, réessaie.");
+    } finally {
+      lock.current = false;
+      setSaving(false);
+    }
+  }
 
   const pinnedIds = new Set(pinned.map((badge) => badge.id));
   const current = slot !== null ? (pinned[slot] ?? null) : null;
@@ -36,6 +63,8 @@ export function ShowcaseEditor({ pinned, unlocked, returnTo }: Props) {
 
   return (
     <>
+      <h2 className={styles.heading}>Mes badges en vitrine</h2>
+      <p className={styles.intro}>Touche une case pour choisir le badge à montrer.</p>
       <ul className={styles.slots} aria-label="Vitrine">
         {Array.from({ length: SLOTS }, (_, index) => {
           const badge = pinned[index] ?? null;
@@ -50,7 +79,10 @@ export function ShowcaseEditor({ pinned, unlocked, returnTo }: Props) {
                     : `Emplacement libre ${index + 1}, choisir un badge`
                 }
                 aria-haspopup="dialog"
-                onClick={() => setSlot(index)}
+                onClick={() => {
+                  setStatus("");
+                  setSlot(index);
+                }}
               >
                 {badge ? (
                   <>
@@ -69,6 +101,10 @@ export function ShowcaseEditor({ pinned, unlocked, returnTo }: Props) {
         })}
       </ul>
 
+      <p role="status" className={styles.saved}>
+        {status}
+      </p>
+
       {slot !== null &&
         createPortal(
           <Backdrop className={styles.backdrop} onClose={close}>
@@ -86,16 +122,30 @@ export function ShowcaseEditor({ pinned, unlocked, returnTo }: Props) {
                 </button>
               </div>
 
+              {saving && (
+                <p role="status" className={styles.saving}>
+                  Enregistrement…
+                </p>
+              )}
+              {error && (
+                <p role="alert" className={styles.error}>
+                  {error}
+                </p>
+              )}
+
               {current && (
-                <form action={togglePinnedBadgeFormAction} className={styles.currentRow}>
-                  <input type="hidden" name="badgeId" value={current.id} />
-                  <input type="hidden" name="returnTo" value={returnTo} />
+                <div className={styles.currentRow}>
                   <BadgeEmblem badge={current} size="sm" />
                   <span className={styles.name}>{current.label}</span>
-                  <button type="submit" className={styles.remove}>
+                  <button
+                    type="button"
+                    className={styles.remove}
+                    disabled={saving}
+                    onClick={() => void save(() => removeShowcaseBadgeAction(current.id), "Badge retiré de ta vitrine")}
+                  >
                     Retirer
                   </button>
-                </form>
+                </div>
               )}
 
               {choices.length === 0 ? (
@@ -104,18 +154,18 @@ export function ShowcaseEditor({ pinned, unlocked, returnTo }: Props) {
                 <ul className={styles.list}>
                   {choices.map((badge) => (
                     <li key={badge.id}>
-                      <form action={setShowcaseBadgeFormAction}>
-                        <input type="hidden" name="badgeId" value={badge.id} />
-                        <input type="hidden" name="slot" value={slot} />
-                        <input type="hidden" name="returnTo" value={returnTo} />
-                        <button type="submit" className={styles.choice}>
-                          <BadgeEmblem badge={badge} size="sm" />
-                          <span className={styles.choiceText}>
-                            <span className={styles.name}>{badge.label}</span>
-                            <span className={styles.desc}>{badge.description}</span>
-                          </span>
-                        </button>
-                      </form>
+                      <button
+                        type="button"
+                        className={styles.choice}
+                        disabled={saving}
+                        onClick={() => void save(() => setShowcaseBadgeAction(badge.id, slot), "Badge ajouté à ta vitrine")}
+                      >
+                        <BadgeEmblem badge={badge} size="sm" />
+                        <span className={styles.choiceText}>
+                          <span className={styles.name}>{badge.label}</span>
+                          <span className={styles.desc}>{badge.description}</span>
+                        </span>
+                      </button>
                     </li>
                   ))}
                 </ul>

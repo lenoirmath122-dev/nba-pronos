@@ -134,3 +134,19 @@ Si besoin de réduire : lots 1, 2 et 4 d'abord, lot 3 dès qu'il est prêt.
 - Lots 1, 2 et 4 réunis dans `feat/maj-apres-xmas` et en ligne sur test.panierballon.fr ; migration du chat appliquée à la base de test seulement.
 - Corrigé pendant la vérification : bulle du guide écrasée ou hors écran, cartes d'équipe inégales, débordements à 320 px.
 - À traiter au lot 3 : étape 5 du guide, bulle à faire défiler à 375 × 667 ; à 320 px, la ligne de résultat (`LockedRow`) élargit la page à 363 px (défaut antérieur aux lots, présent en production).
+
+## Avancement (23/12/2026)
+- Lot 3 réuni avec les lots 1, 2 et 4, en ligne sur le site de test uniquement. 2052 tests réussis.
+- Corrigé après revue : bracket d'invité perdu à la connexion par mot de passe, ou si l'enregistrement était interrompu ; guide bloqué après « Valider maintenant ».
+- Reste : essai sur iPhone (clavier ouvert), lot 5, puis mise en ligne sur accord de l'utilisateur.
+- Guide essayé et validé par l'utilisateur le 23/12.
+- **En attente** : lot 5, lancé par l'utilisateur plus tard. Message et grille prêts : `C:\dev\Panel-test\LOT5_MESSAGE_TESTEURS.md`. Remettre la base de test à zéro juste avant.
+- Mise en ligne, constat du 23/12 : `main` n'a rien de plus que `feat/maj-apres-xmas` (fusion directe, à revérifier) ; une seule migration, `20261224090000_chat_direct_player_opens.sql`, à appliquer juste avant ; caler `VETERAN_LEGACY_BEFORE` ; ne jamais fusionner `test-utilisateurs` dans `main`.
+
+## Tests 2 : menus Profil (décidé le 23/12/2026)
+Panel : https://claude.ai/artifact/WSFMQLbyoqUre9im1QXkig (copie locale de la page : `C:\dev\Panel-test\panel\index.html`). Onglets « Tests 1 : l'appli » / « Tests 2 : menus Profil », chacun « avant » / « après corrections » (champs `serie` et `phase` des rapports).
+1. **Avant corrections** : lot 2 joué par Claude, un joueur à la fois (la base de test est commune et remise à zéro à chaque fois), chacun dans sa session Sonnet : Inès, Karim, Thomas, Léa, Gérard, Sofia, Nadia.
+2. Bilan, choix des corrections avec l'utilisateur, corrections sur la branche de travail puis sur le site de test. Jamais en production.
+3. **Après corrections** : rejouer le lot 2 ET tout le lot 1 (6 joueurs), phase « apres », pour comparer et vérifier que rien n'est cassé.
+4. Ensuite seulement, lot 5 (vraies personnes).
+- 23/12 : étape 1 faite (14 rapports, Claude et Muse) ; 19 corrections validées par l'utilisateur, plan dans `CHANTIER_MENUS_PROFIL.md`.

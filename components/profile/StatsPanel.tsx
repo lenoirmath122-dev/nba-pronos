@@ -1,26 +1,23 @@
 import { StatsTabsNav } from "@/components/stats/StatsTabsNav";
 import { getProfileStats } from "@/lib/queries/stats";
 import { getMyLeagues } from "@/lib/queries/leagues";
-import { getWeeklyPalmares } from "@/lib/queries/weeklyPalmares";
-import { getServerClient } from "@/lib/supabase/server";
 import { LeagueScopeChips } from "@/components/profile/LeagueScopeChips";
 import { BetHistory } from "@/components/profile/BetHistory";
 import { EvolutionChart } from "@/components/profile/EvolutionChart";
 import { getMyBetHistory } from "@/lib/queries/betHistory";
 import { getPointsEvolution } from "@/lib/queries/pointsEvolution";
-import { WeeklyPalmares } from "@/components/profile/WeeklyPalmares";
 import { ProgressBar } from "@/components/bracket/ProgressBar";
+import { formatRank } from "@/lib/format/rank";
 import profileStyles from "@/components/profile/profileShared.module.css";
 
 // Onglet Stats de « Mon profil » (Lot 3a) : le contenu de l'ancienne page
 // /stats, repris tel quel (refonte de l'onglet = chantier séparé). Les 5
-// sections se choisissent par `?section=` ; les badges ont leur propre onglet.
+// sections se choisissent par `?section=` ; badges et palmarès ont leur onglet.
 export const STATS_SECTIONS = [
   { key: "precision", label: "Précision" },
   { key: "comparaison", label: "Comparaison" },
   { key: "evolution", label: "Évolution" },
   { key: "paris", label: "Pronos perso" },
-  { key: "palmares", label: "Palmarès hebdo" },
 ] as const;
 
 export type StatsSection = (typeof STATS_SECTIONS)[number]["key"];
@@ -31,46 +28,46 @@ export function parseStatsSection(value: string | undefined): StatsSection {
 
 export const STATS_SECTION_BASE = "/profile?tab=stats&section=";
 
-export async function StatsPanel({ userId, section, ligue }: { userId: string; section: StatsSection; ligue?: string }) {
+export async function StatsPanel({ section, ligue }: { section: StatsSection; ligue?: string }) {
   const tab = section;
-  // Une seule requête par section affichée : le palmarès est à vie / toutes
-  // compétitions, `stats` est scopée à la compétition ACTIVE.
-  const needsStats = tab === "precision" || tab === "comparaison" || tab === "evolution" || tab === "paris";
-  const stats = needsStats ? await getProfileStats(ligue) : null;
+  // `stats` est scopée à la compétition ACTIVE.
+  const stats = await getProfileStats(ligue);
   const statsLeagues = tab === "comparaison" || tab === "evolution" ? await getMyLeagues() : [];
   const pointsEvolution = tab === "evolution" ? await getPointsEvolution(ligue) : null;
   const betHistory = tab === "paris" ? await getMyBetHistory() : null;
-  const palmares = tab === "palmares" ? await getWeeklyPalmares(await getServerClient(), userId) : null;
 
   return (
     <>
       <StatsTabsNav tabs={STATS_SECTIONS} active={tab} basePath={STATS_SECTION_BASE} />
 
-      {needsStats && stats && !stats.hasActiveCompetition && (
+      {!stats.hasActiveCompetition && (
         <section className={`${profileStyles.section} glass-card`}>
           <p className={profileStyles.fieldLabel}>Aucune compétition en cours.</p>
         </section>
       )}
 
-      {stats?.hasActiveCompetition && tab === "precision" && (
+      {stats.hasActiveCompetition && tab === "precision" && (
         <section className={`${profileStyles.section} glass-card`} aria-label="Précision">
           <div className={profileStyles.totalHero}>
             <span className={profileStyles.totalHeroValue}>{stats.pointsBreakdown.totalPoints}</span>
-            <span className={profileStyles.totalHeroLabel}>points cette compétition</span>
+            <span className={profileStyles.totalHeroLabel}>points en {stats.competitionName}</span>
           </div>
           {stats.accuracy.totalScoredPredictions === 0 ? (
-            <p className={profileStyles.fieldLabel}>Pas encore de match scoré cette compétition.</p>
+            <p className={profileStyles.fieldLabel}>Pas encore de match noté en {stats.competitionName}.</p>
           ) : (
             <>
+              <p className={profileStyles.fieldLabel}>
+                Ta précision, c&rsquo;est la part de matchs où tu as trouvé le bon vainqueur.
+              </p>
               <ProgressBar
                 filledCount={stats.accuracy.correctWinners}
                 totalCount={stats.accuracy.totalScoredPredictions}
-                label={`Précision bons vainqueurs : ${stats.accuracy.correctWinners} sur ${stats.accuracy.totalScoredPredictions}`}
+                caption={`Bons vainqueurs : ${stats.accuracy.correctWinners} sur ${stats.accuracy.totalScoredPredictions} (${stats.accuracy.winnerAccuracyPct} %)`}
               />
               <ProgressBar
                 filledCount={stats.accuracy.exactMargins}
                 totalCount={stats.accuracy.totalScoredPredictions}
-                label={`Précision écarts exacts : ${stats.accuracy.exactMargins} sur ${stats.accuracy.totalScoredPredictions}`}
+                caption={`Écarts exacts : ${stats.accuracy.exactMargins} sur ${stats.accuracy.totalScoredPredictions}`}
               />
             </>
           )}
@@ -88,20 +85,24 @@ export async function StatsPanel({ userId, section, ligue }: { userId: string; s
               <span className={profileStyles.statCardValue}>{stats.pointsBreakdown.betsPoints}</span>
             </div>
           </div>
+          <p className={profileStyles.fieldLabel}>
+            {"Le bracket, c'est ton tableau des playoffs : tu y choisis qui passe chaque tour."}
+          </p>
         </section>
       )}
 
-      {stats?.hasActiveCompetition && tab === "comparaison" && (
+      {stats.hasActiveCompetition && tab === "comparaison" && (
         <section className={`${profileStyles.section} glass-card`} aria-label="Comparaison">
           <LeagueScopeChips myLeagues={statsLeagues} activeLeagueId={stats.comparison.scopeLeagueId} />
           <div className={profileStyles.compareRow}>
             <span>
               <span className={profileStyles.compareRank}>
-                {stats.rank.value !== null ? `#${stats.rank.value}` : "—"}
+                {stats.rank.value !== null ? formatRank(stats.rank.value) : "—"}
               </span>
               <span className={profileStyles.compareRankTotal}>
                 {" "}
-                / {stats.rank.totalPlayers} joueur{stats.rank.totalPlayers > 1 ? "s" : ""}
+                sur {stats.rank.totalPlayers} joueur{stats.rank.totalPlayers > 1 ? "s" : ""}, classement{" "}
+                {stats.comparison.scopeLeagueName ?? "général"} de la compétition
               </span>
             </span>
             <span className={profileStyles.compareDelta}>
@@ -112,14 +113,14 @@ export async function StatsPanel({ userId, section, ligue }: { userId: string; s
         </section>
       )}
 
-      {stats?.hasActiveCompetition && tab === "evolution" && pointsEvolution && (
+      {stats.hasActiveCompetition && tab === "evolution" && pointsEvolution && (
         <section className={`${profileStyles.section} glass-card`} aria-label="Évolution">
           <LeagueScopeChips myLeagues={statsLeagues} activeLeagueId={ligue ?? null} section="evolution" />
           <EvolutionChart data={pointsEvolution} />
         </section>
       )}
 
-      {stats?.hasActiveCompetition && tab === "paris" && (
+      {stats.hasActiveCompetition && tab === "paris" && (
         <section className={`${profileStyles.section} glass-card`} aria-label="Pronos perso">
           {stats.betRecord.resolvedCount === 0 ? (
             <p className={profileStyles.fieldLabel}>Aucun prono perso résolu pour l&rsquo;instant.</p>
@@ -164,11 +165,6 @@ export async function StatsPanel({ userId, section, ligue }: { userId: string; s
         </section>
       )}
 
-      {palmares && (
-        <section className={`${profileStyles.section} glass-card`} aria-label="Palmarès hebdo">
-          <WeeklyPalmares data={palmares} variant="self" />
-        </section>
-      )}
     </>
   );
 }

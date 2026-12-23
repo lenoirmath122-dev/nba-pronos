@@ -42,7 +42,22 @@
 
 .hint {
   font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
+}
+
+.control {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 6.5rem;
+}
+
+.state {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
 }
 
 .switch {
@@ -51,7 +66,7 @@
   width: 48px;
   height: 28px;
   padding: 0;
-  border: 1px solid var(--color-border-subtle);
+  border: 2px solid var(--color-text-secondary);
   border-radius: 999px;
   background: var(--color-surface-inset);
   cursor: pointer;
@@ -74,18 +89,19 @@
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--color-text-secondary);
   transition: transform 120ms ease;
 }
 
 .switchOn .thumb {
+  background: #fff;
   transform: translateX(20px);
 }
 
-.switch:disabled {
+.switch[aria-disabled="true"] {
   opacity: var(--opacity-disabled-ctrl);
   cursor: default;
 }
@@ -99,7 +115,7 @@
   margin: 0;
   min-height: 1em;
   font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }
 
 .error {

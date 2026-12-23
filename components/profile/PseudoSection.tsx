@@ -51,8 +51,7 @@ export function PseudoSection({ pseudo, request, error, sent }: PseudoSectionPro
               />
             </label>
             <p className={styles.hint}>
-              {PSEUDO_MIN_LENGTH} à {PSEUDO_MAX_LENGTH} caractères. Un admin valide chaque changement, et tu ne peux en
-              demander qu&apos;un tous les {PSEUDO_COOLDOWN_DAYS} jours.
+              {`${PSEUDO_MIN_LENGTH} à ${PSEUDO_MAX_LENGTH} caractères. Un admin valide chaque changement, et tu ne peux en demander qu’un tous les ${PSEUDO_COOLDOWN_DAYS} jours.`}
             </p>
             <button type="submit" className={styles.primaryButton}>
               Demander le changement

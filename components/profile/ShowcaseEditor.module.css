@@ -15,7 +15,7 @@
   justify-content: center;
   gap: var(--space-1);
   width: 100%;
-  min-height: 7rem;
+  min-height: 5.5rem;
   padding: var(--space-1);
   border-radius: var(--radius-md);
   cursor: pointer;
@@ -211,4 +211,40 @@
   .dialog {
     animation: none;
   }
+}
+
+.heading {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.intro,
+.saving {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.saved {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-win);
+}
+
+.saved:empty {
+  display: none;
+}
+
+.error {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-loss);
+}
+
+.choice:disabled,
+.remove:disabled {
+  cursor: default;
+  opacity: var(--opacity-disabled-ctrl);
 }
