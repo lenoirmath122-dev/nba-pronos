@@ -1,3 +1,4 @@
+import { plural } from "@/lib/labels/plural";
 import type { RawMatch } from "@/lib/nba/client";
 import type { CalendarGame, CupTie } from "./schema";
 
@@ -51,7 +52,7 @@ export function proposeCupQuarters(
   if (candidates.length !== 4) {
     return {
       ok: false,
-      reason: `${candidates.length} match(s) trouvé(s) au lieu de 4 : proposition impossible sans risque de se tromper. Saisis les affiches à la main.`,
+      reason: `${plural(candidates.length, "match trouvé", "matchs trouvés")} au lieu de 4 : proposition impossible sans risque de se tromper. Saisis les affiches à la main.`,
     };
   }
 
