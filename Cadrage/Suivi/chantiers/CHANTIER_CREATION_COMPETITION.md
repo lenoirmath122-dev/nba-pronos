@@ -1,0 +1,68 @@
+# Chantier — Créer une compétition de A à Z dans l'admin
+
+> Demande du 23/12/2026. Découpage accepté par l'utilisateur, **plan à valider, rien n'est codé.**
+> Le barème, les formats inédits (type Combo de Noël) et les règlements avec lots restent dans le code.
+> Mêmes règles que `CHANTIER_HABILLAGE_SEMAINES.md` : site de test seulement, rien en production, jamais `main`.
+
+## 1. Ce qui distingue les trois types (relevé dans le code)
+
+| | Match du jour (`DAILY_MATCH`) | NBA Cup (`NBA_CUP`) | Playoffs (`PLAYOFFS`) |
+|---|---|---|---|
+| Matchs | Choisis ou tirés, 1 à 20 par soir | 7 matchs : 4 quarts, 2 demies, 1 finale | 15 séries de 7 matchs au plus |
+| À saisir | Dates + matchs | 4 affiches (8 équipes) | 8 affiches (16 équipes, Est / Ouest) |
+| Quand on le sait | Dès que le calendrier NBA est publié | Fin des groupes, peu avant les quarts | Fin du play-in, très peu avant le 1er tour |
+| Matchs suivants | Rien n'arrive tout seul | Demies et finale créées par la synchro | Matchs et tours créés par la synchro |
+| Bracket | Non | Vainqueurs | Vainqueurs + score de série |
+| Échéance du bracket | Sans objet | 1er match des quarts, calculée | 1er match du 1er tour, calculée |
+| Prono de match | 10 pts + bonus d'écart | Idem | Idem |
+| Prono perso | 1 par match, 3 à 15 pts | 1 par match, 5 à 25 pts | 3 par série + 1 sur la série, 5 à 25 pts |
+| Apparition des matchs | Fenêtre glissante, 10 h Paris | Avec le tour | Avec la synchro (4 jours d'avance) |
+| Annonces | Popup et lancement écrits pour Noël | Popup bracket + règlement des lots | Rappel bracket seulement, pas de popup |
+| Semaines à thème | Oui, cas principal | Peu utile (une dizaine de jours) | Oui (environ deux mois) |
+
+### En dur aujourd'hui
+- Match du jour : `lib/dailyMatch/draw.ts` (premier et dernier jour, jours sans match, début du tirage auto), `lib/dates/paris.ts` (`DAILY_FIRST_PUBLISH_DAY`, `DAILY_WINDOW_DAYS`).
+- NBA Cup : `lib/competitions/cupWindows.ts` (jours officiels 2026 par tour), `components/play/LiveTicker.tsx` (`NBA_CUP_CHALLENGE_DATE`), `nbaCupPrize.ts`, `/reglement-nba-cup`, détection des quarts (04-05/12).
+- Lancement : `lib/reminders/launchReminder.ts`, `lib/push/launchMessage.ts`, `launchEmail`, cron du 17/12 dans `vercel.json`. Popup : `lib/xmasCupPopup`, `lib/nbaCupPopup`. Règles : `app/regles/page.tsx`.
+- Combo de Noël : lié à la seule journée `20261225` ; il ne se déclenchera pas ailleurs.
+
+## 2. Décision d'architecture : le brouillon vit à part
+`competitions` et `matches` sont lisibles par tous, et la compétition active est lue à environ 80 endroits. Donc **pas de statut « brouillon » dans `competitions`**.
+- Table `competition_drafts` : `id`, `type`, `name`, `payload jsonb` (étapes), `created_by`, dates. Lecture et écriture : admins seulement.
+- « Lancer » appelle UNE fonction SQL (transaction unique) qui revérifie les droits et le contenu, puis crée compétition, code, séries, matchs, correspondances et semaines. En cas d'erreur, rien n'est écrit. Remplace les écritures successives de `createCompetition`, qui peuvent laisser une compétition à moitié créée.
+- La règle « une seule compétition active » reste : le lancement est refusé tant que la précédente n'est pas clôturée.
+- Réglages nouveaux sur `competitions` : `tagline`, `starts_on`, `ends_on`, `off_days`, `publish_from`, `publish_window_days`, `round_windows` (Cup), `draw_mode` (MANUAL / RANDOM). Vides = comportement actuel, pour ne rien changer aux compétitions existantes.
+
+## 3. Le parcours s'adapte au type
+
+| Étape | Match du jour | NBA Cup | Playoffs |
+|---|---|---|---|
+| 1. Identité | nom, phrase, thème, classement hebdo | idem | idem |
+| 2. Calendrier | début, fin, jours sans match, apparition | jours officiels de chaque tour | début prévu |
+| 3. Matchs | calendrier NBA à cocher par soir, « tous », ou tirage | 4 quarts, bouton de détection | 8 affiches ; « à déterminer » permis en brouillon |
+| 4. Semaines | proposées, éditeur existant | masquées par défaut | proposées |
+| 5. Annonces (lot C) | lancement, popup, règles | popup bracket, règles | popup bracket (à créer), règles |
+| 6. Vérifier et lancer | liste des manques, aperçu, lancement | idem | idem |
+
+- Bloquant au lancement : nom, dates cohérentes, au moins un match (Match du jour), toutes les affiches connues (Cup, Playoffs), aucune équipe en double, aucun match déjà commencé, aucune autre compétition active.
+- Simple avertissement : soir sans match, semaine sans thème, semaine incomplète en début ou fin.
+- Au lancement, relire les horaires NBA : un match a pu bouger depuis le brouillon.
+- Après le lancement : nom, phrase, semaines et matchs FUTURS sans prono restent modifiables. Type, matchs déjà pronostiqués et matchs commencés : figés.
+
+## 4. Lots
+**A — Réglages en base.** Migration des colonnes ; `draw.ts`, `paris.ts`, `cupWindows.ts` et leurs appels lisent la compétition au lieu des constantes. Aucun changement visible. Tests : la Christmas Cup garde exactement ses dates et ses matchs visibles. Attention : `dailyPublishDay` est appelé à plusieurs endroits et par `scripts/*.mjs` ; `revalidate` des caches.
+
+**B — Brouillon et parcours.** `competition_drafts`, fonction de lancement, écrans `/admin/competitions/brouillons/[id]` (étapes 1 à 4 et 6), choix des matchs. Calendrier NBA chargé semaine par semaine puis gardé dans le brouillon : 1 requête Highlightly par jour affiché, arrêt sous `CRON_MIN_REMAINING`. L'éditeur de semaines accepte un brouillon. L'ancien formulaire est retiré quand les trois types passent par le parcours.
+
+**C — Annonces, textes, duplication.** Popup et message de lancement génériques (textes préremplis par type, modifiables), présentation dans `/regles`, date de lancement en base et cron quotidien au lieu du 17/12. Dupliquer : reprend les réglages et les textes, jamais les dates, matchs, pronos ou points.
+
+Relecture `reviewer` (opus) obligatoire sur A et B avant toute migration de la base de test.
+
+## 5. Risques
+- Fuite d'un brouillon côté joueurs : évitée par la table à part ; test avec un compte joueur et un visiteur.
+- Un match NBA n'est rattaché qu'à une seule compétition (`entity_mappings`) : le signaler dans le choix des matchs.
+- Playoffs : affiches complètes connues très tard. Tout le reste doit être prêt d'avance, pour n'avoir que les dernières équipes à choisir.
+- Synchro des horaires : seulement pour la compétition active et 4 jours d'avance.
+
+## 6. Critère de fin
+Sur le site de test, l'utilisateur crée seul une compétition de chaque type, la reprend le lendemain, la lance, puis un joueur pronostique. Un brouillon n'apparaît nulle part côté joueur. Les parcours et points de la compétition en cours sont inchangés.
