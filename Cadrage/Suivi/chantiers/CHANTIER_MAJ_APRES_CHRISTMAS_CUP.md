@@ -139,3 +139,6 @@ Si besoin de réduire : lots 1, 2 et 4 d'abord, lot 3 dès qu'il est prêt.
 - Lot 3 réuni avec les lots 1, 2 et 4, en ligne sur le site de test uniquement. 2052 tests réussis.
 - Corrigé après revue : bracket d'invité perdu à la connexion par mot de passe, ou si l'enregistrement était interrompu ; guide bloqué après « Valider maintenant ».
 - Reste : essai sur iPhone (clavier ouvert), lot 5, puis mise en ligne sur accord de l'utilisateur.
+- Guide essayé et validé par l'utilisateur le 23/12.
+- **En attente** : lot 5, lancé par l'utilisateur plus tard. Message et grille prêts : `C:\dev\Panel-test\LOT5_MESSAGE_TESTEURS.md`. Remettre la base de test à zéro juste avant.
+- Mise en ligne, constat du 23/12 : `main` n'a rien de plus que `feat/maj-apres-xmas` (fusion directe, à revérifier) ; une seule migration, `20261224090000_chat_direct_player_opens.sql`, à appliquer juste avant ; caler `VETERAN_LEGACY_BEFORE` ; ne jamais fusionner `test-utilisateurs` dans `main`.
