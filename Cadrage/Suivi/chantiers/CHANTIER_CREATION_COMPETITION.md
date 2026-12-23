@@ -126,3 +126,28 @@ Migration à appliquer à la base officielle (avant ou après le code, les deux 
 
 ### Captures (375 px)
 Dossier `creation-competition/` : 1-identite, 2-calendrier, 3-semaines, 4-matchs, 5-verifier, 6-nba-cup-matchs, 7-playoffs-matchs, 8-modifier-apres-lancement, 9-jouer-sans-prono-perso (2 à 9 prises avant le correctif des vides).
+
+## 11. Lot C (lot 3) : annonces et duplication — fait le 23/12/2026
+
+Sur `feat/maj-apres-xmas` (non poussée) et `test-utilisateurs` (en ligne sur le site de test). Rien en production.
+
+Fait : étape « Annonces » (popup, message de lancement, présentation dans `/regles`, aperçu), modifiables après le lancement sauf message déjà envoyé ; popup générique (les popups NBA Cup et Xmas se taisent si la compétition a sa ligne d'annonces) ; envoi quotidien lu en base (`competition_launch_log`, un envoi par joueur) ; duplication d'un brouillon ou d'une compétition passée ; garde SQL sur les matchs non publiés ; accords ; `NBA_CUP_CHALLENGE_DATE` supprimée. Relecture `reviewer` (opus) : migration validée, 4 défauts d'envoi corrigés.
+
+Vérifié sur le site de test (375 px et grand écran) : un lancement de chaque type ; popup joueur et visiteur ; règles ; envoi déclenché deux fois, reçu une fois (boîte de test, `example.com`), préférence e-mail respectée ; brouillons et annonces refusés au joueur et au visiteur en base ; match non publié refusé (prono et pari perso) ; duplication ; « équipes de la semaine » avec 3 équipes ; détection des quarts. Base remise à zéro (double authentification du compte admin de test effacée).
+
+Écarts :
+- L'envoi part au passage de 8h UTC : 9h en hiver, 10h en été. La date du jour est refusée après 8h15 UTC.
+- Branche de test seulement : `/api/test-env/launch` (les tâches planifiées y sont fermées) et calendrier simulé ajusté (soirs à 4 matchs : 2 par conférence).
+
+Non testé : vrai envoi Resend et push réel, passage par le cron de Vercel, Combo de Noël.
+
+Reste, hors lot : `/regles` déborde de 5 px à 375 px (cartes `statCard`, antérieur). Les 24 px de l'admin n'ont pas été reproduits (0 px sur tous les écrans admin mesurés).
+
+### Migrations à appliquer à la mise en ligne, dans l'ordre et AVANT le code (avec accord)
+
+1. `20261224110000_competition_settings.sql`
+2. `20261225090000_competition_drafts.sql`
+3. `20261225091000_competition_drafts_game_number.sql`
+4. `20261226090000_competition_announcements.sql`
+
+Captures : `creation-competition/10-annonces.png` à `16-playoffs.png`.
