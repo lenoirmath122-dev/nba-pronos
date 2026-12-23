@@ -1,0 +1,37 @@
+import Image from "next/image";
+import { themeColors } from "@/lib/weeklyTheme/colors";
+import { weekRangeLabel } from "@/lib/weeklyTheme/week";
+import type { WeekTheme } from "@/lib/weeklyTheme/read";
+import styles from "./WeekBanner.module.css";
+
+// Semaine dans le bandeau de Jouer (maquette maquette-bandeau-v2.png) : une
+// zone en diagonale par équipe (couleur + logo en transparence), un voile
+// sombre, puis dates, équipes, nom et question. Une photo par zone pourra
+// remplacer le logo plus tard sans changer cette structure.
+export function WeekBanner({ theme }: { theme: WeekTheme }) {
+  return (
+    <section className={styles.banner} aria-label={theme.name}>
+      <div className={styles.zones} aria-hidden="true">
+        {theme.teams.map(({ abbreviation }) => (
+          <span key={abbreviation} className={styles.zone} style={{ background: themeColors(abbreviation)?.solid }}>
+            <Image
+              src={`/logos/teams/${abbreviation}.svg`}
+              alt=""
+              width={130}
+              height={130}
+              unoptimized
+              className={styles.logo}
+            />
+          </span>
+        ))}
+      </div>
+      <div className={styles.text}>
+        <p className={styles.meta}>
+          {[weekRangeLabel(theme.weekEndDate), ...theme.teams.map((team) => team.nickname)].join(" · ")}
+        </p>
+        <p className={styles.name}>{theme.name}</p>
+        <p className={styles.question}>{theme.question}</p>
+      </div>
+    </section>
+  );
+}

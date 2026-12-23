@@ -6,6 +6,8 @@ import { getMyLeagues } from "@/lib/queries/leagues";
 import { getNextKickoff } from "@/lib/queries/home";
 import { EmptyState } from "@/components/home/EmptyState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { WeekBanner } from "@/components/play/WeekBanner";
+import { getCurrentWeekTheme } from "@/lib/weeklyTheme/read";
 import { PlayTabs } from "@/components/play/PlayTabs";
 import { BracketEntry } from "@/components/play/BracketEntry";
 import { DateStrip } from "@/components/play/DateStrip";
@@ -56,6 +58,7 @@ export default async function PlayResultsPage({ searchParams }: { searchParams: 
   }
 
   const otherUserIds = new Set<string>();
+  const week = await getCurrentWeekTheme(data.competitionId);
   for (const row of data.rows) {
     for (const other of row.others) otherUserIds.add(other.userId);
     for (const bet of row.otherBets) otherUserIds.add(bet.userId);
@@ -74,7 +77,9 @@ export default async function PlayResultsPage({ searchParams }: { searchParams: 
   return (
     <ShowcaseProvider showcases={showcases}>
     <div className={`${styles.page} photo-page`} data-tour-page="/play/results">
-      <ScreenHeader bleed title="Jouer" action={<BracketEntry />} />
+      <ScreenHeader bleed title="Jouer" action={<BracketEntry />}>
+        {week && <WeekBanner theme={week} />}
+      </ScreenHeader>
       <PlayTabs active="RESULTS" />
 
       <LeagueScopeChips

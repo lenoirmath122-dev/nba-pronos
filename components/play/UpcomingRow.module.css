@@ -445,3 +445,34 @@
   align-items: flex-end;
   gap: var(--space-2);
 }
+
+/* Semaine publiée (data-week sur la page) : couleurs de match sur les deux
+   boutons d'équipe seulement. */
+:global([data-week]) .teamButton {
+  position: relative;
+  border-width: 2px;
+  border-color: var(--team-edge, var(--color-border));
+}
+
+:global(html[data-theme="light"] [data-week]) .teamButton {
+  border-color: var(--team-solid, var(--color-border));
+}
+
+:global([data-week]) .teamButtonSelected {
+  background: var(--team-solid, var(--color-accent-soft));
+  color: #fff;
+}
+
+:global([data-week]) .teamButtonSelected .teamLabel,
+:global([data-week]) .teamButtonSelected .teamName {
+  color: #fff;
+}
+
+:global([data-week]) .teamButtonSelected::after {
+  content: "✓";
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-2);
+  font-weight: var(--font-weight-semibold);
+  color: #fff;
+}

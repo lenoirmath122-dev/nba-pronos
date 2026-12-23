@@ -15,6 +15,7 @@ import { readWeeklyRankingFlag } from "@/lib/weekly/flag";
 import { formatDayLabel } from "@/lib/weekly/currentWeek";
 import { ScreenShell } from "@/components/nav/ScreenShell";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { getCurrentWeekTheme } from "@/lib/weeklyTheme/read";
 import { LeagueScopeChips } from "@/components/leaderboard/LeagueScopeChips";
 import { LeaderboardTable } from "@/components/leaderboard/LeaderboardTable";
 import { LeaderboardViewTabs } from "@/components/leaderboard/LeaderboardViewTabs";
@@ -91,6 +92,9 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
   ]);
   const weeklyActive = activeCompetition ? await readWeeklyRankingFlag(supabase, activeCompetition.id) : false;
   const view = parseView(vue, tri, ordre, weeklyActive);
+  // Semaine habillée : son nom complète le sous-titre du bandeau.
+  const week = activeCompetition ? await getCurrentWeekTheme(activeCompetition.id) : null;
+  const weekSuffix = week ? ` · ${week.name}` : "";
   // « Inviter un ami » : joueurs connectés seulement.
   const invite = user ? (
     <div className={styles.invite}>
@@ -139,7 +143,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
                 <RankingTiebreakList />
               </RuleHelpButton>
             }
-            subtitle={weekly.scopeLeagueName ? `${activeCompetition.name} — ${weekly.scopeLeagueName}` : activeCompetition.name}
+            subtitle={`${weekly.scopeLeagueName ? `${activeCompetition.name} — ${weekly.scopeLeagueName}` : activeCompetition.name}${weekSuffix}`}
           />
 
           <LeaderboardViewTabs active="semaine" leagueId={weekly.scopeLeagueId} />
@@ -238,7 +242,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
                   <RankingTiebreakList />
                 </RuleHelpButton>
               }
-              subtitle={data.scopeLeagueName ? `${data.competitionName} — ${data.scopeLeagueName}` : data.competitionName}
+              subtitle={`${data.scopeLeagueName ? `${data.competitionName} — ${data.scopeLeagueName}` : data.competitionName}${weekSuffix}`}
             />
 
             {weeklyActive && <LeaderboardViewTabs active="general" leagueId={data.scopeLeagueId} />}
