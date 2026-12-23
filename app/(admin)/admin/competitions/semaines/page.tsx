@@ -44,7 +44,7 @@ function Weeks({ data, selected }: { data: Exclude<Awaited<ReturnType<typeof get
           </Link>
         ))}
       </nav>
-      <WeeklyThemeEditor key={`${week.weekEndDate}-${week.status}`} week={week} teams={data.teams} />
+      <WeeklyThemeEditor key={week.weekEndDate} week={week} teams={data.teams} />
     </>
   );
 }
