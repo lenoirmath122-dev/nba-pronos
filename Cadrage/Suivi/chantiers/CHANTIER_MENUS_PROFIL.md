@@ -92,3 +92,23 @@ Les 20 points sont en ligne sur le site de test, suite verte, écarts au plan no
 « apres ». Risque principal : l'Historique sur une longue saison (limiter le nombre de lignes chargées).
 
 ## Avancement
+
+**23/12 — les 24 points sont sur le site de test** (`d7557a0` de `test-utilisateurs`), base de test remise à zéro. Rien en production.
+
+Tests : vitest 2053 passés (3 ignorés), types propres, lint 0 erreur (12 avertissements anciens), build réussi. Après le dernier
+correctif (CSS de la barre du bas), seul le contrôle au navigateur a été refait. Intégration et e2e non lancés.
+
+Onglets du profil (médiane de 4 passages, site de test) : avant 0,68 à 0,93 s, après 0,51 à 0,60 s.
+
+Écarts au plan :
+- Étapes 1 et 2 dans un seul commit. Des correctifs ont été ajoutés après coup (page Profil en erreur, texte à 200 %, barre du bas).
+- Barre du bas : les libellés ne grossissent presque pas avec le texte agrandi (sinon ils se chevauchent).
+- Point 21 : le choix d'un visiteur n'était pas gardé, on n'ajoute que l'heure limite pour dire « trop tard ». Le message n'a été
+  vérifié au navigateur qu'avec une action simulée, pas avec une vraie inscription.
+- Point 24 : lectures faites une fois par requête et en parallèle ; « Chargement… » dès le toucher.
+- `confidentialite` : chemin corrigé, date « Mise à jour le » inchangée.
+
+Restes, non traités :
+- À 200 % (et à 320 px pour Règles) : débordements sur Règles, les onglets et filtres de Jouer et Résultats.
+- `lib/queries/betHistory.ts` : lecture un match à la fois sur un historique non paginé.
+- Console du site de test : deux messages (en-tête `interest-cohort`, barre d'aide Vercel bloquée), sans erreur d'affichage.

@@ -27,6 +27,7 @@ const BACKGROUND_THEMES: { value: BackgroundTheme; label: string; thumb: string 
 ];
 
 type Appearance = { theme: ThemePreference; background: BackgroundTheme };
+type Save = () => Promise<{ success: boolean; error?: string }>;
 
 function applyToPage({ theme, background }: Appearance) {
   const root = document.documentElement;
@@ -41,31 +42,40 @@ export function ThemeSection({ theme, backgroundTheme }: { theme: ThemePreferenc
   const [current, setCurrent] = useState<Appearance>({ theme, background: backgroundTheme });
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const lock = useRef(false);
+  const saved = useRef<Appearance>({ theme, background: backgroundTheme });
+  const queue = useRef<{ next: Appearance; save: Save }[]>([]);
+  const saving = useRef(false);
 
-  // L'écran change dès l'appui ; retour en arrière si l'enregistrement échoue.
-  async function choose(next: Appearance, save: () => Promise<{ success: boolean; error?: string }>) {
-    if (lock.current) return;
-    lock.current = true;
-    const previous = current;
+  // L'écran change dès l'appui, même si l'enregistrement précédent n'est pas
+  // fini : les choix partent un par un, dans l'ordre. Si l'un échoue, retour
+  // au dernier choix enregistré.
+  async function choose(next: Appearance, save: Save) {
     setCurrent(next);
     applyToPage(next);
     setStatus("Enregistrement…");
     setError(null);
+    queue.current.push({ next, save });
+    if (saving.current) return;
+    saving.current = true;
     let failure: string | null = null;
-    try {
-      const result = await save();
-      if (!result.success) failure = result.error ?? "Erreur inattendue, réessaie.";
-    } catch {
-      failure = "Enregistrement impossible, réessaie.";
+    while (queue.current.length > 0 && !failure) {
+      const item = queue.current.shift()!;
+      try {
+        const result = await item.save();
+        if (result.success) saved.current = item.next;
+        else failure = result.error ?? "Erreur inattendue, réessaie.";
+      } catch {
+        failure = "Enregistrement impossible, réessaie.";
+      }
     }
     if (failure) {
-      setCurrent(previous);
-      applyToPage(previous);
+      queue.current = [];
+      setCurrent(saved.current);
+      applyToPage(saved.current);
     }
     setError(failure);
     setStatus(failure ? "" : "Enregistré");
-    lock.current = false;
+    saving.current = false;
   }
 
   return (
