@@ -36,6 +36,38 @@ export function serializeBracketDraft(
   return JSON.stringify({ competitionId, picks, scores, updatedAt: nowMs });
 }
 
+/** Marque le brouillon comme « en cours d'enregistrement sur un compte » : si la
+ *  page est fermée au milieu, la reprise continue au lieu de croire que le
+ *  compte avait déjà un bracket. Un nouveau choix en invité retire la marque. */
+export function markReplayStarted(raw: string): string {
+  return JSON.stringify({ ...(JSON.parse(raw) as object), replayStarted: true });
+}
+
+export function isReplayStarted(raw: string | null): boolean {
+  if (!raw) return false;
+  try {
+    return (JSON.parse(raw) as { replayStarted?: unknown } | null)?.replayStarted === true;
+  } catch {
+    return false;
+  }
+}
+
+export type ReplayDecision = "save" | "offer" | "keep";
+
+/** Que faire du brouillon à l'ouverture du bracket par un connecté ?
+ *  - save : retour de « Valider » (requested), ou enregistrement interrompu ;
+ *  - offer : connecté autrement (l'appareil peut être partagé) → on demande ;
+ *  - keep : le compte a déjà son propre bracket → on le garde. */
+export function decideReplay(
+  saved: Record<string, string | null>,
+  picks: GuestPicks,
+  options: { requested: boolean; replayStarted: boolean }
+): ReplayDecision {
+  const savedPicks = Object.entries(saved).filter(([, winner]) => winner !== null);
+  if (savedPicks.length === 0) return options.requested || options.replayStarted ? "save" : "offer";
+  return options.replayStarted && savedPicks.every(([id, winner]) => picks[id] === winner) ? "save" : "keep";
+}
+
 /** Scores du même brouillon (mêmes contrôles de compétition et d'âge). */
 export function parseBracketDraftScores(raw: string | null, competitionId: string, nowMs: number): GuestScores {
   const picks = parseBracketDraft(raw, competitionId, nowMs);

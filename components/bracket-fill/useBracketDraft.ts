@@ -3,6 +3,8 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
   bracketDraftKey,
+  isReplayStarted,
+  markReplayStarted,
   parseBracketDraft,
   parseBracketDraftScores,
   serializeBracketDraft,
@@ -63,6 +65,16 @@ export function useBracketDraft(competitionId: string) {
     [key, competitionId]
   );
 
+  const markStarted = useCallback(() => {
+    try {
+      const current = window.localStorage.getItem(key);
+      if (current) window.localStorage.setItem(key, markReplayStarted(current));
+    } catch {
+      // Sans marque, une reprise interrompue ne continuera pas : rien d'autre à faire.
+    }
+    window.dispatchEvent(new Event(CHANGE_EVENT));
+  }, [key]);
+
   const clear = useCallback(() => {
     try {
       window.localStorage.removeItem(key);
@@ -72,5 +84,5 @@ export function useBracketDraft(competitionId: string) {
     window.dispatchEvent(new Event(CHANGE_EVENT));
   }, [key]);
 
-  return { picks, scores, write, clear };
+  return { picks, scores, replayStarted: isReplayStarted(raw), write, markStarted, clear };
 }

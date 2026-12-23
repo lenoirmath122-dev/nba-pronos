@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BracketFillData, GuestBracketStructure } from "@/lib/queries/bracket-fill";
 import { applyGuestPick, prunePicks, withGuestPicks } from "@/lib/bracketFill/guestDraft";
@@ -11,7 +11,7 @@ import { useBracketDraft } from "./useBracketDraft";
 
 type BracketFillViewProps = {
   data: BracketFillData;
-  /** Retour d'inscription (`?reprise=bracket`) : enregistrer le brouillon invité. */
+  /** Retour de « Valider » (`?reprise=bracket`) : enregistrer le brouillon invité sans demander. */
   reprise: boolean;
 };
 
@@ -27,6 +27,7 @@ type BracketFillViewProps = {
 // de compte ; au retour, GuestBracketReplay les enregistre (sans valider).
 export function BracketFillView({ data, reprise }: BracketFillViewProps) {
   const router = useRouter();
+  const [replaying, setReplaying] = useState(false);
   const onExit = () => router.push("/play");
   if (data.guest && data.competitionId) {
     return (
@@ -37,7 +38,17 @@ export function BracketFillView({ data, reprise }: BracketFillViewProps) {
     <FillPosterView
       data={data}
       onExit={onExit}
-      notice={reprise && data.competitionId ? <GuestBracketReplay data={data} competitionId={data.competitionId} /> : null}
+      busy={replaying}
+      notice={
+        data.competitionId ? (
+          <GuestBracketReplay
+            data={data}
+            competitionId={data.competitionId}
+            requested={reprise}
+            onBusyChange={setReplaying}
+          />
+        ) : null
+      }
     />
   );
 }

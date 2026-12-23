@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PendingActionReplay } from "@/components/auth/PendingActionReplay";
 import { getBracketFillData } from "@/lib/queries/bracket-fill";
 import { getRemainingSeriesBets } from "@/lib/queries/series-bets";
 import { hasBracket } from "@/lib/competitions/types";
@@ -64,6 +65,7 @@ export async function BracketEntry() {
       // Étape « bracket » du guide (NBA Cup et playoffs).
       data-tour={TOUR_TARGETS.bracketEntry}
     >
+      {!data.isGuest && isActionable && <PendingActionReplay only="bracket" />}
       <span className={styles.label}>Bracket</span>
       {pendingCount > 0 && (
         <span className={styles.badgeCount} aria-hidden="true">
