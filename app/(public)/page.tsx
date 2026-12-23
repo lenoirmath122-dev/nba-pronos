@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { HOME_TITLE, TAB_HOME_TITLE, pageMetadata } from "@/lib/seo";
 import { HomePlay } from "@/components/publicHome/HomePlay";
+import { AnnouncementPopupWatcher } from "@/components/announcements/AnnouncementPopupWatcher";
 import { NbaCupPopupWatcher } from "@/components/nbaCupPopup/NbaCupPopupWatcher";
 import { getPublicHomeData, type LastResult } from "@/lib/publicHome/query";
 import styles from "./home.module.css";
@@ -127,6 +128,7 @@ export default async function LandingPage() {
       {/* Popup NBA Cup (visiteur) : montée côté client après délai, le
           contenu SEO est rendu sans elle. */}
       <NbaCupPopupWatcher />
+      <AnnouncementPopupWatcher />
     </main>
   );
 }

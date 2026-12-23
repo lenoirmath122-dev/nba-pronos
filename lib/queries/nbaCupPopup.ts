@@ -1,3 +1,4 @@
+import { readCompetitionAnnouncements } from "@/lib/announcements/read";
 import { getServerClient } from "@/lib/supabase/server";
 import { getActiveCompetition, getCompetitionRows } from "@/lib/cache/commonData";
 import { resolveCompetitionSettings } from "@/lib/competitions/settings";
@@ -13,6 +14,8 @@ export async function getNbaCupPopupState(): Promise<NbaCupPopupState | null> {
   const competition = await getActiveCompetition(supabase);
   // Court-circuit avant toute autre lecture : hors NBA Cup, rien à faire.
   if (!competition || competition.type !== "NBA_CUP") return null;
+  // Compétition avec ses propres annonces (ou lecture impossible) : popup générique seule.
+  if ((await readCompetitionAnnouncements(competition.id)).status !== "none") return null;
   // Date limite NULL (aucun match rattaché) : repli sur la fenêtre des quarts.
   // Réglages illisibles : pas de popup plutôt qu'une date fausse.
   const rows = await getCompetitionRows(supabase).catch(() => null);

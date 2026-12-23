@@ -36,7 +36,9 @@ export function unsubscribeUrl(userId: string, scope: UnsubscribeScope): string 
 export async function sendEmail(
   email: OutgoingEmail,
   // null pour la relance : compte en attente, aucune préférence à couper.
-  unsubscribe: { userId: string; scope: UnsubscribeScope } | null
+  unsubscribe: { userId: string; scope: UnsubscribeScope } | null,
+  // Même clé = Resend n'envoie qu'une fois (24 h), même si la réponse s'est perdue.
+  options: { idempotencyKey?: string } = {}
 ): Promise<string> {
   if (isTestEnv()) return interceptEmail(email);
   const link = unsubscribe ? unsubscribeUrl(unsubscribe.userId, unsubscribe.scope) : null;
@@ -45,6 +47,7 @@ export async function sendEmail(
     headers: {
       Authorization: `Bearer ${requiredEnv("RESEND_API_KEY")}`,
       "Content-Type": "application/json",
+      ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
     },
     body: JSON.stringify({
       from: requiredEnv("EMAIL_FROM"),

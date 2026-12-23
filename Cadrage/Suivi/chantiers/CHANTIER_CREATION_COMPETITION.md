@@ -104,9 +104,25 @@ Plan validé par l'utilisateur le 23/12/2026. Il a demandé cette précision ava
 - En ligne : Jouer et Résultats (joueur) sans erreur ; essai d'un Match du jour à règle personnalisée (un jour visible, un masqué) ; `test:reset` passe avec les nouvelles colonnes.
 - **Pas vérifié en ligne : les pages admin** (2FA à activer après chaque remise à zéro ; l'auto mode a refusé que Claude l'active). À regarder : Compétitions et Résultats.
 
-### Restent à traiter (vus à la relecture, antérieurs au lot A), avant une publication glissante
-- `lib/auth/guest.ts` (`insertPredictions`) accepte un match pas encore publié.
-- `lib/queries/bets.ts` (`buildBootstrap`) envoie les horaires de matchs pas encore publiés.
-
 ### À la mise en ligne (avec accord)
 Migration à appliquer à la base officielle (avant ou après le code, les deux marchent).
+
+## 10. État du lot B (23/12/2026) : en ligne sur le site de test
+- Migrations `20261225090000_competition_drafts.sql` et `20261225091000_competition_drafts_game_number.sql` appliquées à la base de TEST seulement. Rien en production. À la mise en ligne (avec accord) : les appliquer AVANT le code.
+- Parcours : `/admin/competitions/brouillons/[id]`, modification après lancement `/admin/competitions/modifier`. Règles : `lib/drafts/*`. Ancien formulaire retiré. Les deux défauts du lot A (invité, formulaire de pari) sont corrigés.
+- Contrôles locaux (avant les derniers correctifs SQL et CSS) : Vitest 2131 passés, 3 ignorés ; types ; lint 0 erreur ; build. Relecture `reviewer` (opus) : 9 défauts, tous corrigés.
+- En ligne (375 px) : brouillons des trois types repris après rechargement ; lancements réels Match du jour, NBA Cup, Playoffs, Match du jour sans prono perso ; lancement refusé sans rien écrire ; soir ajouté, match retiré ; prono joueur validé ; aucun texte de prono perso quand coupé (joueur et sans compte) ; brouillons illisibles et fonctions refusées pour joueur et anonyme (API comprise) ; pages admin Compétitions et Résultats ; `test:reset`.
+- Trouvé en ligne et corrigé : ajout d'un soir après lancement en échec (`game_number` nul) ; grands vides sous les champs.
+
+### Écarts au plan
+- La politique `bets_insert` n'existe plus (20261119120000) : garde par déclencheur d'insertion.
+- Calendrier simulé sur le site de test (branche `test-utilisateurs` seulement) : aucun appel Highlightly.
+- Premiers matchs visibles avant leur choix : avertissement, pas un refus.
+
+### Restes connus
+- `save_bet` appelé directement en RPC sur un match pas encore publié : pas de garde SQL.
+- Ni les actions ni les fonctions SQL n'exigent la 2FA (comme le reste du projet).
+- Non vérifié en ligne : vrai calendrier Highlightly (quota, horaires changés), détection réussie des quarts (calendrier simulé à 3 matchs ce soir-là), choix « équipes de la semaine », grand écran.
+
+### Captures (375 px)
+Dossier `creation-competition/` : 1-identite, 2-calendrier, 3-semaines, 4-matchs, 5-verifier, 6-nba-cup-matchs, 7-playoffs-matchs, 8-modifier-apres-lancement, 9-jouer-sans-prono-perso (2 à 9 prises avant le correctif des vides).

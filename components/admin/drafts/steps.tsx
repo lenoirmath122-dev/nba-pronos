@@ -15,6 +15,7 @@ import { DRAW_MODES, THEME_KEYS, type DraftPayload, type DraftWeek, type DrawMod
 import type { CompetitionType } from "@/lib/competitions/types";
 import type { DraftContext, DraftTeam } from "@/lib/queries/admin-drafts";
 import { weekRangeLabel } from "@/lib/weeklyTheme/week";
+import { plural } from "@/lib/labels/plural";
 import { abbreviation, dayLabel, gameLabel } from "./labels";
 import styles from "./drafts.module.css";
 
@@ -237,7 +238,7 @@ export function WeeksStep({ payload, update, context }: StepProps) {
           <details key={weekEndDate} className={`${styles.card} ${styles.details}`}>
             <summary>
               {weekRangeLabel(weekEndDate)} · {week.name || "sans thème"}
-              {incomplete && ` · ${days.length} jour(s) seulement`}
+              {incomplete && ` · ${plural(days.length, "jour")} seulement`}
             </summary>
             <WeeklyThemeEditor
               week={{ weekEndDate, name: week.name, question: week.question, teams: week.teams, status: "NONE" }}
@@ -351,7 +352,7 @@ export function MatchesStep({ draftId, payload, update, context, busy, loadCalen
             disabled={busy || missing.length === 0}
             onClick={() => loadCalendar(missing)}
           >
-            {missing.length === 0 ? "Calendrier chargé" : `Charger 7 jours (${missing.length} restants)`}
+            {missing.length === 0 ? "Calendrier chargé" : `Charger 7 jours (${plural(missing.length, "restant")})`}
           </button>
           <button
             type="button"
@@ -370,7 +371,7 @@ export function MatchesStep({ draftId, payload, update, context, busy, loadCalen
             Prendre tous ses matchs
           </button>
         )}
-        <p className={styles.hint}>{payload.picks.length} match(s) choisi(s). Heures de Paris.</p>
+        <p className={styles.hint}>{plural(payload.picks.length, "match choisi", "matchs choisis")}. Heures de Paris.</p>
       </div>
 
       {ranges.map(({ weekEndDate, days: weekDays }) => {
@@ -379,7 +380,7 @@ export function MatchesStep({ draftId, payload, update, context, busy, loadCalen
         return (
           <details key={weekEndDate} className={`${styles.card} ${styles.details}`}>
             <summary>
-              {weekRangeLabel(weekEndDate)} · {count} match(s)
+              {weekRangeLabel(weekEndDate)} · {plural(count, "match")}
               {themeTeams.length > 0 && ` · ${themeTeams.join(", ")}`}
             </summary>
             {weekDays

@@ -26,6 +26,9 @@ const SetNbaCupOpenContext = createContext<(open: boolean) => void>(() => {});
 // Popup Christmas Cup (chantier du 14/12/2026) : même place que la NBA Cup
 // (les deux ne s'affichent jamais ensemble : types de compétition différents).
 const XmasCupOpenContext = createContext(false);
+// Popup d'annonce d'une compétition créée dans l'admin : même place encore.
+const AnnouncementOpenContext = createContext(false);
+const SetAnnouncementOpenContext = createContext<(open: boolean) => void>(() => {});
 const SetXmasCupOpenContext = createContext<(open: boolean) => void>(() => {});
 // Journal de la nuit (chantier du 18/12/2026) : passe EN PREMIER parmi les popups
 // éditoriales (avant NBA/Xmas Cup, hebdo, récap, badges). Phase :
@@ -48,8 +51,11 @@ export function WeeklyPopupProvider({ children, journalEnabled = false }: { chil
   const [recapOpen, setRecapOpen] = useState(true);
   const [nbaCupOpen, setNbaCupOpen] = useState(true);
   const [xmasCupOpen, setXmasCupOpen] = useState(true);
+  const [announcementOpen, setAnnouncementOpen] = useState(true);
   const [onboardingOpen, setOnboardingOpen] = useState(true);
   return (
+    <SetAnnouncementOpenContext.Provider value={setAnnouncementOpen}>
+    <AnnouncementOpenContext.Provider value={announcementOpen}>
     <SetJournalPhaseContext.Provider value={setJournalPhase}>
     <JournalPhaseContext.Provider value={journalPhase}>
     <SetOnboardingOpenContext.Provider value={setOnboardingOpen}>
@@ -60,7 +66,7 @@ export function WeeklyPopupProvider({ children, journalEnabled = false }: { chil
           <NbaCupOpenContext.Provider value={nbaCupOpen}>
             <SetOpenContext.Provider value={setOpen}>
               {/* Récap et badges lisent ce drapeau : ils attendent donc aussi la popup NBA Cup. */}
-              <OpenContext.Provider value={open || nbaCupOpen || xmasCupOpen || journalBusy}>
+              <OpenContext.Provider value={open || nbaCupOpen || xmasCupOpen || announcementOpen || journalBusy}>
                 <SetRecapOpenContext.Provider value={setRecapOpen}>
                   <RecapOpenContext.Provider value={recapOpen}>{children}</RecapOpenContext.Provider>
                 </SetRecapOpenContext.Provider>
@@ -74,6 +80,8 @@ export function WeeklyPopupProvider({ children, journalEnabled = false }: { chil
     </SetOnboardingOpenContext.Provider>
     </JournalPhaseContext.Provider>
     </SetJournalPhaseContext.Provider>
+    </AnnouncementOpenContext.Provider>
+    </SetAnnouncementOpenContext.Provider>
   );
 }
 
@@ -109,6 +117,15 @@ export function useIsXmasCupPopupOpen(): boolean {
 
 export function useSetXmasCupPopupOpen(): (open: boolean) => void {
   return useContext(SetXmasCupOpenContext);
+}
+
+/** Popup d'annonce à l'écran (ou pas encore résolue) : la popup hebdo attend. */
+export function useIsAnnouncementPopupOpen(): boolean {
+  return useContext(AnnouncementOpenContext);
+}
+
+export function useSetAnnouncementPopupOpen(): (open: boolean) => void {
+  return useContext(SetAnnouncementOpenContext);
 }
 
 /** Guide d'arrivée à l'écran (ou pas encore résolu) : la popup NBA Cup attend. */

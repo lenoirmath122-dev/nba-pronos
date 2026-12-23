@@ -1,5 +1,6 @@
 "use server";
 
+import { plural } from "@/lib/labels/plural";
 import { revalidatePath } from "next/cache";
 import { getServerClient } from "@/lib/supabase/server";
 import { recomputeCompetition } from "@/lib/scoring/recompute";
@@ -80,9 +81,9 @@ export async function computeXmasComboAction(): Promise<XmasComboActionResult> {
     const result = await syncXmasComboForCompetition(competition.id);
     if (result.state === "no_series") return { success: false, error: "Pas de journée du 25/12 dans cette compétition." };
     if (result.state === "not_ready") {
-      return { success: false, error: `${result.pending} match(s) du 25/12 pas encore terminé(s) : combo non calculé.` };
+      return { success: false, error: `${plural(result.pending, "match du 25/12 pas encore terminé", "matchs du 25/12 pas encore terminés")} : combo non calculé.` };
     }
-    message = `Combo calculé : ${result.players} joueur(s), ${result.totalPoints} point(s) au total${result.removed > 0 ? `, ${result.removed} retiré(s)` : ""}.`;
+    message = `Combo calculé : ${plural(result.players, "joueur")}, ${plural(result.totalPoints, "point")} au total${result.removed > 0 ? `, ${plural(result.removed, "retiré")}` : ""}.`;
     invalidateCommonData(COMMON_TAGS.leaderboard);
   } catch (error) {
     return { success: false, error: toClientError("computeXmasCombo", error instanceof Error ? error : { message: String(error) }) };

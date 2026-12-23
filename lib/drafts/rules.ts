@@ -1,3 +1,5 @@
+import { checkAnnouncements } from "@/lib/announcements/content";
+import { plural } from "@/lib/labels/plural";
 import { daysBetween, makeRng } from "@/lib/dailyMatch/draw";
 import { addDays } from "@/lib/recaps/period";
 import { journalWeekEndDate } from "@/lib/weeklyTheme/week";
@@ -277,16 +279,22 @@ export function missingItems(input: {
   const complete = payload.weeks.filter((w) => w.name.trim() && w.question.trim() && w.teams.length > 0);
   const ignored = payload.weeks.filter((w) => (w.name || w.question || w.teams.length > 0) && !complete.includes(w));
   if (ignored.length > 0) {
-    warnings.push(`Semaines sans habillage complet (nom, question, équipe), non créées : ${ignored.length}.`);
+    warnings.push(
+      `${plural(ignored.length, "semaine sans habillage complet (nom, question, équipe), non créée", "semaines sans habillage complet (nom, question, équipe), non créées")}.`,
+    );
   }
   if (type === "DAILY_MATCH" || payload.weeks.length > 0) {
     const themed = new Set(complete.map((w) => w.weekEndDate));
     const bare = ranges.filter((r) => !themed.has(r.weekEndDate));
-    if (bare.length > 0) warnings.push(`${bare.length} semaine(s) sans thème.`);
+    if (bare.length > 0) warnings.push(`${plural(bare.length, "semaine")} sans thème.`);
     const partial = ranges.filter((r) => r.incomplete).length;
-    if (partial > 0) warnings.push(`${partial} semaine(s) incomplète(s) en début ou fin.`);
+    if (partial > 0) warnings.push(`${plural(partial, "semaine incomplète", "semaines incomplètes")} en début ou fin.`);
   }
   if (complete.some((w) => !inRange.has(w.weekEndDate))) warnings.push("Des semaines hors des dates ne seront pas créées.");
+
+  const announcements = checkAnnouncements(payload.announcements, today, nowMs);
+  blocking.push(...announcements.blocking);
+  warnings.push(...announcements.warnings);
 
   return { blocking, warnings };
 }

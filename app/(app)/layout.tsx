@@ -21,6 +21,7 @@ import { OnboardingGuide } from "@/components/onboarding/OnboardingGuide";
 import { WeeklyPopupProvider } from "@/components/weeklyPopup/WeeklyPopupProvider";
 import { WeeklyPopupWatcher } from "@/components/weeklyPopup/WeeklyPopupWatcher";
 import { NbaCupPopupWatcher } from "@/components/nbaCupPopup/NbaCupPopupWatcher";
+import { AnnouncementPopupWatcher } from "@/components/announcements/AnnouncementPopupWatcher";
 import { XmasCupPopupWatcher } from "@/components/xmasCupPopup/XmasCupPopupWatcher";
 import { ActivityRecapWatcher } from "@/components/recap/ActivityRecapWatcher";
 import { NightJournalWatcher } from "@/components/nightJournal/NightJournalWatcher";
@@ -67,6 +68,7 @@ export default async function AppLayout({
                 <NbaCupPopupWatcher />
                 {/* Christmas Cup (chantier du 14/12/2026), visiteurs compris. */}
                 <XmasCupPopupWatcher />
+                <AnnouncementPopupWatcher />
                 {/* Visite guidée de /play (components/tour), aussi pour l'invité. */}
                 <PlayTour isGuest competitionType={competitionType} />
               </PersonalBetsProvider>
@@ -139,6 +141,7 @@ export default async function AppLayout({
               <NbaCupPopupWatcher />
               {/* « Christmas Cup » (chantier du 14/12/2026). */}
               <XmasCupPopupWatcher />
+              <AnnouncementPopupWatcher />
               <WeeklyPopupWatcher />
               {/* Récap des résultats tombés depuis la dernière visite. */}
               <ActivityRecapWatcher />
