@@ -134,3 +134,8 @@ Si besoin de réduire : lots 1, 2 et 4 d'abord, lot 3 dès qu'il est prêt.
 - Lots 1, 2 et 4 réunis dans `feat/maj-apres-xmas` et en ligne sur test.panierballon.fr ; migration du chat appliquée à la base de test seulement.
 - Corrigé pendant la vérification : bulle du guide écrasée ou hors écran, cartes d'équipe inégales, débordements à 320 px.
 - À traiter au lot 3 : étape 5 du guide, bulle à faire défiler à 375 × 667 ; à 320 px, la ligne de résultat (`LockedRow`) élargit la page à 363 px (défaut antérieur aux lots, présent en production).
+
+## Avancement (23/12/2026)
+- Lot 3 réuni avec les lots 1, 2 et 4, en ligne sur le site de test uniquement. 2052 tests réussis.
+- Corrigé après revue : bracket d'invité perdu à la connexion par mot de passe, ou si l'enregistrement était interrompu ; guide bloqué après « Valider maintenant ».
+- Reste : essai sur iPhone (clavier ouvert), lot 5, puis mise en ligne sur accord de l'utilisateur.
