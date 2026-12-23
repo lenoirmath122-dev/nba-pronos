@@ -308,7 +308,7 @@ export function MatchBetZone({
     return (
       <div className={styles.zone}>
         <div className={styles.head}>
-          <span className={styles.label}>Mon prono</span>
+          <span className={styles.label}>Mon bonus</span>
           <span className={styles.metaCaps}>
             <span className={statusClass}>{status.label}</span>
             {metaParts.length > 0 && <> · {metaParts.join(" · ")}</>}
@@ -346,7 +346,7 @@ export function MatchBetZone({
   return (
     <div className={styles.zone}>
       <div className={styles.head}>
-        <span className={`${styles.label} ${styles.labelClosed}`}>Mon prono</span>
+        <span className={`${styles.label} ${styles.labelClosed}`}>Mon bonus</span>
         <span className={styles.metaCaps}>pronos fermés</span>
       </div>
       <div className={`${styles.ticket} ${styles.ticketPending}`}>

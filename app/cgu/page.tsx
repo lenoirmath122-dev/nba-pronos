@@ -1,5 +1,6 @@
 import { getServerClient } from "@/lib/supabase/server";
 import { ScreenShell } from "@/components/nav/ScreenShell";
+import { BackButton } from "@/components/ui/BackButton";
 import styles from "./page.module.css";
 import { pageMetadata } from "@/lib/seo";
 
@@ -24,6 +25,7 @@ export default async function CguPage() {
     <ScreenShell authenticated={user !== null}>
       <div className={`${styles.page} photo-page`}>
         <div className={`${styles.header} glass-card`}>
+          <BackButton />
           <p className={styles.title}>Conditions générales d&apos;utilisation</p>
           <p className={styles.intro}>Les règles du jeu, au sens juridique cette fois.</p>
           <p className={styles.intro}>Version 2, en vigueur le 24/11/2026.</p>

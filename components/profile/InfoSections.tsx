@@ -9,11 +9,17 @@ export function DataSection() {
     <section className={`${styles.section} glass-card`}>
       <p className={styles.fieldLabel}>
         Télécharge une copie de tes données personnelles (profil, pronostics de match, bracket, pronos perso, badges, palmarès
-        hebdo, mentions dans la popup du lundi, messages de chat, signalements de bug, ligues) au format JSON.
+        hebdo, mentions dans la popup du lundi, messages de chat, signalements de bug, ligues).
       </p>
-      <a href="/api/account/export" className={styles.helpLink}>
+      <p className={styles.fieldLabel}>
+        C&apos;est un fichier (format JSON) à garder ou à transmettre : il n&apos;est pas fait pour être lu à l&apos;écran.
+      </p>
+      <a href="/api/account/export" className={styles.actionButton}>
         Télécharger mes données
       </a>
+      <Link href="/profile/danger" className={`${styles.actionButton} ${styles.actionDanger}`}>
+        Supprimer mon compte
+      </Link>
     </section>
   );
 }
@@ -21,13 +27,13 @@ export function DataSection() {
 export function HelpSection() {
   return (
     <section className={`${styles.section} glass-card`}>
-      <Link href="/chat?canal=equipe" className={styles.helpLink}>
+      <Link href="/chat?canal=equipe" className={styles.actionButton}>
         Écrire à l&apos;équipe
       </Link>
-      <Link href="/regles" className={styles.helpLink}>
+      <Link href="/regles" className={styles.actionButton}>
         Règles du jeu
       </Link>
-      <ReplayTourButton />
+      <ReplayTourButton className={styles.actionButton} />
     </section>
   );
 }

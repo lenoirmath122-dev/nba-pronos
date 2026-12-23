@@ -59,7 +59,7 @@ export function WelcomePanel({ pseudo, pronos }: Props) {
       }
       // Les e-mails de jeu ne sont pas coupés : le push actif les remplace tout seul.
       const saved = await updateNotificationPreference("PUSH");
-      setMessage(saved.success ? "Notifications push activées." : saved.error);
+      setMessage(saved.success ? "Notifications activées sur ton téléphone." : saved.error);
     });
   }
 

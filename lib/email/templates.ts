@@ -73,9 +73,9 @@ ${rows ? `<tr><td style="padding:0 24px 8px;font-family:Arial,Helvetica,sans-ser
 
 const DEFAULT_MANAGE_URL = "https://panierballon.fr/profile/notifications";
 
-const PUSH_TITLE = "Recevoir des notifications push à la place";
+const PUSH_TITLE = "Recevoir les notifications sur ton téléphone à la place";
 const PUSH_STEPS =
-  "Installe l'app : sur iPhone, ouvre panierballon.fr dans Safari, touche Partager puis « Sur l'écran d'accueil » ; sur Android, menu ⋮ puis « Installer l'application ». Ouvre-la, puis va dans Profil › Notifications › Notifications push.";
+  "Installe l'app : sur iPhone, ouvre panierballon.fr dans Safari, touche Partager puis « Sur l'écran d'accueil » ; sur Android, menu ⋮ puis « Installer l'application ». Ouvre-la, puis va dans Profil › Notifications et choisis « Activées » sous « Sur ton téléphone ».";
 const PUSH_NOTE = "Les e-mails de ce type s'arrêtent alors d'eux-mêmes.";
 
 type FooterOptions = {

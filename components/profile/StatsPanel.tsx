@@ -85,6 +85,9 @@ export async function StatsPanel({ section, ligue }: { section: StatsSection; li
               <span className={profileStyles.statCardValue}>{stats.pointsBreakdown.betsPoints}</span>
             </div>
           </div>
+          <p className={profileStyles.fieldLabel}>
+            {"Le bracket, c'est ton tableau des playoffs : tu y choisis qui passe chaque tour."}
+          </p>
         </section>
       )}
 
