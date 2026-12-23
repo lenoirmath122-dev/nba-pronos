@@ -27,6 +27,9 @@
 
 .rowLink {
   flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   min-height: 4rem;
   display: flex;
   align-items: center;
