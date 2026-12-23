@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  DAILY_MATCH_CRON_START,
-  DAILY_MATCH_FIRST_DAY,
-  DAILY_MATCH_LAST_DAY,
-  DAILY_MATCH_OFF_DAYS,
   cronDrawDays,
   daysBetween,
   daySeed,
@@ -20,6 +16,7 @@ import {
   type DrawDeps,
   type DrawMatch,
 } from "./draw";
+import { DEFAULT_DRAW_SETTINGS as XMAS } from "../competitions/settings";
 
 const teams = new Map([
   ["1", "t-bos"],
@@ -89,17 +86,15 @@ describe("pickCandidate", () => {
 describe("validateRange (Christmas Cup 17 -> 25/12)", () => {
   const none = () => false;
   it("bornes de la compétition", () => {
-    expect(DAILY_MATCH_FIRST_DAY).toBe("2026-12-17");
-    expect(DAILY_MATCH_LAST_DAY).toBe("2026-12-25");
-    expect(DAILY_MATCH_OFF_DAYS).toEqual(["2026-12-24"]);
+    expect(XMAS).toEqual({ firstDay: "2026-12-17", lastDay: "2026-12-25", offDays: ["2026-12-24"], randomDraw: false });
   });
-  it("lot valide : les 9 jours d'un coup", () => expect(validateRange("2026-12-17", "2026-12-25", none)).toEqual([]));
-  it("11 jours -> refusé", () => expect(validateRange("2026-12-17", "2026-12-27", none).length).toBeGreaterThan(0));
-  it("avant le premier jour -> refusé", () => expect(validateRange("2026-12-16", "2026-12-18", none).length).toBeGreaterThan(0));
-  it("après le dernier jour -> refusé", () => expect(validateRange("2026-12-24", "2026-12-26", none).length).toBeGreaterThan(0));
-  it("from > to -> refusé", () => expect(validateRange("2026-12-25", "2026-12-21", none).length).toBeGreaterThan(0));
+  it("lot valide : les 9 jours d'un coup", () => expect(validateRange("2026-12-17", "2026-12-25", none, XMAS)).toEqual([]));
+  it("11 jours -> refusé", () => expect(validateRange("2026-12-17", "2026-12-27", none, XMAS).length).toBeGreaterThan(0));
+  it("avant le premier jour -> refusé", () => expect(validateRange("2026-12-16", "2026-12-18", none, XMAS).length).toBeGreaterThan(0));
+  it("après le dernier jour -> refusé", () => expect(validateRange("2026-12-24", "2026-12-26", none, XMAS).length).toBeGreaterThan(0));
+  it("from > to -> refusé", () => expect(validateRange("2026-12-25", "2026-12-21", none, XMAS).length).toBeGreaterThan(0));
   it("jour déjà publié -> refusé", () => {
-    expect(validateRange("2026-12-17", "2026-12-19", (d) => d === "2026-12-18")[0]).toContain("2026-12-18");
+    expect(validateRange("2026-12-17", "2026-12-19", (d) => d === "2026-12-18", XMAS)[0]).toContain("2026-12-18");
   });
   it("daysBetween traverse la bascule de mois", () => {
     expect(daysBetween("2026-10-30", "2026-11-02")).toEqual(["2026-10-30", "2026-10-31", "2026-11-01", "2026-11-02"]);
@@ -108,9 +103,8 @@ describe("validateRange (Christmas Cup 17 -> 25/12)", () => {
 
 describe("cronDrawDays", () => {
   it("cron désactivé pour la Christmas Cup (affiches imposées) : jamais de jour à tirer", () => {
-    expect(DAILY_MATCH_CRON_START > DAILY_MATCH_LAST_DAY).toBe(true);
     for (const today of ["2026-12-10", "2026-12-16", "2026-12-17", "2026-12-20", "2026-12-25", "2026-12-26"]) {
-      expect(cronDrawDays(today)).toEqual([]);
+      expect(cronDrawDays(today, XMAS)).toEqual([]);
     }
   });
 });
@@ -118,15 +112,15 @@ describe("cronDrawDays", () => {
 describe("validateManualRange", () => {
   const none = () => false;
   it("sans override : mêmes règles que validateRange", () => {
-    expect(validateManualRange("2026-12-07", "2026-12-07", { override: false, isPublished: none }).length).toBeGreaterThan(0);
+    expect(validateManualRange("2026-12-07", "2026-12-07", { override: false, isPublished: none, settings: XMAS }).length).toBeGreaterThan(0);
   });
   it("avec override : avant le premier jour et jour publié acceptés", () => {
-    expect(validateManualRange("2026-10-07", "2026-10-07", { override: true, isPublished: () => true })).toEqual([]);
+    expect(validateManualRange("2026-10-07", "2026-10-07", { override: true, isPublished: () => true, settings: XMAS })).toEqual([]);
   });
   it("avec override : format, ordre et taille restent contrôlés", () => {
-    expect(validateManualRange("x", "2026-10-07", { override: true, isPublished: none })).toHaveLength(1);
-    expect(validateManualRange("2026-10-08", "2026-10-07", { override: true, isPublished: none })).toHaveLength(1);
-    expect(validateManualRange("2026-10-01", "2026-10-20", { override: true, isPublished: none })).toHaveLength(1);
+    expect(validateManualRange("x", "2026-10-07", { override: true, isPublished: none, settings: XMAS })).toHaveLength(1);
+    expect(validateManualRange("2026-10-08", "2026-10-07", { override: true, isPublished: none, settings: XMAS })).toHaveLength(1);
+    expect(validateManualRange("2026-10-01", "2026-10-20", { override: true, isPublished: none, settings: XMAS })).toHaveLength(1);
   });
 });
 

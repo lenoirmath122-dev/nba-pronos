@@ -1,6 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { unpublishedDailySeriesIds } from "@/lib/queries/dailyVisibility";
+import { publicationRules } from "@/lib/competitions/settings";
+import { readAllCompetitionRows } from "@/lib/competitions/readSettings";
 import { getAllTeams } from "@/lib/queries/teams";
 import type { RankableScore } from "@/lib/scoring/ranking";
 import { articleForMatch, type FeedArticle } from "./trashtalk";
@@ -13,6 +15,8 @@ import {
   type SnapshotRow,
 } from "./build";
 import type { RecapPeriod } from "./period";
+
+type SeriesRow = { id: string; round: string; slot_index: number; competition_id: string };
 
 // Lecture des données d'un récap (p3-10). Appelé avec la session du joueur
 // par l'Accueil (la RLS laisse déjà voir les pronos et paris des autres une
@@ -187,16 +191,13 @@ export async function loadUpcomingMatches(
   const seriesIds = [...new Set(rows.map((row) => row.series_id))];
   const { data: seriesData, error: seriesError } =
     seriesIds.length > 0
-      ? await supabase.from("series").select("id, round, slot_index").in("id", seriesIds)
-      : { data: [] as { id: string; round: string; slot_index: number }[], error: null };
+      ? await supabase.from("series").select("id, round, slot_index, competition_id").in("id", seriesIds)
+      : { data: [] as SeriesRow[], error: null };
   if (seriesError) throw new Error(`loadUpcomingMatches (séries) : ${seriesError.message}`);
-  const seriesById = new Map(((seriesData ?? []) as { id: string; round: string; slot_index: number }[]).map((row) => [row.id, row]));
-  const hiddenSeries = new Set(
-    unpublishedDailySeriesIds(
-      [...seriesById.values()].filter((row) => row.round === "DAILY").map((row) => ({ id: row.id, slot_index: row.slot_index })),
-      nowMs
-    )
-  );
+  const seriesById = new Map(((seriesData ?? []) as SeriesRow[]).map((row) => [row.id, row]));
+  const dailySeries = [...seriesById.values()].filter((row) => row.round === "DAILY");
+  const rules = dailySeries.length > 0 ? publicationRules(await readAllCompetitionRows(supabase)) : new Map();
+  const hiddenSeries = new Set(unpublishedDailySeriesIds(dailySeries, nowMs, rules));
   const matches = rows
     .filter((row) => !hiddenSeries.has(row.series_id))
     .map((row) => ({ ...row, isDaily: seriesById.get(row.series_id)?.round === "DAILY" }));

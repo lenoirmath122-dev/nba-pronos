@@ -1,3 +1,4 @@
+import { DEFAULT_CUP_ROUND_WINDOWS } from "@/lib/competitions/settings";
 import { getMatchesByDate, type RawMatch } from "@/lib/nba/client";
 import { getServerClient } from "@/lib/supabase/server";
 import { getServiceClient } from "@/lib/supabase/service";
@@ -10,7 +11,7 @@ import { getServiceClient } from "@/lib/supabase/service";
 // Les quarts réels sont les 04 et 05/12/2026 (jours NY, source nba.com). La
 // synchro calendrier n'y voit que 4 jours à l'avance : on interroge donc
 // directement ces dates.
-export const CUP_QUARTER_NY_DATES = ["2026-12-04", "2026-12-05"] as const;
+export const CUP_QUARTER_NY_DATES = DEFAULT_CUP_ROUND_WINDOWS.CUP_QUARTERS;
 
 export type TeamRef = { id: string; conference: "EAST" | "WEST" | null };
 

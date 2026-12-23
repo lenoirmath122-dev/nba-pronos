@@ -8,7 +8,6 @@ import { dailyPublishAt, isDailyDayPublished, nyDayToSlot, parisDateKey } from "
 import {
   CRON_MIN_REMAINING,
   cronDrawDays,
-  DAILY_MATCH_OFF_DAYS,
   PickNotFoundError,
   daysBetween,
   parsePicks,
@@ -16,6 +15,8 @@ import {
   validateManualRange,
   validateSelection,
 } from "@/lib/dailyMatch/draw";
+import { readActiveCompetitionRow } from "@/lib/competitions/readSettings";
+import { resolveCompetitionSettings } from "@/lib/competitions/settings";
 
 // Tirage automatique du Match du jour (PR 5), déclenché par les crons Vercel de
 // vercel.json (Bearer CRON_SECRET, 5h et 7h UTC) ; le workflow GitHub
@@ -49,6 +50,12 @@ async function handle(request: Request): Promise<Response> {
     const nowMs = Date.now();
     const todayParis = parisDateKey(nowMs);
 
+    // Réglages de la compétition active ; hors DAILY_MATCH (ou aucune) : repli,
+    // runDailyDraw refuse ensuite la compétition.
+    const supabase = getServiceClient();
+    const active = await readActiveCompetitionRow(supabase);
+    const settings = resolveCompetitionSettings(active?.type === "DAILY_MATCH" ? active : null);
+
     let days: string[];
     let picks: Record<string, string> = {};
     let allDays: string[] = [];
@@ -56,7 +63,8 @@ async function handle(request: Request): Promise<Response> {
       if (!from || !to) return NextResponse.json({ error: "from et to vont ensemble." }, { status: 400 });
       const errors = validateManualRange(from, to, {
         override: params.get("override") === "1",
-        isPublished: (day) => isDailyDayPublished(day, nowMs),
+        isPublished: (day) => isDailyDayPublished(day, nowMs, settings.publication),
+        settings: settings.draw,
       });
       if (errors.length > 0) return NextResponse.json({ error: errors.join(" ") }, { status: 400 });
       days = daysBetween(from, to);
@@ -81,20 +89,20 @@ async function handle(request: Request): Promise<Response> {
       const selectionErrors = validateSelection(days, picks, allDays);
       if (selectionErrors.length > 0) return NextResponse.json({ error: selectionErrors.join(" ") }, { status: 400 });
     } else {
-      days = cronDrawDays(todayParis);
+      days = cronDrawDays(todayParis, settings.draw);
       if (days.length === 0) return NextResponse.json({ skipped: "hors période du Match du jour ou rien à tirer" });
     }
 
     const result = await runDailyDraw(
       {
-        supabase: getServiceClient(),
+        supabase,
         fetchDay: getMatchesByDate,
         isScheduled: (description) => {
           const normalized = normalizeMatchStatus(description);
           return normalized.recognized && normalized.status === "SCHEDULED";
         },
         toSlot: nyDayToSlot,
-        publishAt: dailyPublishAt,
+        publishAt: (day) => dailyPublishAt(day, settings.publication),
         log: (message) => console.log(`[daily-match-draw] ${message}`),
       },
       {
@@ -117,7 +125,7 @@ async function handle(request: Request): Promise<Response> {
       const done = new Set([...result.drawn, ...result.skipped]);
       const tomorrow = parisDateKey(nowMs + 24 * 60 * 60 * 1000);
       // Jours sans match NBA connu (24/12) : jamais d'alerte.
-      const missing = days.filter((day) => day <= tomorrow && !done.has(day) && !DAILY_MATCH_OFF_DAYS.includes(day));
+      const missing = days.filter((day) => day <= tomorrow && !done.has(day) && !settings.draw.offDays.includes(day));
       if (missing.length > 0) {
         return NextResponse.json(
           { error: `Aucun match tiré pour ${missing.join(", ")} (calendrier vide ou quota).`, ...result },

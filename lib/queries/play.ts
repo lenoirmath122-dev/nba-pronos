@@ -1,9 +1,10 @@
 import { getServerClient } from "@/lib/supabase/server";
 import { hiddenSeriesIds } from "@/lib/queries/dailyVisibility";
-import { getActiveCompetition, getLiveScoreRows, getUpcomingMatches } from "@/lib/cache/commonData";
+import { getActiveCompetition, getCompetitionRows, getLiveScoreRows, getUpcomingMatches } from "@/lib/cache/commonData";
 import { getAllTeams } from "@/lib/queries/teams";
 import { ROUND_LABELS } from "@/lib/labels/rounds";
-import { DAILY_WINDOW_DAYS, parisDayBoundsUtc, parisDateKey } from "@/lib/dates/paris";
+import { parisDayBoundsUtc, parisDateKey } from "@/lib/dates/paris";
+import { resolveCompetitionSettings } from "@/lib/competitions/settings";
 import { nyDateString } from "@/lib/dates/newyork";
 import { dailyKickoffLabel, type DailyKickoffLabel } from "@/lib/labels/dailyMatch";
 import { betDifficultyPoints } from "@/lib/scoring/engine";
@@ -399,11 +400,15 @@ export async function getPlayUpcoming(): Promise<PlayUpcomingData | null> {
   if (!competition) return null;
 
   const nowMs = Date.now();
-  // Match du jour : fenêtre de DAILY_WINDOW_DAYS jours (9 pour la Christmas
-  // Cup : du 17 au 25/12), tous les matchs publiés sont
+  // Match du jour : fenêtre de publication de la compétition (12 jours pour la
+  // Christmas Cup), tous les matchs publiés sont
   // dépliés (et couverts par « Tout valider ») ; +1 jour pour couvrir un coup
   // d'envoi après minuit NY du dernier jour publié.
-  const windowDays = competition.type === "DAILY_MATCH" ? DAILY_WINDOW_DAYS + 1 : FORWARD_WINDOW_DAYS;
+  const windowDays =
+    competition.type === "DAILY_MATCH"
+      ? resolveCompetitionSettings((await getCompetitionRows(supabase)).find((c) => c.id === competition.id)).publication
+          .windowDays + 1
+      : FORWARD_WINDOW_DAYS;
   const windowEndMs = nowMs + windowDays * DAY_MS;
 
   // Mes pronos = `scheduled_at > now()` uniquement. Tout match commencé

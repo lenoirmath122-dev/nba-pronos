@@ -24,9 +24,9 @@
 // - --dry-run : aucune écriture, mais consomme le même quota API.
 // - Un lot = 10 jours max (quota API). S'arrête si le quota restant passe sous
 //   --min-remaining.
-// - Publication aux joueurs : 10h Paris le D-8 du jour NY du match (Christmas
-//   Cup : fenêtre de 9 jours, tout publié le 17/12), filtrée côté
-//   serveur (lib/dates/paris.ts::isDailyDayPublished) — rien à faire ici.
+// - Publication aux joueurs : 10h Paris, selon les réglages de la compétition
+//   (lib/competitions/settings.ts), filtrée côté serveur
+//   (lib/dates/paris.ts::isDailyDayPublished) — rien à faire ici.
 // ============================================================================
 
 import { randomBytes } from "node:crypto";
@@ -34,6 +34,8 @@ import { createClient } from "@supabase/supabase-js";
 import { getMatchesByDate, normalizeMatchStatus } from "../lib/nba/client.ts";
 import { dailyPublishAt, isDailyDayPublished, nyDayToSlot } from "../lib/dates/paris.ts";
 import { daysBetween, parsePicks, runDailyDraw, validateRange, validateSelection } from "../lib/dailyMatch/draw.ts";
+import { readActiveCompetitionRow } from "../lib/competitions/readSettings.ts";
+import { resolveCompetitionSettings } from "../lib/competitions/settings.ts";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -86,7 +88,14 @@ const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
 });
 
 async function main() {
-  const errors = validateRange(args.from, args.to, (day) => isDailyDayPublished(day, Date.now()));
+  const active = await readActiveCompetitionRow(supabase);
+  const settings = resolveCompetitionSettings(active?.type === "DAILY_MATCH" ? active : null);
+  const errors = validateRange(
+    args.from,
+    args.to,
+    (day) => isDailyDayPublished(day, Date.now(), settings.publication),
+    settings.draw
+  );
   if (errors.length > 0) throw new Error(errors.join("\n"));
 
   // Affichée AVANT tout appel : si le run est interrompu, elle reste notée.
@@ -101,7 +110,7 @@ async function main() {
         return n.recognized && n.status === "SCHEDULED";
       },
       toSlot: nyDayToSlot,
-      publishAt: dailyPublishAt,
+      publishAt: (day) => dailyPublishAt(day, settings.publication),
       log: (message) => console.log(message),
     },
     { days, dryRun, runSeed, minRemaining, source: "script", picks, allDays }
