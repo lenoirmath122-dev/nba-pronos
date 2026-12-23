@@ -79,7 +79,10 @@
 /* ==========================================================================
    COUCHE 2 — SÉMANTIQUES : thème DARK (défaut)
    ========================================================================== */
-:root {
+/* `.force-photo` (connexion, inscription, réinitialisation...) : photo sombre
+   imposée, donc couleurs du thème sombre même quand le thème Clair est choisi. */
+:root,
+.force-photo {
   /* --- Surfaces (§15.6) --- */
   --color-surface-base:          var(--c-navy-ink);
   --color-surface-raised:        var(--c-navy-raised);
@@ -299,11 +302,13 @@
    bloc [data-bg="mural"] : MURAL est déjà la valeur de :root, layout.tsx ne
    pose même pas l'attribut dans ce cas (cf. son commentaire).
    ========================================================================== */
-[data-bg="hoop"] {
+[data-bg="hoop"],
+[data-bg="hoop"] .force-photo {
   --photo-page-image: url("/brand/hero-hoop.jpg");
 }
 
-[data-bg="hk"] {
+[data-bg="hk"],
+[data-bg="hk"] .force-photo {
   --photo-page-image: url("/brand/hero-hk.jpg");
 }
 

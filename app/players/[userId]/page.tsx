@@ -72,7 +72,8 @@ export default async function PlayerProfilePage({
 
   return (
     <ScreenShell authenticated={user !== null} guestTabs>
-      <div className={`${styles.page} photo-page`}>
+      <div className={`${styles.page} photo-page profile-surface`}>
+        <h1 className="sr-only">Profil de {profile.pseudo}</h1>
         <ProfileHeader
           userId={profile.userId}
           pseudo={profile.pseudo}

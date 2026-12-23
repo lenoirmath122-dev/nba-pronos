@@ -247,6 +247,33 @@ body {
   );
 }
 
+.force-photo {
+  color: var(--color-text-primary);
+  color-scheme: dark;
+}
+
+/* Profil, sous-pages et page d'un joueur, thème Photo : la photo reste, mais le
+   voile et les cartes sont plus opaques et le texte gris plus clair, pour un
+   contraste d'au moins 4,5:1 même sur les zones blanches de la photo. */
+[data-theme="photo"] .profile-surface {
+  --color-text-secondary: #d6dde8;
+  --color-text-muted: #c3cbd8;
+}
+
+[data-theme="photo"] .photo-page.profile-surface::after {
+  background: linear-gradient(180deg, rgba(11, 14, 20, 0.72), rgba(11, 14, 20, 0.84));
+}
+
+[data-theme="photo"] .profile-surface .glass-card,
+[data-theme="photo"] .profile-surface .hero-banner::before {
+  background: rgba(18, 22, 31, 0.78);
+}
+
+/* Clavier : l'élément qui reçoit le focus ne reste pas caché par la barre du bas. */
+html:has(.profile-surface) {
+  scroll-padding-bottom: calc(var(--tabbar-height) + var(--space-3));
+}
+
 .force-photo .glass-card {
   background: rgba(22, 27, 37, 0.38);
   backdrop-filter: blur(20px) saturate(160%);

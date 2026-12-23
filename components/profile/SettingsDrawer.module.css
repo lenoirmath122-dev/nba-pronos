@@ -77,12 +77,17 @@
   background: var(--color-surface-inset);
 }
 
+/* Contour plein : une ombre serait rognée par `.rows` (overflow: hidden). */
 .close:focus-visible,
-.row:focus-visible,
 .identity:focus-visible,
 .statsCard:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.row:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: -3px;
 }
 
 /* En-tête profil */
@@ -126,10 +131,8 @@
 }
 
 .pseudo {
-  overflow: hidden;
   font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .identityMeta {
@@ -140,7 +143,8 @@
 /* Carte résumé Stats */
 .statsCard {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  flex: none;
+  grid-template-columns: repeat(auto-fit, minmax(min(5.5rem, 100%), 1fr));
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-lg);
@@ -184,6 +188,11 @@
   color: var(--color-text-secondary);
 }
 
+/* Le panneau défile : ses blocs gardent leur hauteur, même texte agrandi. */
+.panel > * {
+  flex: none;
+}
+
 .rows {
   display: flex;
   flex-direction: column;
@@ -198,7 +207,7 @@
   gap: var(--space-3);
   width: 100%;
   min-height: 48px;
-  padding: 0 var(--space-4);
+  padding: var(--space-2) var(--space-4);
   border: 0;
   background: transparent;
   color: var(--color-text-primary);
@@ -225,6 +234,8 @@
 
 .rowLabel {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .chevron {

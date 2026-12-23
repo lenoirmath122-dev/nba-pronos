@@ -6,6 +6,7 @@ import Link from "next/link";
 import { logout } from "@/lib/auth/actions";
 import { useGuardedNavigation } from "@/lib/hooks/useUnsavedGuard";
 import { FocusTrap } from "@/components/ui/FocusTrap";
+import { requestTitleFocus } from "@/lib/nav/titleFocus";
 import { getProfileMenuSummary, type ProfileMenuSummary } from "@/lib/actions/profileMenu";
 import { AdminFlagIcon } from "@/components/icons/home-icons";
 import { PeopleIcon } from "@/components/icons/play-icons";
@@ -160,6 +161,12 @@ export function SettingsDrawer({ open, onClose, onNavigate, isAdmin }: SettingsD
 
   if (!open) return null;
 
+  // La page ouverte depuis le menu prendra le focus sur son titre.
+  function leaveFor(href: string) {
+    requestTitleFocus(href);
+    onNavigate();
+  }
+
   function renderRow(row: Row) {
     const className = row.tone === "danger" ? `${styles.row} ${styles.rowDanger}` : styles.row;
     return (
@@ -168,7 +175,7 @@ export function SettingsDrawer({ open, onClose, onNavigate, isAdmin }: SettingsD
         href={row.href}
         className={className}
         onNavigate={(event) => guardNavigation(event, row.href)}
-        onClick={onNavigate}
+        onClick={() => leaveFor(row.href)}
       >
         <span className={styles.rowIcon}>
           <row.Icon size={20} />
@@ -207,7 +214,7 @@ export function SettingsDrawer({ open, onClose, onNavigate, isAdmin }: SettingsD
           href={IDENTITY_HREF}
           className={styles.identity}
           onNavigate={(event) => guardNavigation(event, IDENTITY_HREF)}
-          onClick={onNavigate}
+          onClick={() => leaveFor(IDENTITY_HREF)}
         >
           <span className={styles.avatar} aria-hidden="true">
             {summary ? getInitials(summary.pseudo) : null}
@@ -241,7 +248,7 @@ export function SettingsDrawer({ open, onClose, onNavigate, isAdmin }: SettingsD
               : "Voir mes stats"
           }
           onNavigate={(event) => guardNavigation(event, "/profile?tab=stats")}
-          onClick={onNavigate}
+          onClick={() => leaveFor("/profile?tab=stats")}
         >
           <span className={styles.statBlock}>
             <span className={styles.statValue}>{statText(summary, summary?.accuracyPct != null ? `${summary.accuracyPct}%` : "—")}</span>
