@@ -85,6 +85,7 @@ export default async function ReglesPage() {
                 : "Matchs NBA entre amis : pronostique chaque soir et grimpe au classement."
               : "Playoffs NBA entre amis : 3 façons de marquer des points, réunies dans un seul classement."}
           </p>
+          <p className={styles.intro}>Jeu gratuit, sans achat et sans argent à miser.</p>
           <ReplayTourButton className={styles.replay} />
         </div>
 
@@ -212,14 +213,19 @@ export default async function ReglesPage() {
             à l&apos;heure exacte du coup d&apos;envoi.
           </p>
           <p className={styles.body}>
+            Un pronostic validé est définitif : tu ne peux plus le modifier. Sans validation, un brouillon
+            complet (vainqueur et écart) compte quand même au coup d&apos;envoi.
+          </p>
+          <p className={styles.body}>
             Tant que tu n&apos;as pas validé ton pronostic pour un match, tu ne vois pas ceux déjà validés par
             les autres joueurs — valider le tien débloque leur vue, pour éviter de s&apos;inspirer des choix
             des autres avant de s&apos;engager. Une fois le match verrouillé, tous les pronostics deviennent
             publics.
           </p>
           <p className={styles.body}>
-            Une fois le match verrouillé, tu peux demander à un admin de corriger ton pronostic
-            (score erroné, mauvaise saisie...) directement depuis « Mes pronos » ou « Résultats ».
+            Après le coup d&apos;envoi, tu peux demander à un admin de corriger ton pronostic depuis
+            « Résultats », uniquement pour une erreur technique de l&apos;application (prono mal enregistré,
+            score erroné), jamais pour changer d&apos;avis. L&apos;admin garde la décision.
           </p>
           <p className={styles.baremeLabel}>Barème par match</p>
           <MatchBaremeGrid daily={isDailyMatch} />
