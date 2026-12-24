@@ -88,7 +88,6 @@ export default async function PlayUpcomingPage({ searchParams }: { searchParams?
     .filter((match) => match.viewStatus === "READY")
     .map((match) => ({
       matchId: match.matchId,
-      label: `${match.homeTeam.abbreviation} – ${match.awayTeam.abbreviation}`,
       // "READY" garantit vainqueur et écart déjà enregistrés.
       recap:
         match.myWinnerTeamId === match.homeTeam.id
@@ -130,7 +129,7 @@ export default async function PlayUpcomingPage({ searchParams }: { searchParams?
         />
       ) : (
         <>
-          {data.readyCount > 0 && <ValidateAllBanner readyMatches={readyMatches} />}
+          <ValidateAllBanner readyMatches={readyMatches} />
 
           {data.days.map((day) => (
             <MatchDayGroup key={day.key} day={day} maxBetPoints={maxBetPoints} />

@@ -4,7 +4,18 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { FocusTrap } from "@/components/ui/FocusTrap";
-import { bubbleMaxHeight, isClipped, isOffScreen, isTallTarget, placeBubble, spotlightBox, type Box, type Viewport } from "@/lib/tour/geometry";
+import {
+  BUBBLE_GAP,
+  MIN_BUBBLE_HEIGHT,
+  bubbleMaxHeight,
+  clipSpot,
+  isTallTarget,
+  placeBubble,
+  scrollDelta,
+  spotlightBox,
+  type Box,
+  type Viewport,
+} from "@/lib/tour/geometry";
 import {
   advanceTourProgress,
   isTourDisabled,
@@ -72,10 +83,49 @@ function findTarget(target: string): HTMLElement | null {
   );
 }
 
+/** Bas de la zone libre : au-dessus du bandeau des scores et de la barre du
+ *  bas (sauf quand la cible est dans cette barre). */
+function readSafeBottom(element: HTMLElement | null): number {
+  if (element?.closest('[data-tour="tab-bar"]')) return window.innerHeight;
+  let bottom = window.innerHeight;
+  for (const bar of document.querySelectorAll('[data-live-ticker], [data-tour="tab-bar"]')) {
+    const box = bar.getBoundingClientRect();
+    if (box.height > 0 && box.top > window.innerHeight / 2) bottom = Math.min(bottom, box.top);
+  }
+  return bottom;
+}
+
+function bubbleBox(): DOMRect | null {
+  const box = document.querySelector(`[${TOUR_UI_ATTRIBUTE}][role="dialog"]`)?.getBoundingClientRect();
+  return box && box.height > 0 ? box : null;
+}
+
 function scrollToTarget(element: HTMLElement, block: "start" | undefined, behavior: ScrollBehavior): void {
-  const tall = isTallTarget(element.getBoundingClientRect().height, window.innerHeight);
-  const resolved = block ?? (tall ? "start" : "center");
-  element.scrollIntoView({ block: resolved, behavior });
+  const box = element.getBoundingClientRect();
+  // Maquette du guide et barre du bas : fixes, la page n'a pas à défiler.
+  if (element.closest('[data-tour-demo], [data-tour="tab-bar"]')) {
+    const resolved = block ?? (isTallTarget(box.height, window.innerHeight) ? "start" : "center");
+    element.scrollIntoView({ block: resolved, behavior });
+    return;
+  }
+  const delta = scrollDelta(box, {
+    safeBottom: readSafeBottom(element),
+    screenBottom: window.innerHeight,
+    bubbleHeight: bubbleBox()?.height ?? MIN_BUBBLE_HEIGHT,
+    alignStart: block === "start",
+  });
+  if (delta !== 0) window.scrollBy({ top: delta, behavior });
+}
+
+/** Cible qui dépasse de la zone libre, ou passe sous la bulle. */
+function isHidden(element: HTMLElement): boolean {
+  const box = element.getBoundingClientRect();
+  const bubble = bubbleBox();
+  return (
+    box.top < 0 ||
+    box.bottom > readSafeBottom(element) ||
+    (bubble !== null && box.top < bubble.bottom && box.bottom > bubble.top)
+  );
 }
 
 function readViewport(): Viewport {
@@ -287,7 +337,7 @@ type DemoKind = NonNullable<TourStep["demo"]>;
 export type DemoPick = { winner: string | null; margin: number | null };
 
 /** `busy` : la page a des matchs à venir (on ne dit pas « pas de match »). */
-type Layout = { rect: Box | null; viewport: Viewport; busy: boolean };
+type Layout = { rect: Box | null; viewport: Viewport; busy: boolean; safeBottom: number; bubbleTop: number | null };
 
 function sameLayout(a: Layout, b: Layout): boolean {
   const r1 = a.rect;
@@ -303,6 +353,8 @@ function sameLayout(a: Layout, b: Layout): boolean {
   return (
     sameRect &&
     a.busy === b.busy &&
+    a.safeBottom === b.safeBottom &&
+    a.bubbleTop === b.bubbleTop &&
     a.viewport.width === b.viewport.width &&
     a.viewport.height === b.viewport.height &&
     a.viewport.visibleTop === b.viewport.visibleTop &&
@@ -354,10 +406,9 @@ function useTargetLayout(
         window.setTimeout(() => {
           const element = findTarget(target);
           if (!element) return;
-          const box = element.getBoundingClientRect();
-          // Hors écran, ou rognée par un bord (défilement arrêté en route).
-          if (!isOffScreen(box, window.innerHeight) && !isClipped(box, window.innerHeight)) return;
-          scrollToTarget(element, scrollBlock, "auto");
+          // Cachée par un bord, le bandeau, la barre ou la bulle (défilement
+          // arrêté en route, hauteur de bulle pas encore connue au premier).
+          if (isHidden(element)) scrollToTarget(element, scrollBlock, "auto");
         }, delay)
       );
     }
@@ -388,6 +439,8 @@ function useTargetLayout(
         rect: box ? { top: box.top, left: box.left, width: box.width, height: box.height } : null,
         viewport: readViewport(),
         busy: Number(page?.getAttribute("data-tour-matches") ?? 0) > 0,
+        safeBottom: element?.closest("[data-tour-demo]") ? window.innerHeight : readSafeBottom(element),
+        bubbleTop: bubbleBox()?.top ?? null,
       };
       setLayout((previous) => (previous && sameLayout(previous, next) ? previous : next));
     }
@@ -494,7 +547,10 @@ function TourStepView({
 
   const titleId = `tour-title-${step.id}`;
   const bodyId = `tour-body-${step.id}`;
-  const spot = rect ? spotlightBox(rect, layout.viewport) : null;
+  const spot = rect ? clipSpot(spotlightBox(rect, layout.viewport), layout.safeBottom) : null;
+  // Cible trop haute pour la bulle : la découpe s'arrête avant elle. La place de
+  // la bulle se calcule sur la découpe entière, sinon les deux se poursuivraient.
+  const drawn = spot && layout.bubbleTop !== null ? clipSpot(spot, layout.bubbleTop - BUBBLE_GAP) : spot;
   // Sans cible, une étape geste ne peut pas se faire : elle devient une étape « OK ».
   const waitsForGesture = step.kind === "action" && spot !== null;
   // Geste déjà fait (ou revisité) : on peut continuer, ou le refaire / l'ajuster.
@@ -522,10 +578,10 @@ function TourStepView({
 
   return (
     <>
-      {spot ? (
+      {drawn ? (
         <div
           className={styles.spotlight}
-          style={{ top: spot.top, left: spot.left, width: spot.width, height: spot.height }}
+          style={{ top: drawn.top, left: drawn.left, width: drawn.width, height: drawn.height }}
           aria-hidden="true"
         />
       ) : (
@@ -534,14 +590,14 @@ function TourStepView({
 
       {/* Clics bloqués hors cible. Étape geste ou choix : quatre panneaux
           autour de la découpe, le trou laisse passer le doigt. Sinon : tout l'écran. */}
-      {(waitsForGesture || offersChoice) && spot ? (
+      {(waitsForGesture || offersChoice) && drawn ? (
         <>
-          <div className={styles.blocker} style={{ top: 0, left: 0, right: 0, height: spot.top }} />
-          <div className={styles.blocker} style={{ top: spot.top + spot.height, left: 0, right: 0, bottom: 0 }} />
-          <div className={styles.blocker} style={{ top: spot.top, left: 0, width: spot.left, height: spot.height }} />
+          <div className={styles.blocker} style={{ top: 0, left: 0, right: 0, height: drawn.top }} />
+          <div className={styles.blocker} style={{ top: drawn.top + drawn.height, left: 0, right: 0, bottom: 0 }} />
+          <div className={styles.blocker} style={{ top: drawn.top, left: 0, width: drawn.left, height: drawn.height }} />
           <div
             className={styles.blocker}
-            style={{ top: spot.top, left: spot.left + spot.width, right: 0, height: spot.height }}
+            style={{ top: drawn.top, left: drawn.left + drawn.width, right: 0, height: drawn.height }}
           />
         </>
       ) : (

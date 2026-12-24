@@ -157,7 +157,11 @@ export async function StatsPanel({ section, ligue }: { section: StatsSection; li
       )}
 
       {betHistory && (
-        <section className={`${profileStyles.section} glass-card`} aria-label="Historique des pronos perso">
+        <section
+          id="liste-pronos-perso"
+          className={`${profileStyles.section} glass-card`}
+          aria-label="Historique des pronos perso"
+        >
           <h2 className={profileStyles.fieldLabel}>Historique de tous mes pronos perso</h2>
           {betHistory.length === 0 ? (
             <p className={profileStyles.fieldLabel}>Aucun prono perso résolu pour l&rsquo;instant.</p>

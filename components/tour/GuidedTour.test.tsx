@@ -111,6 +111,7 @@ beforeEach(() => {
   nav.set("/play");
   window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
   Element.prototype.scrollIntoView = vi.fn();
+  window.scrollBy = vi.fn();
 });
 
 afterEach(() => {

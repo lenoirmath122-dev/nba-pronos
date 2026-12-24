@@ -83,7 +83,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     ...(summary?.badgeCount != null && summary.badgeTotal != null
       ? [{ label: `${summary.badgeCount} badge${summary.badgeCount > 1 ? "s" : ""} débloqué${summary.badgeCount > 1 ? "s" : ""} sur ${summary.badgeTotal}` }]
       : []),
-    ...(summary?.bestRank != null ? [{ label: `Record au général : ${formatRank(summary.bestRank)}` }] : []),
+    ...(summary?.bestRank != null ? [{ label: `Meilleur rang : ${formatRank(summary.bestRank)}` }] : []),
   ];
 
   return (
@@ -120,7 +120,14 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <BadgesTab data={badges} />
         </section>
       )}
-      {pronos && <MyPronosHistory pronos={pronos.pronos} hasMore={pronos.hasMore} shown={shown} />}
+      {pronos && (
+        <MyPronosHistory
+          pronos={pronos.pronos}
+          competitionBonuses={pronos.competitionBonuses}
+          hasMore={pronos.hasMore}
+          shown={shown}
+        />
+      )}
       {weekly && (
         <section className={`${profileStyles.section} glass-card`} aria-label="Palmarès hebdo">
           <h2 className={profileStyles.sectionTitle}>Palmarès hebdo</h2>

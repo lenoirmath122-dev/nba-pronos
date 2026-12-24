@@ -127,7 +127,7 @@ function renderTicker(items: TickerItem[]) {
     // Restitue uniquement du contenu déjà accessible ailleurs sur cette page
     // (Résultats pour les scores, MatchDayGroup pour le prochain match) —
     // décoratif, pas de 2e annonce pour les lecteurs d'écran.
-    <div className={styles.ticker} aria-hidden="true">
+    <div className={styles.ticker} aria-hidden="true" data-live-ticker="">
       <div className={styles.track}>
         <div className={styles.trackGroup}>{renderItems("a")}</div>
         <div className={`${styles.trackGroup} ${styles.trackGroupDuplicate}`}>{renderItems("b")}</div>

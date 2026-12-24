@@ -244,7 +244,7 @@ export function SettingsDrawer({ open, onClose, onNavigate, isAdmin }: SettingsD
           className={styles.statsCard}
           aria-label={
             summary
-              ? `Voir mes stats : précision ${summary.accuracyPct != null ? `${summary.accuracyPct} %` : "inconnue"}, record ${summary.bestRank != null ? formatRank(summary.bestRank) : "inconnu"}, ${summary.badgeCount != null && summary.badgeTotal != null ? `${summary.badgeCount} badges sur ${summary.badgeTotal}` : "badges inconnus"}`
+              ? `Voir mes stats : précision ${summary.accuracyPct != null ? `${summary.accuracyPct} %` : "inconnue"}, meilleur rang ${summary.bestRank != null ? formatRank(summary.bestRank) : "inconnu"}, ${summary.badgeCount != null && summary.badgeTotal != null ? `${summary.badgeCount} badges sur ${summary.badgeTotal}` : "badges inconnus"}`
               : "Voir mes stats"
           }
           onNavigate={(event) => guardNavigation(event, "/profile?tab=stats")}
@@ -256,7 +256,7 @@ export function SettingsDrawer({ open, onClose, onNavigate, isAdmin }: SettingsD
           </span>
           <span className={styles.statBlock}>
             <span className={styles.statValue}>{statText(summary, summary?.bestRank != null ? formatRank(summary.bestRank) : "—")}</span>
-            <span className={styles.statLabel}>Record</span>
+            <span className={styles.statLabel}>Meilleur rang</span>
           </span>
           <span className={styles.statBlock}>
             <span className={styles.statValue}>{statText(summary, summary?.badgeCount != null && summary.badgeTotal != null ? `${summary.badgeCount}/${summary.badgeTotal}` : "—")}</span>

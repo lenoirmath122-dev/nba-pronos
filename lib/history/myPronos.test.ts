@@ -36,4 +36,17 @@ describe("historique des pronos", () => {
   it("borne le nombre demandé dans l'adresse", () => {
     expect([undefined, "3", "40", "99999"].map(parseShownCount)).toEqual([20, 20, 40, 500]);
   });
+  it("compte les pronos perso et le combo, avec la frontière du journal de la nuit", () => {
+    const days = groupPronosByDay(
+      [
+        // 3 h à Paris le 21 : encore la nuit du 20.
+        prono({ scheduledAt: "2026-12-21T02:00:00Z", points: 10, bonus: [{ points: 15 }] }),
+        prono({ points: 15, bonus: [{ points: null }] }),
+      ],
+      [{ competitionName: "Christmas Cup", label: "Combo de Noël", points: 20, createdAt: "2026-12-21T07:00:00Z" }],
+    );
+    expect(days).toHaveLength(1);
+    expect(days[0]).toMatchObject({ label: "dimanche 20 décembre", total: 60, matchPoints: 25, bonusPoints: 15 });
+    expect(days[0].extras).toEqual([{ label: "Combo de Noël", points: 20 }]);
+  });
 });

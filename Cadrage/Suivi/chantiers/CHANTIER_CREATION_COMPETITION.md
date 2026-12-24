@@ -139,7 +139,11 @@ Vérifié sur le site de test (375 px et grand écran) : un lancement de chaque 
 - L'envoi part au passage de 8h UTC : 9h en hiver, 10h en été. La date du jour est refusée après 8h15 UTC.
 - Branche de test seulement : `/api/test-env/launch` (les tâches planifiées y sont fermées) et calendrier simulé ajusté (soirs à 4 matchs : 2 par conférence).
 
-Non testé : vrai envoi Resend et push réel, passage par le cron de Vercel, Combo de Noël.
+Contrôles après les derniers correctifs : Vitest 2153 réussis (3 ignorés), types sans erreur, lint 0 erreur, build réussi.
+
+Une remise à zéro a donné une empreinte différente (`9465a300e261cd79`) juste après un test ; relancée, elle a redonné `29d969998fd38c26`. Cause non cherchée.
+
+Non testé : vrai envoi Resend et push réel, passage par le cron de Vercel, Combo de Noël, annulation complète d’un lancement aux annonces invalides.
 
 Reste, hors lot : `/regles` déborde de 5 px à 375 px (cartes `statCard`, antérieur). Les 24 px de l'admin n'ont pas été reproduits (0 px sur tous les écrans admin mesurés).
 
