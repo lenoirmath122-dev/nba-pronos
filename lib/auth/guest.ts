@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import type { AuthError } from "@supabase/supabase-js";
 import { getServerClient } from "@/lib/supabase/server";
 import { markFirstPronoIfFirst } from "@/lib/metaPixel/mark";
 import { getServiceClient } from "@/lib/supabase/service";
@@ -30,13 +31,25 @@ async function siteOrigin(): Promise<string> {
 }
 
 /** Lien magique de connexion pour un compte qui existe déjà (jamais de création ici). */
-async function sendLoginLink(email: string): Promise<boolean> {
+async function sendLoginLink(email: string): Promise<AuthError | null> {
   const supabase = await getServerClient();
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: { shouldCreateUser: false, emailRedirectTo: `${await siteOrigin()}/auth/callback` },
   });
-  return !error;
+  return error;
+}
+
+/**
+ * Refus de Supabase qui trahissent si l'adresse est inscrite, sans être des pannes :
+ * - `otp_disabled` : adresse inconnue (shouldCreateUser: false) ;
+ * - délai minimal entre deux envois : ne touche qu'un compte existant, qui vient
+ *   de recevoir un lien. Le quota global d'e-mails porte le même code mais un
+ *   autre message : c'est une vraie panne, d'où le test sur le texte.
+ */
+function revealsAccountExistence(error: AuthError): boolean {
+  if (error.code === "otp_disabled") return true;
+  return error.code === "over_email_send_rate_limit" && error.message.includes("you can only request this after");
 }
 
 /** Renvoie le nombre de pronos réellement ajoutés. */
@@ -88,7 +101,7 @@ export async function registerPronos(input: {
     // sur qui est inscrit), avec un lien de connexion. Le panier reste dans le
     // navigateur et sera enregistré à la connexion (/bienvenue).
     if (error?.code === "email_exists") {
-      return (await sendLoginLink(email)) ? SENT_OK : { ok: false, error: SEND_ERROR };
+      return (await sendLoginLink(email)) ? { ok: false, error: SEND_ERROR } : SENT_OK;
     }
     const { data: taken } = await service.from("users").select("id").eq("pseudo", pseudo).maybeSingle();
     if (taken) return { ok: false, error: "Ce pseudo est déjà pris." };
@@ -99,7 +112,7 @@ export async function registerPronos(input: {
   await trackAccountCreated();
   await notifyAdminsNewSignup({ userId: created.user.id, pseudo, method: "guest" });
   await insertPredictions(created.user.id, input.items);
-  return (await sendLoginLink(email)) ? SENT_OK : { ok: false, error: SEND_ERROR };
+  return (await sendLoginLink(email)) ? { ok: false, error: SEND_ERROR } : SENT_OK;
 }
 
 /** « Renvoyer le mail » et « Recevoir un lien de connexion » : même réponse que l'adresse existe ou non. */
@@ -108,7 +121,10 @@ export async function requestLoginLink(emailRaw: string): Promise<GuestResult> {
   const invalid = registrationError({ pseudo: "xxx", email, ageConfirmed: true });
   if (invalid) return { ok: false, error: invalid };
   if (!(await checkAnonRateLimit("login_link", 5, 3600))) return { ok: false, error: RATE_LIMIT_ERROR };
-  return (await sendLoginLink(email)) ? SENT_OK : { ok: false, error: SEND_ERROR };
+  const error = await sendLoginLink(email);
+  if (!error || revealsAccountExistence(error)) return SENT_OK;
+  console.error("requestLoginLink : envoi en échec —", error.code, error.message);
+  return { ok: false, error: SEND_ERROR };
 }
 
 /** Connecté : enregistre les pronos du panier qui ne sont pas déjà en base. */
