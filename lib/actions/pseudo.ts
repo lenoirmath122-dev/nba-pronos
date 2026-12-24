@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { getServerClient } from "@/lib/supabase/server";
 import { logAdminAction } from "@/lib/actions/audit";
 import { toClientError } from "@/lib/actions/errors";
@@ -16,7 +16,7 @@ import { normalizePseudo, pseudoLengthError, PSEUDO_RPC_MESSAGES } from "@/lib/p
 const MAX_REASON_LENGTH = 300;
 
 function profileRedirect(params: Record<string, string>): never {
-  redirect(`/profile/modifier?${new URLSearchParams(params).toString()}`);
+  redirect(`/profile/modifier?${new URLSearchParams(params).toString()}`, RedirectType.replace);
 }
 
 export async function requestPseudoChangeFormAction(formData: FormData): Promise<void> {

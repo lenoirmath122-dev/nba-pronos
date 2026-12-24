@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { getServerClient } from "@/lib/supabase/server";
 import { getProfileBadges } from "@/lib/queries/badges";
 import { toClientError } from "@/lib/actions/errors";
@@ -67,7 +67,7 @@ export async function updateProfile(formData: FormData): Promise<void> {
   const favoriteTeamId = favoriteTeamIdRaw === "" ? null : favoriteTeamIdRaw;
   const bioParsed = BioSchema.safeParse(String(formData.get("bio") ?? ""));
   if (!bioParsed.success) {
-    redirect(`/profile/modifier?profileError=${encodeURIComponent(`${MAX_BIO_LENGTH} caractères maximum pour la présentation.`)}`);
+    redirect(`/profile/modifier?profileError=${encodeURIComponent(`${MAX_BIO_LENGTH} caractères maximum pour la présentation.`)}`, RedirectType.replace);
   }
   const bio = bioParsed.data;
 
@@ -83,12 +83,13 @@ export async function updateProfile(formData: FormData): Promise<void> {
     .eq("id", user!.id);
 
   if (error) {
-    redirect(`/profile/modifier?profileError=${encodeURIComponent(toClientError("updateProfile", error))}`);
+    redirect(`/profile/modifier?profileError=${encodeURIComponent(toClientError("updateProfile", error))}`, RedirectType.replace);
   }
 
   revalidatePath("/profile/modifier");
   revalidatePath("/profile");
-  redirect("/profile/modifier?saved=1");
+  // `replace` : sinon le premier « retour » ramène sur ce même écran.
+  redirect("/profile/modifier?saved=1", RedirectType.replace);
 }
 
 const MAX_PINNED_BADGES = 3;
