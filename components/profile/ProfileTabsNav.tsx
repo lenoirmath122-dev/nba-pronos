@@ -19,6 +19,15 @@ export function ProfileTabsNav({ active, tabs = PROFILE_TABS, basePath = "/profi
   const activeRef = useRef<HTMLAnchorElement>(null);
   // Onglet touché, souligné sans attendre la nouvelle page.
   const [pressed, setPressed] = useState<{ from: string; to: string } | null>(null);
+  // La page demandée est arrivée (ou on en est reparti) : l'appui est oublié,
+  // sinon il reviendrait au retour sur l'onglet d'où il venait.
+  const [seen, setSeen] = useState(active);
+  if (seen !== active) {
+    setSeen(active);
+    setPressed(null);
+  }
+  // Page masquée puis réaffichée (retour arrière) : même oubli.
+  useEffect(() => () => setPressed(null), []);
   const shown = pressed?.from === active ? pressed.to : active;
 
   useEffect(() => {
