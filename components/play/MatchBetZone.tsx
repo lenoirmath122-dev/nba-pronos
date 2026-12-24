@@ -333,8 +333,10 @@ export function MatchBetZone({
         )}
         {stillModifiable && (
           <p className={styles.hint}>
-            Vainqueurs des autres visibles dès ton prono de match validé ; leurs pronos perso au coup d&rsquo;envoi, ou
-            après ta modification.
+            {/* Pas encore validé : aucun bouton « Modifier » à l'écran. */}
+            {reopenBetId === null
+              ? "Niveau en calcul : tu pourras modifier ton bonus, une seule fois, quand il sera fixé. Vainqueurs des autres visibles dès ton prono de match validé."
+              : "Vainqueurs des autres visibles dès ton prono de match validé ; leurs pronos perso au coup d’envoi, ou après ta modification."}
           </p>
         )}
         {(!stillModifiable || (reopenBetId && closedMessage === null)) && (
