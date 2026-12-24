@@ -1,3 +1,4 @@
+import { COMPETITION_BONUS_LABELS } from "@/lib/history/bonusLabels";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NOT_IN_MATCH_RESOLUTION_REASON } from "@/lib/ai/resolveNotInMatchBets";
@@ -34,7 +35,6 @@ export type LoadDeps = {
   loadUpcoming?: typeof loadUpcomingMatches;
 };
 
-const COMPETITION_BONUS_LABELS: Record<string, string> = { XMAS_COMBO: "Combo de Noël" };
 const MEMORY_EDITIONS = 7;
 
 function fail(context: string, error: { message: string } | null): void {
