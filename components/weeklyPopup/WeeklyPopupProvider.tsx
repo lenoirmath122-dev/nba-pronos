@@ -27,6 +27,10 @@ const SetNbaCupOpenContext = createContext<(open: boolean) => void>(() => {});
 // (les deux ne s'affichent jamais ensemble : types de compétition différents).
 const XmasCupOpenContext = createContext(false);
 const SetXmasCupOpenContext = createContext<(open: boolean) => void>(() => {});
+// Annonce libre de l'admin (chantier du 24/12/2026) : après les popups Cup,
+// avant la popup hebdo, le récap et les badges. Mêmes conventions.
+const AdminPopupOpenContext = createContext(false);
+const SetAdminPopupOpenContext = createContext<(open: boolean) => void>(() => {});
 // Journal de la nuit (chantier du 18/12/2026) : passe EN PREMIER parmi les popups
 // éditoriales (avant NBA/Xmas Cup, hebdo, récap, badges). Phase :
 // « pending » (chargement ou en attente d'un autre dialogue), « showing »,
@@ -49,7 +53,10 @@ export function WeeklyPopupProvider({ children, journalEnabled = false }: { chil
   const [nbaCupOpen, setNbaCupOpen] = useState(true);
   const [xmasCupOpen, setXmasCupOpen] = useState(true);
   const [onboardingOpen, setOnboardingOpen] = useState(true);
+  const [adminPopupOpen, setAdminPopupOpen] = useState(true);
   return (
+    <SetAdminPopupOpenContext.Provider value={setAdminPopupOpen}>
+    <AdminPopupOpenContext.Provider value={adminPopupOpen}>
     <SetJournalPhaseContext.Provider value={setJournalPhase}>
     <JournalPhaseContext.Provider value={journalPhase}>
     <SetOnboardingOpenContext.Provider value={setOnboardingOpen}>
@@ -59,8 +66,8 @@ export function WeeklyPopupProvider({ children, journalEnabled = false }: { chil
         <SetNbaCupOpenContext.Provider value={setNbaCupOpen}>
           <NbaCupOpenContext.Provider value={nbaCupOpen}>
             <SetOpenContext.Provider value={setOpen}>
-              {/* Récap et badges lisent ce drapeau : ils attendent donc aussi la popup NBA Cup. */}
-              <OpenContext.Provider value={open || nbaCupOpen || xmasCupOpen || journalBusy}>
+              {/* Récap et badges lisent ce drapeau : ils attendent donc aussi les popups Cup et l'annonce. */}
+              <OpenContext.Provider value={open || nbaCupOpen || xmasCupOpen || journalBusy || adminPopupOpen}>
                 <SetRecapOpenContext.Provider value={setRecapOpen}>
                   <RecapOpenContext.Provider value={recapOpen}>{children}</RecapOpenContext.Provider>
                 </SetRecapOpenContext.Provider>
@@ -74,6 +81,8 @@ export function WeeklyPopupProvider({ children, journalEnabled = false }: { chil
     </SetOnboardingOpenContext.Provider>
     </JournalPhaseContext.Provider>
     </SetJournalPhaseContext.Provider>
+    </AdminPopupOpenContext.Provider>
+    </SetAdminPopupOpenContext.Provider>
   );
 }
 
@@ -129,6 +138,15 @@ export function useSetOnboardingGuideOpen(): (open: boolean) => void {
  */
 export function useIsGuidedTourOpen(): boolean {
   return useSyncExternalStore(subscribeTourStorage, isTourPending, () => true);
+}
+
+/** Annonce de l'admin à l'écran (ou pas encore résolue) : la popup hebdo attend. */
+export function useIsAdminPopupOpen(): boolean {
+  return useContext(AdminPopupOpenContext);
+}
+
+export function useSetAdminPopupOpen(): (open: boolean) => void {
+  return useContext(SetAdminPopupOpenContext);
 }
 
 /** Journal affiché ou en attente : toutes les autres popups éditoriales patientent. */

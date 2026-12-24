@@ -26,6 +26,8 @@ export const test = base.extend({
         window.localStorage.setItem("nba-cup-popup:disabled", "1");
         // Popup « Christmas Cup » : même raison.
         window.localStorage.setItem("xmas-cup-popup:disabled", "1");
+        // Annonce libre de l'admin : même raison.
+        window.localStorage.setItem("admin-popup:disabled", "1");
         // Visite guidée « projecteur » (components/tour) : son calque bloque
         // les clics hors de l'élément éclairé.
         window.localStorage.setItem("tour:disabled", "1");
