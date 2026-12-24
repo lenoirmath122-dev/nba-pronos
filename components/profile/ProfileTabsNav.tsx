@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PROFILE_TABS } from "@/lib/nav/profileTabs";
 import styles from "./ProfileTabsNav.module.css";
 
 // Barre d'onglets de « Mon profil » (Lot 3a). Liens simples (`?tab=`). Les
-// libellés restent entiers : à 320 px la barre défile, l'onglet actif recentré.
+// libellés restent entiers : faute de place (320 px, texte agrandi) la barre
+// passe à la ligne, tous les onglets visibles.
 type TabsNavProps = {
   active: string;
   /** Onglets affichés ; par défaut ceux de « Mon profil ». */
@@ -16,7 +17,6 @@ type TabsNavProps = {
 };
 
 export function ProfileTabsNav({ active, tabs = PROFILE_TABS, basePath = "/profile?tab=" }: TabsNavProps) {
-  const activeRef = useRef<HTMLAnchorElement>(null);
   // Onglet touché, souligné sans attendre la nouvelle page.
   const [pressed, setPressed] = useState<{ from: string; to: string } | null>(null);
   // La page demandée est arrivée (ou on en est reparti) : l'appui est oublié,
@@ -30,10 +30,6 @@ export function ProfileTabsNav({ active, tabs = PROFILE_TABS, basePath = "/profi
   useEffect(() => () => setPressed(null), []);
   const shown = pressed?.from === active ? pressed.to : active;
 
-  useEffect(() => {
-    activeRef.current?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
-  }, [active]);
-
   const loading = pressed?.from === active && pressed.to !== active;
 
   return (
@@ -42,7 +38,6 @@ export function ProfileTabsNav({ active, tabs = PROFILE_TABS, basePath = "/profi
       {tabs.map((t) => (
         <Link
           key={t.key}
-          ref={t.key === active ? activeRef : undefined}
           href={`${basePath}${t.key}`}
           replace
           scroll={false}

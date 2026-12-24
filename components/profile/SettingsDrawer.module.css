@@ -18,7 +18,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-4);
+  /* Texte agrandi à 200 % : les marges latérales, elles, ne grossissent pas. */
+  padding: var(--space-4) min(var(--space-4), 5vw);
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--color-surface-base);
@@ -93,10 +94,11 @@
 /* En-tête profil */
 .identity {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: min(var(--space-3), 4vw);
   min-height: 72px;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) min(var(--space-4), 5vw);
   border-radius: var(--radius-lg);
   background: var(--color-surface-inset);
   color: inherit;
@@ -123,16 +125,18 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* Passe sous l'avatar plutôt que de couper un mot (min-width auto = le mot le
+   plus long) ; un mot plus large que la ligne entière est tout de même coupé. */
 .identityText {
   display: flex;
-  flex: 1;
+  flex: 1 1 0;
   flex-direction: column;
-  min-width: 0;
+  max-width: 100%;
 }
 
 .pseudo {
   font-weight: 700;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .identityMeta {
@@ -203,11 +207,12 @@
 
 .row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: min(var(--space-3), 3vw);
   width: 100%;
   min-height: 48px;
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) min(var(--space-4), 5vw);
   border: 0;
   background: transparent;
   color: var(--color-text-primary);
@@ -232,10 +237,11 @@
   color: var(--color-text-secondary);
 }
 
+/* Même règle que .identityText : à la ligne avant de couper un mot. */
 .rowLabel {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  flex: 1 1 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 
 .chevron {
