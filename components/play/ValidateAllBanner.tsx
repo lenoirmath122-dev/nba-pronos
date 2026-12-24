@@ -1,7 +1,13 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, useTransition, type MouseEvent } from "react";
-import { autoSavedRecently, flushAllDrafts } from "@/lib/play/pendingDrafts";
+import {
+  Component,
+  useState,
+  useTransition,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+import { flushAllDrafts } from "@/lib/play/pendingDrafts";
 import { validateAllCompleteMatchPredictions } from "@/lib/actions/matches";
 import { FocusTrap } from "@/components/ui/FocusTrap";
 import { Backdrop } from "@/components/ui/Backdrop";
@@ -12,16 +18,61 @@ import { requestBadgeCheck } from "@/lib/badges/checkRequest";
 
 // Bandeau « Tout valider » (§9) — feuille client n°3/3 : porte le dialogue de
 // confirmation (état local, la page qui l'appelle reste serveur). N'apparaît
-// (rendu par la page) que s'il existe au moins un brouillon COMPLET
-// (readyCount > 0) ; ne compte QUE les "prêt", jamais les incomplets ni les
-// déjà validés. La confirmation liste les matchs concernés et rappelle
+// qu'à partir de 2 brouillons COMPLETS (avec un seul, le bouton de la carte
+// suffit) ; ne compte QUE les "prêt", jamais les incomplets ni les déjà
+// validés. La confirmation liste les matchs concernés et rappelle
 // l'irréversibilité, affichée AVANT l'appel (l'action elle-même ne confirme
 // rien, T6b §3.1).
-type ReadyMatch = { matchId: string; label: string; recap: string };
+export const BANNER_MIN_READY = 2;
+
+type ReadyMatch = { matchId: string; recap: string };
 
 type ValidateAllBannerProps = { readyMatches: ReadyMatch[] };
 
 export function ValidateAllBanner({ readyMatches }: ValidateAllBannerProps) {
+  const visible = readyMatches.length >= BANNER_MIN_READY;
+  return <KeepTouchedCard visible={visible}>{visible && <Banner readyMatches={readyMatches} />}</KeepTouchedCard>;
+}
+
+// Le bandeau arrive (ou part) au-dessus des cartes pendant qu'on les touche :
+// sans compensation, la carte glisse sous le doigt. getSnapshotBeforeUpdate est
+// le seul moyen de la mesurer avant que la page change. Si le navigateur a déjà
+// compensé (ancrage de défilement), l'écart mesuré est nul.
+class KeepTouchedCard extends Component<{ visible: boolean; children: ReactNode }> {
+  private touched: Element | null = null;
+
+  private remember = (event: Event) => {
+    this.touched = (event.target as Element).closest?.('[id^="match-"]') ?? this.touched;
+  };
+
+  componentDidMount() {
+    document.addEventListener("pointerdown", this.remember, true);
+  }
+
+  componentWillUnmount() {
+    document.removeEventListener("pointerdown", this.remember, true);
+  }
+
+  getSnapshotBeforeUpdate(previous: { visible: boolean }) {
+    if (previous.visible === this.props.visible) return null;
+    const card = this.touched?.isConnected
+      ? this.touched
+      : [...document.querySelectorAll('[id^="match-"]')].find((el) => el.getBoundingClientRect().bottom > 0);
+    return card ? { card, top: card.getBoundingClientRect().top } : null;
+  }
+
+  componentDidUpdate(_props: unknown, _state: unknown, before?: { card: Element; top: number } | null) {
+    if (!before?.card.isConnected) return;
+    const delta = before.card.getBoundingClientRect().top - before.top;
+    if (delta !== 0) window.scrollBy(0, delta);
+  }
+
+  render() {
+    return this.props.children;
+  }
+}
+
+function Banner({ readyMatches }: ValidateAllBannerProps) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const showValidated = useValidatedDialog();
@@ -29,15 +80,6 @@ export function ValidateAllBanner({ readyMatches }: ValidateAllBannerProps) {
   // Confirmation (p3-5, popup depuis le 04/10/2026) : ce bandeau disparaît
   // avec le dernier prono validé (plus aucun "prêt"), la popup vit dans la
   // coquille et lui survit. Ne liste que les matchs réellement validés.
-  // Apparu pendant une saisie (brouillon automatique) : sans ancrage de
-  // défilement (Safari, ou haut de page), la carte descendrait sous le doigt.
-  const bannerRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const banner = bannerRef.current;
-    if (!banner?.parentElement || !autoSavedRecently()) return;
-    if (window.scrollY > 0 && window.CSS?.supports?.("overflow-anchor", "auto")) return;
-    window.scrollBy(0, banner.offsetHeight + parseFloat(getComputedStyle(banner.parentElement).rowGap || "0"));
-  }, []);
 
   // La liste confirmée doit être celle de la base : on écrit d'abord les
   // brouillons en attente.
@@ -78,7 +120,7 @@ export function ValidateAllBanner({ readyMatches }: ValidateAllBannerProps) {
   }
 
   return (
-    <div ref={bannerRef} className={styles.banner}>
+    <div className={styles.banner}>
       <p className={styles.text}>
         <a className={styles.cardLink} href={`#${firstCardId}`} onClick={scrollToCard}>
           {count} prono{count > 1 ? "s" : ""} prêt{count > 1 ? "s" : ""} à valider
@@ -102,7 +144,7 @@ export function ValidateAllBanner({ readyMatches }: ValidateAllBannerProps) {
             </p>
             <ul className={styles.matchList}>
               {readyMatches.map((m) => (
-                <li key={m.matchId}>{m.label}</li>
+                <li key={m.matchId}>{m.recap}</li>
               ))}
             </ul>
             <p className={styles.dialogWarning}>

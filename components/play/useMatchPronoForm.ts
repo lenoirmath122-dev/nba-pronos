@@ -8,7 +8,7 @@ import { requestBadgeCheck } from "@/lib/badges/checkRequest";
 import { useIsAuthenticated, useRequireAuth } from "@/components/auth/AuthGateProvider";
 import { emitTourEvent, TOUR_EVENTS } from "@/lib/tour/steps";
 import { createDraftQueue, type DraftStatus } from "@/lib/play/draftQueue";
-import { noteAutoSave, registerDraftFlush } from "@/lib/play/pendingDrafts";
+import { registerDraftFlush } from "@/lib/play/pendingDrafts";
 
 // État + actions du formulaire de prono d'un match à venir. Le brouillon
 // s'enregistre tout seul (chantier habillage, lot 2) ; la validation reste un
@@ -52,7 +52,6 @@ export function useMatchPronoForm(match: UpcomingMatchRow, onValidated: (pick: V
     createDraftQueue({
       initial: { winner: match.myWinnerTeamId, margin: match.myMargin },
       save: (value) => {
-        noteAutoSave();
         return safely(
           () =>
             saveMatchPredictionDraft({
