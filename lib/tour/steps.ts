@@ -159,7 +159,10 @@ export const PLAY_TOUR_STEPS: readonly TourStep[] = [
     kind: "action",
     advanceOn: TOUR_EVENTS.winnerPicked,
     title: "Qui gagne ?",
-    body: "Touche l'équipe qui, selon toi, va gagner.",
+    // Dit avant le choix : sur un vrai match, le geste compte.
+    body: "C'est un vrai match : ton choix est gardé en brouillon, modifiable. Avec l'écart, il comptera au coup d'envoi. Touche l'équipe qui, selon toi, va gagner.",
+    demoBody: "Touche l'équipe qui, selon toi, va gagner.",
+    guestBody: "Touche l'équipe qui, selon toi, va gagner.",
     doneHint: "Tu peux changer d'équipe, puis « Suivant ».",
     demo: "match",
   },

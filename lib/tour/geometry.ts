@@ -80,6 +80,33 @@ export function isTallTarget(targetHeight: number, viewportHeight: number): bool
   return (viewportHeight - targetHeight) / 2 - SPOTLIGHT_PADDING - BUBBLE_GAP * 2 < MIN_BUBBLE_HEIGHT;
 }
 
+/**
+ * Défilement (px, positif = la page monte) qui amène la cible entière dans la
+ * zone libre : sous le haut de l'écran, au-dessus de `safeBottom` (bandeau des
+ * scores, barre du bas), avec la bulle en dessous quand elle tient. La bulle,
+ * elle, peut descendre jusqu'au bas de l'écran. Cible trop haute : son début.
+ */
+export function scrollDelta(
+  target: { top: number; height: number },
+  area: { safeBottom: number; screenBottom: number; bubbleHeight: number; alignStart?: boolean }
+): number {
+  const padding = SPOTLIGHT_PADDING;
+  const spot = target.height + padding * 2;
+  const pair = spot + BUBBLE_GAP * 2 + area.bubbleHeight;
+  const fits = spot <= area.safeBottom && pair <= area.screenBottom;
+  let top = padding;
+  if (fits && !area.alignStart) {
+    top += Math.max(0, Math.min((area.screenBottom - pair) / 2, area.safeBottom - spot));
+  }
+  return Math.round(target.top - top);
+}
+
+/** Découpe arrêtée avant `limit` (bandeau des scores, barre du bas, bulle posée dessus). */
+export function clipSpot(spot: Box, limit: number): Box {
+  if (limit <= spot.top || limit >= spot.top + spot.height) return spot;
+  return { ...spot, height: limit - spot.top };
+}
+
 /** Place disponible pour la bulle (px), pour limiter sa hauteur. */
 export function bubbleMaxHeight(placement: BubblePlacement, viewport: Viewport, margin = BUBBLE_GAP): number {
   const visible = visibleArea(viewport);

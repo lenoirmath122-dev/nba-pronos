@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { bubbleMaxHeight, isClipped, isOffScreen, isTallTarget, MIN_BUBBLE_HEIGHT, placeBubble, spotlightBox } from "./geometry";
+import { bubbleMaxHeight, isClipped, isOffScreen, isTallTarget, MIN_BUBBLE_HEIGHT, placeBubble, spotlightBox,
+  BUBBLE_GAP,
+  SPOTLIGHT_PADDING,
+  clipSpot,
+  scrollDelta,
+} from "./geometry";
 
 const viewport = { width: 390, height: 844 };
 
@@ -116,5 +121,32 @@ describe("cible rognée par un bord", () => {
     expect(isClipped({ top: 540, height: 44 }, 568)).toBe(true);
     expect(isClipped({ top: 8, height: 44 }, 568)).toBe(false);
     expect(isClipped({ top: -8, height: 700 }, 568)).toBe(false);
+  });
+});
+
+describe("scrollDelta", () => {
+  const area = { safeBottom: 470, screenBottom: 568, bubbleHeight: 240 };
+  const place = (height: number, extra: Partial<typeof area> & { alignStart?: boolean } = {}) =>
+    800 - scrollDelta({ top: 800, height }, { ...area, ...extra });
+
+  it("laisse la cible et la bulle entières, centrées à deux", () => {
+    const top = place(100);
+    expect(top).toBeGreaterThanOrEqual(SPOTLIGHT_PADDING);
+    expect(top + 100 + SPOTLIGHT_PADDING + BUBBLE_GAP * 2 + 240).toBeLessThanOrEqual(568);
+  });
+
+  it("garde la cible au-dessus du bandeau et de la barre du bas", () => {
+    expect(place(200, { screenBottom: 2000 }) + 200).toBeLessThanOrEqual(470);
+  });
+
+  it("montre le début d'une cible trop haute", () => {
+    expect(place(750)).toBe(SPOTLIGHT_PADDING);
+    expect(place(300, { alignStart: true })).toBe(SPOTLIGHT_PADDING);
+  });
+
+  it("arrête la découpe avant la limite", () => {
+    const spot = { top: 0, left: 0, width: 10, height: 700 };
+    expect(clipSpot(spot, 470).height).toBe(470);
+    expect(clipSpot(spot, 900)).toBe(spot);
   });
 });
