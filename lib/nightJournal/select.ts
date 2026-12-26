@@ -1,3 +1,4 @@
+import { XMAS_COMBO_TIERS, formatMultiplier } from "@/lib/scoring/xmasCombo";
 import type { BonusFact, Categorie, EditionMemory, NightFacts, PlayerNight, Rubrique, Bilan } from "./types";
 
 // Sélection déterministe des rubriques : 5 au plus + le bilan (toujours),
@@ -61,14 +62,35 @@ function candidates(facts: NightFacts): Candidate[] {
   let mvpIds: string[] = [];
   if (top && top.points > 0 && top.mentionnable) {
     mvpIds = byPoints.filter((p) => p.points === top.points && p.mentionnable).map((p) => p.id);
-    push("mvp_de_la_nuit", mvpIds, { pointsNuit: top.points, pronos: top.pronos, bonus: top.bonus, bonusCompetition: top.bonusCompetition, rang: top.rang });
+    const somme = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+    push("mvp_de_la_nuit", mvpIds, {
+      pointsNuit: top.points,
+      // Seulement pour un MVP unique : les ex aequo n'ont pas la même répartition.
+      ...(mvpIds.length === 1
+        ? {
+            repartition: {
+              pointsDesPronos: somme(top.pronos.map((x) => x.pointsTotal)),
+              pointsDesParis: somme(top.bonus.map((x) => x.points)),
+              pointsDuBonusDeCompetition: somme(top.bonusCompetition.map((x) => x.points)),
+            },
+          }
+        : {}),
+      pronos: top.pronos,
+      bonus: top.bonus,
+      bonusCompetition: top.bonusCompetition,
+      // `total` renommé : lu comme un nombre de joueurs (« premier sur 180 », 26/12/2026).
+      rang: top.rang ? { position: top.rang.rang, ex_aequo: top.rang.exAequo, total_points_competition: top.rang.total } : null,
+    });
   }
 
   // Bonus de compétition (combo de Noël) : les plus gros gains, à part des points des pronos
   const combo = rows.filter((p) => p.bonusCompetition.length);
   if (combo.length) {
     const gain = (p: PlayerNight) => p.bonusCompetition.reduce((s, b) => s + b.points, 0);
-    const best = combo.filter((p) => p.mentionnable).sort((a, b) => gain(b) - gain(a)).slice(0, 3);
+    // Les 3 plus gros gains, ex aequo du 3e compris (5 au plus) ; la liste entière est affichée par l'appli.
+    const sorted = combo.filter((p) => p.mentionnable).sort((a, b) => gain(b) - gain(a));
+    const best = sorted.filter((p, i) => i < 5 && gain(p) >= gain(sorted[Math.min(2, sorted.length - 1)]));
+    const details = combo.flatMap((p) => p.bonusCompetition.flatMap((b) => (b.detail ? [b.detail] : [])));
     const nom = combo[0].bonusCompetition[0].label;
     out.push({
       base: BASE.le_combo,
@@ -80,7 +102,24 @@ function candidates(facts: NightFacts): Candidate[] {
           nom,
           joueursRecompenses: combo.length,
           pointsDistribues: combo.reduce((s, p) => s + gain(p), 0),
-          meilleurs: best.map((p) => ({ joueur: p.id, pointsDuCombo: gain(p), bonsVainqueurs: p.bonsVainqueurs })),
+          ...(details.length
+            ? {
+                paliers: XMAS_COMBO_TIERS.map((t) => ({
+                  bonsVainqueurs: t.goodWinners,
+                  multiplicateur: formatMultiplier(t.multiplier),
+                  joueurs: details.filter((d) => d.bonsVainqueurs === t.goodWinners).length,
+                })),
+              }
+            : {}),
+          meilleurs: best.map((p) => {
+            const d = p.bonusCompetition.find((b) => b.detail)?.detail;
+            return {
+              joueur: p.id,
+              pointsDuCombo: gain(p),
+              bonsVainqueurs: d?.bonsVainqueurs ?? p.bonsVainqueurs.bons,
+              ...(d ? { pointsDesPronos: d.pointsDesPronos, multiplicateur: formatMultiplier(d.multiplicateur) } : {}),
+            };
+          }),
         },
       },
     });

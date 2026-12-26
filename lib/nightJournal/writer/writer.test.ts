@@ -391,10 +391,10 @@ describe("paquet « Ma nuit » : rang", () => {
 });
 
 describe("paquet : clés des prono bonus", () => {
-  it("le modèle voit pari_du_joueur / resultat_nba, pas enonce / preuve ; version journal-v5", async () => {
+  it("le modèle voit pari_du_joueur / resultat_nba, pas enonce / preuve ; version journal-v6", async () => {
     const { buildPersonalPacket, buildLeaguePacket } = await import("./anonymize");
     const { PROMPT_VERSION, SYSTEM_LIGUE, SYSTEM_PERSO } = await import("./prompts");
-    expect(PROMPT_VERSION).toBe("journal-v5");
+    expect(PROMPT_VERSION).toBe("journal-v6");
     expect(SYSTEM_LIGUE).toContain("PRONO BONUS");
     expect(SYSTEM_PERSO).toContain("nomme le joueur NBA");
     const facts = makeFacts();

@@ -23,6 +23,22 @@ export function nameOf(names: JournalNames, userId: string | null): string {
   return names[userId] ?? DISCREET_NAME;
 }
 
+/**
+ * Découpe un texte autour des mentions `@Pseudo` connues (le `@` est posé par le
+ * serveur : un pseudo court comme « So » ne se confond pas avec un mot).
+ */
+export function splitMentions(text: string, names: JournalNames): { text: string; mention: boolean }[] {
+  if (!text.includes("@")) return [{ text, mention: false }];
+  const known = [...new Set(Object.values(names))].filter(Boolean).sort((a, b) => b.length - a.length);
+  if (!known.length) return [{ text, mention: false }];
+  const escaped = known.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const re = new RegExp(`(@(?:${escaped.join("|")}))(?![\\p{L}\\p{N}\\p{M}_-])`, "u");
+  return text
+    .split(re)
+    .map((part, i) => ({ text: part, mention: i % 2 === 1 }))
+    .filter((p) => p.text !== "");
+}
+
 export function paragraphs(text: string): string[] {
   return text
     .split(/\n{2,}/)

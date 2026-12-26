@@ -1,7 +1,7 @@
 import { computeNightFacts } from "./facts";
 import { buildBilan, matchRubriques, selectRubriques } from "./select";
 import { computeWarnings, isBlocked } from "./warnings";
-import type { EditionMemory, NightInput, NightJournalFacts } from "./types";
+import type { EditionMemory, NightInput, NightJournalFacts, Rubrique } from "./types";
 
 export * from "./types";
 export { computeNightFacts, rankByTotal } from "./facts";
@@ -16,6 +16,8 @@ export function buildNightJournalFacts(input: NightInput, memory: EditionMemory[
   const facts = computeNightFacts(input);
   const avertissements = computeWarnings(input, facts);
   const selection = selectRubriques(facts, memory);
-  const rubriques = [...matchRubriques(facts, selection), ...selection];
+  // Le combo ouvre l'article, les récits de match le ferment.
+  const estCombo = (r: Rubrique) => r.categorie === "le_combo";
+  const rubriques = [...selection.filter(estCombo), ...selection.filter((r) => !estCombo(r)), ...matchRubriques(facts, selection)];
   return { ...facts, rubriques, bilan: buildBilan(facts), avertissements, bloque: isBlocked(avertissements) };
 }

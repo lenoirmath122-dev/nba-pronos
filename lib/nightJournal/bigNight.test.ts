@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fakeSupabase } from "./fakeSupabase";
 import { buildNightJournalFacts } from "./index";
+import { comboTable, personalMatches } from "./compose";
 import { loadNightInput } from "./load";
 import { COMP, NOW_MS, RECAP_DATE, TEAMS, nightDb, upcomingStub } from "./testDb";
 import { bet, match, night, player, pred, standings, team } from "./testFixtures";
@@ -37,7 +38,7 @@ function christmas(over: Partial<NightInput> = {}): NightInput {
       bet("zz-c", { matchId: "m2", description: "Maxey marque au moins 30 points", status: "LOST", pointsAwarded: 0, resolutionReason: "Tyrese Maxey a marqué 29 points." }),
       bet("zz-d", { matchId: "m2", description: "PHI gagne de 20", pointsAwarded: 6, resolutionReason: "Écart de 22." }),
     ],
-    competitionBonuses: [{ playerId: "zz-a", label: "Combo de Noël", pointsAwarded: 5 }],
+    competitionBonuses: [{ playerId: "zz-a", label: "Combo de Noël", pointsAwarded: 5, detail: { pointsDesPronos: 9, bonsVainqueurs: 4, multiplicateur: 1.5 } }],
     ...standings({ "zz-a": 10, "zz-b": 10, "zz-c": 10, "zz-d": 10 }, { "zz-a": 14, "zz-b": 12, "zz-d": 6 }),
     ...over,
   });
@@ -53,7 +54,7 @@ describe("grande nuit : sélection", () => {
   });
 
   it("scénario calculé par le code, dernier panier seulement s'il est du vainqueur", () => {
-    const [m1, , m3] = buildNightJournalFacts(christmas()).rubriques;
+    const [m1, , m3] = buildNightJournalFacts(christmas()).rubriques.filter((r) => r.categorie === "le_match");
     expect(m1.faits).toMatchObject({ scoreMiTemps: "42-54", scoreApresTroisQuarts: "61-68", vainqueur: "SAS", ecart: 2 });
     expect(m1.faits).not.toHaveProperty("dernierPanierDuMatch"); // Hart (NYK) a perdu
     expect(m3.faits).toMatchObject({ feuilleDeMatchNba: [], scoreMiTemps: null }); // feuille absente : pas d'erreur
@@ -73,12 +74,50 @@ describe("grande nuit : sélection", () => {
     expect(f.bloque).toBe(false);
     const by = Object.fromEntries(f.rubriques.map((r) => [r.categorie, r]));
     expect(by.le_combo).toMatchObject({ surtitre: "Combo de Noël", joueurs: ["zz-a"], faits: { joueursRecompenses: 1, pointsDistribues: 5 } });
-    expect(by.mvp_de_la_nuit.faits.bonusCompetition).toEqual([{ label: "Combo de Noël", points: 5 }]);
+    expect(f.rubriques[0].categorie).toBe("le_combo");
+    expect(by.mvp_de_la_nuit.faits.bonusCompetition).toMatchObject([{ label: "Combo de Noël", points: 5 }]);
+    expect(by.mvp_de_la_nuit.faits).not.toHaveProperty("rang.total");
   });
 
   it("un joueur qui refuse d'être cité n'apparaît ni dans un match ni dans le combo", () => {
     const f = buildNightJournalFacts(christmas({ players: ["zz-a", "zz-b", "zz-c", "zz-d"].map((i) => player(i, { popupMentionsOptOut: true })) }));
     expect(f.rubriques.flatMap((r) => r.joueurs)).toEqual([]);
+  });
+});
+
+describe("grande nuit : combo et Ma nuit, écrits par le code", () => {
+  it("tableau du combo : paliers, calcul arrondi, tous les récompensés", () => {
+    const d = (pointsDesPronos: number, bonsVainqueurs: number, multiplicateur: number) => ({ pointsDesPronos, bonsVainqueurs, multiplicateur });
+    const facts = buildNightJournalFacts(
+      christmas({
+        players: [player("zz-a"), player("zz-b"), player("zz-c", { popupMentionsOptOut: true }), player("zz-d")],
+        competitionBonuses: [
+          { playerId: "zz-d", label: "Combo de Noël", pointsAwarded: 8, detail: d(32, 3, 1.25) },
+          { playerId: "zz-a", label: "Combo de Noël", pointsAwarded: 24, detail: d(47, 4, 1.5) },
+          { playerId: "zz-c", label: "Combo de Noël", pointsAwarded: 23, detail: d(46, 4, 1.5) },
+        ],
+      }),
+    );
+    const t = comboTable(facts)!;
+    expect(t.paliers.map((p) => [p.bonsVainqueurs, p.joueurs])).toEqual([[5, 0], [4, 2], [3, 1]]);
+    expect(t.lignes.map((l) => [l.userId, l.points])).toEqual([["zz-a", 24], [null, 23], ["zz-d", 8]]);
+    expect(t.exemple).toBe("Exemple : {{u:zz-a}} a 4 bons vainqueurs et 47 points de pronos. x1,5 ajoute la moitié, soit 23,5, arrondi à 24.");
+  });
+
+  it("sans détail du calcul : pas de tableau", () => {
+    expect(comboTable(buildNightJournalFacts(christmas({ competitionBonuses: [{ playerId: "zz-a", label: "Combo de Noël", pointsAwarded: 5 }] })))).toBeNull();
+  });
+
+  it("Ma nuit cite tous les matchs, et le total tombe juste", () => {
+    const facts = buildNightJournalFacts(christmas());
+    for (const p of Object.values(facts.joueurs)) {
+      const ms = personalMatches(facts, p);
+      expect(ms.map((m) => m.score)).toEqual(["NYK 91–93 SAS", "LAL 104–126 PHI", "GSW 108–116 DEN"]);
+      expect(ms.reduce((n, m) => n + m.points, 0) + p.bonusCompetition.reduce((n, b) => n + b.points, 0)).toBe(p.points);
+    }
+    const c = personalMatches(facts, facts.joueurs["zz-c"]);
+    expect(c[1]).toMatchObject({ prono: null, resume: expect.stringContaining("Tyrese Maxey termine à 29 points."), paris: [{ statut: "raté" }] });
+    expect(c[2]).toMatchObject({ prono: null, paris: [], points: 0 });
   });
 });
 
@@ -88,7 +127,7 @@ describe("grande nuit : rédacteur", () => {
     const calls: LlmRequest[] = [];
     const out = {
       titre: "Noël en grand", chapeau: "Une nuit pleine.", intro: "La ligue a veillé.", bilan: "À demain.",
-      // Ordre volontairement inversé : l'application remet les matchs en tête.
+      // Ordre volontairement inversé : l'application remet le combo en tête et les matchs à la fin.
       rubriques: [...facts.rubriques].reverse().map((r) => ({ categorie: r.id ?? r.categorie, surtitre: "x", titre: "Un titre", texte: textOf(r.id ?? r.categorie), chute: "Voilà." })),
     };
     const writer = createNightJournalWriter({
@@ -98,11 +137,13 @@ describe("grande nuit : rédacteur", () => {
     return { ...(await writer.writeLeague(facts, [])), calls };
   };
 
-  it("matchs en tête dans l'ordre, consignes de grande nuit, score en surtitre", async () => {
+  it("combo en tête, matchs à la fin dans l'ordre, consignes de grande nuit, score en surtitre", async () => {
     const { article, log, calls } = await run(() => "Un récit.");
     expect(log.fallbacks).toBe(0);
-    expect(article.sections.slice(0, 3).map((s) => s.id)).toEqual(["match_1", "match_2", "match_3"]);
-    expect(article.sections[0].surtitre).toBe("NYK 91–93 SAS");
+    expect(article.sections[0].id).toBe("le_combo");
+    expect(article.sections[0].combo?.lignes).toHaveLength(1);
+    expect(article.sections.slice(-3).map((s) => s.id)).toEqual(["match_1", "match_2", "match_3"]);
+    expect(article.sections.at(-3)!.surtitre).toBe("NYK 91–93 SAS");
     expect(calls[0].system).toContain("GRANDE NUIT");
     expect(calls[0].system).toContain("800 à 1100 mots");
     expect(calls[0].system).not.toContain("300 à 450 mots");
@@ -113,7 +154,7 @@ describe("grande nuit : rédacteur", () => {
     const { article, log } = await run((c) => (c === "match_1" ? "Wembanyama finit à 41 points, les deux équipes au coude à coude." : c === "match_2" ? "Maxey finit à 41 points." : "Un récit."));
     const src = Object.fromEntries(article.sections.map((s) => [s.id, s.source]));
     expect(src).toMatchObject({ match_1: "ai", match_2: "template", match_3: "ai" });
-    expect(article.sections[1].texte).toContain("Tyrese Maxey : 29 points");
+    expect(article.sections.find((s) => s.id === "match_2")!.texte).toContain("Tyrese Maxey : 29 points");
     expect(log.fallbacks).toBe(1);
   });
 

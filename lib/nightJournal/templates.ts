@@ -153,7 +153,7 @@ export function rubriqueTemplate(r: Rubrique, facts: NightFacts): Texte {
     case "le_combo":
       return {
         titre: f.nom,
-        chapeau: `${f.nom} : ${pts(f.pointsDistribues)} distribués.`,
+        chapeau: f.joueursRecompenses > 1 ? `${f.joueursRecompenses} joueurs se partagent ${pts(f.pointsDistribues)}` : `Un joueur récompensé : ${pts(f.pointsDistribues)}`,
         intro: `${f.joueursRecompenses} joueur${f.joueursRecompenses > 1 ? "s" : ""} récompensé${f.joueursRecompenses > 1 ? "s" : ""}.${(f.meilleurs as { joueur: string; pointsDuCombo: number }[]).map((x) => ` ${nom(x.joueur)} : ${pts(x.pointsDuCombo)}.`).join("")}`,
         chute: "Des points en plus de ceux des pronos.",
       };
@@ -164,11 +164,14 @@ export function rubriqueTemplate(r: Rubrique, facts: NightFacts): Texte {
       return {
         titre: f.score,
         chapeau: `Victoire : ${f.vainqueur}, ${pts(f.ecart)} d'écart`,
+        // Un paragraphe par pari : les joueurs de la ligue se repèrent d'un coup d'œil.
         intro: [
-          `${f.score}${f.prolongation ? " après prolongation" : ""}.`,
-          ...[...lines].sort((a, b) => b.points - a.points).slice(0, 2).map((l) => `${l.joueur} : ${l.points} points, ${l.rebonds} rebonds, ${l.passes} passes.`),
+          [
+            `${f.score}${f.prolongation ? " après prolongation" : ""}.`,
+            ...[...lines].sort((a, b) => b.points - a.points).slice(0, 2).map((l) => `${l.joueur} : ${l.points} points, ${l.rebonds} rebonds, ${l.passes} passes.`),
+          ].join(" "),
           ...paris.map((p) => `${nom(p.joueur)} avait parié « ${p.enonce} » : ${p.statut}.`),
-        ].join(" "),
+        ].join("\n\n"),
         chute: vote.sur ? `Le vote de la ligue : ${vote.choix.map((c) => `${c.n} sur ${vote.sur} pour ${c.abbr}`).join(", ")}.` : "",
       };
     }

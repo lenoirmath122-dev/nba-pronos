@@ -664,3 +664,80 @@
   .nameplate, .tabs, .scroll, .foot { padding-inline: var(--space-3); }
   .tabs { gap: var(--space-2); }
 }
+
+/* ── Pseudos, combo, match par match ────────────────────────────────────── */
+.pseudo {
+  font-weight: var(--font-weight-bold);
+  color: var(--color-accent-rest);
+}
+
+.groupTitle {
+  margin: var(--space-6, 2rem) 0 0;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.1;
+}
+
+.combo {
+  margin: var(--space-3) 0;
+}
+
+.comboTiers,
+.comboRows {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+.comboTiers li,
+.comboRows li {
+  display: grid;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border-top: 1px solid var(--j-hair);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+.comboTiers li {
+  grid-template-columns: minmax(0, 1fr) 3rem 5.5rem;
+}
+.comboRows li {
+  grid-template-columns: minmax(0, 1fr) auto 2.5rem;
+}
+.comboTiers li > :last-child,
+.comboGain {
+  text-align: right;
+}
+.comboRows li > :first-child {
+  overflow-wrap: anywhere;
+}
+.comboCalc {
+  color: var(--j-soft);
+}
+.comboGain {
+  color: var(--j-up);
+}
+
+.matchHead,
+.nightTotal {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+.matchPts {
+  flex: none;
+  color: var(--j-up);
+}
+.matchZero {
+  flex: none;
+  color: var(--j-soft);
+}
+.nightTotal {
+  margin: 0;
+  padding: var(--space-3) 0 0;
+  border-top: 2px solid var(--j-rule);
+  font-weight: var(--font-weight-bold);
+}

@@ -9,6 +9,7 @@ import { isBigNight } from "./select";
 import type { EditorialMemory, EditorialMemoryEntry, JournalEditionContent, PersonalEdition } from "./content";
 import type {
   Categorie,
+  ComboDetail,
   EditionMemory,
   NightBet,
   NightCompetitionBonus,
@@ -42,6 +43,13 @@ const MEMORY_EDITIONS = 7;
 
 function fail(context: string, error: { message: string } | null): void {
   if (error) throw new Error(`Journal de la nuit, ${context} : ${error.message}`);
+}
+
+/** `competition_bonuses.detail` (JSON libre) : null si la forme n'est pas celle du combo. */
+function comboDetail(raw: unknown): ComboDetail | null {
+  const d = (raw ?? {}) as { basePoints?: unknown; goodWinners?: unknown; multiplier?: unknown };
+  if (typeof d.basePoints !== "number" || typeof d.goodWinners !== "number" || typeof d.multiplier !== "number") return null;
+  return { pointsDesPronos: d.basePoints, bonsVainqueurs: d.goodWinners, multiplicateur: d.multiplier };
 }
 
 const asTeam = (t: TeamRow | undefined): NightTeam => ({ abbr: t?.abbreviation ?? "?", name: t?.name ?? "?" });
@@ -189,7 +197,7 @@ export async function loadNightInput(
       : empty(),
     supabase
       .from("competition_bonuses")
-      .select("user_id, kind, points, created_at")
+      .select("user_id, kind, points, detail, created_at")
       .eq("competition_id", competition.id)
       .gte("created_at", period.startIso)
       .lt("created_at", period.endIso),
@@ -261,11 +269,10 @@ export async function loadNightInput(
     subjectInMatch: subjectInMatch(b.status, b.resolution_reason),
   }));
 
-  const competitionBonuses: NightCompetitionBonus[] = ((bonusRes.data ?? []) as { user_id: string; kind: string; points: number }[]).map((b) => ({
-    playerId: b.user_id,
-    label: COMPETITION_BONUS_LABELS[b.kind] ?? b.kind,
-    pointsAwarded: b.points,
-  }));
+  const competitionBonuses: NightCompetitionBonus[] = ((bonusRes.data ?? []) as { user_id: string; kind: string; points: number; detail?: unknown }[]).map((b) => {
+    const detail = comboDetail(b.detail);
+    return { playerId: b.user_id, label: COMPETITION_BONUS_LABELS[b.kind] ?? b.kind, pointsAwarded: b.points, ...(detail ? { detail } : {}) };
+  });
 
   // Classements : départage identique à l'appli (total, bons vainqueurs, écarts
   // exacts, bracket). Le snapshot ne stocke pas le bracket : on reprend celui

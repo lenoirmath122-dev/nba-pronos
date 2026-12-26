@@ -14,7 +14,7 @@
 // - Les chiffres (points, rangs, évolution, écarts) viennent du paquet de faits
 //   (NightJournalFacts), jamais d'un texte généré.
 
-import type { BonusStatut, Categorie, NightJournalFacts, NightWarning, PronoFact, Scenario } from "./types";
+import type { BonusStatut, Categorie, CompetitionBonusFact, NightJournalFacts, NightWarning, PronoFact, Scenario } from "./types";
 
 // ── Thèmes ───────────────────────────────────────────────────────────────────
 export const THEME_KEYS = ["default", "christmas", "nba_cup", "playoffs"] as const;
@@ -44,6 +44,16 @@ export const CATEGORIE_LABELS: Record<Categorie, string> = {
 };
 
 // ── « La nuit de la ligue » ──────────────────────────────────────────────────
+/** Calcul du combo, écrit par le code (jamais par le modèle). */
+export type ComboTable = {
+  regle: string;
+  paliers: { bonsVainqueurs: number; multiplicateur: number; joueurs: number }[];
+  /** Un calcul déroulé, pris sur le plus gros gain citable. */
+  exemple: TokenText | null;
+  /** Tous les joueurs récompensés ; userId null = joueur non mentionnable. */
+  lignes: { userId: string | null; pointsDesPronos: number; multiplicateur: number; points: number }[];
+};
+
 export type LeagueSection = {
   /** Stable d'une régénération à l'autre (= categorie, ou `match_1`, `match_2`… pour `le_match`). */
   id: string;
@@ -53,6 +63,8 @@ export type LeagueSection = {
   texte: TokenText;
   chute: TokenText;
   featuredUserIds: string[];
+  /** Seulement `le_combo`, depuis le 26/12/2026. */
+  combo?: ComboTable;
   /** Masquée par l'admin : stockée, jamais affichée. */
   hidden: boolean;
   /** Retouchée à la main : une régénération ne l'écrase pas. */
@@ -102,6 +114,18 @@ export type PersonalFigures = {
 
 export type PersonalBonusLine = { enonce: string; statut: BonusStatut; points: number; preuve: string | null };
 
+/** Un match de la nuit vu par le joueur, pronostiqué ou non. */
+export type PersonalMatch = {
+  matchId: string;
+  score: string;
+  /** Prono + paris de ce match. */
+  points: number;
+  prono: PronoFact | null;
+  paris: PersonalBonusLine[];
+  /** Résultat et fait marquant en une phrase, pour un match sans prono. */
+  resume: string;
+};
+
 export type PersonalEdition = {
   userId: string;
   scenario: Scenario;
@@ -110,7 +134,9 @@ export type PersonalEdition = {
   detail: {
     pronos: PronoFact[];
     bonus: PersonalBonusLine[];
-    bonusCompetition: { label: string; points: number }[];
+    bonusCompetition: CompetitionBonusFact[];
+    /** Tous les matchs de la nuit (à partir de 2) ; absent des anciennes éditions. */
+    matchs?: PersonalMatch[];
   };
   /** Le joueur apparaît dans « La nuit de la ligue ». */
   citeDansLaLigue: boolean;

@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
-import type { PersonalBonusLine, PersonalEdition } from "@/lib/nightJournal/content";
+import type { PersonalBonusLine, PersonalEdition, PersonalMatch } from "@/lib/nightJournal/content";
+import { formatMultiplier } from "@/lib/scoring/xmasCombo";
 import type { PronoFact } from "@/lib/nightJournal/types";
 import { paragraphs } from "./types";
 import s from "./NightJournal.module.css";
@@ -17,6 +18,8 @@ function Arrow({ up }: { up: boolean }) {
     </svg>
   );
 }
+
+const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
 function plural(n: number, one: string, many: string): string {
   return n > 1 ? many : one;
@@ -129,6 +132,72 @@ function BonusLine({ b }: { b: PersonalBonusLine }) {
   );
 }
 
+function pronoPhrase(p: PronoFact): string {
+  const prevu = p.ecartPrevu !== null ? ` de ${p.ecartPrevu}` : "";
+  if (!p.calcule) return `Ton prono : ${p.choix}${prevu}. En attente.`;
+  const reel = p.ecartReel !== null && p.ecartPrevu !== null && !p.ecartExact ? `, écart réel ${p.ecartReel}` : "";
+  return `Ton prono : ${p.choix}${prevu}. ${pronoVerdict(p)}${reel}.`;
+}
+
+function MatchLine({ m }: { m: PersonalMatch }) {
+  const joue = m.prono !== null || m.paris.length > 0;
+  return (
+    <li className={s.prono}>
+      <span className={s.matchHead}>
+        <span className={s.pronoMatch}>{m.score}</span>
+        {joue ? <b className={m.points > 0 ? s.matchPts : s.matchZero}>{signed(m.points)}</b> : <span className={s.matchZero}>pas de prono</span>}
+      </span>
+      {m.prono ? (
+        <span className={s.pronoDetail}>
+          {pronoPhrase(m.prono)}
+          {m.prono.calcule ? <b> {signed(m.prono.pointsTotal)}</b> : null}
+        </span>
+      ) : (
+        <span className={s.pronoDetail}>{m.resume}</span>
+      )}
+      {m.paris.map((b, i) => (
+        <span key={i} className={s.pronoDetail}>
+          Pari « {b.enonce} » : <span className={b.statut === "réussi" ? s.up : undefined}>{b.statut}</span>
+          {b.preuve ? `. ${b.preuve.replace(/\.\s*$/, "")}` : ""}.{b.statut !== "en attente" ? <b> {signed(b.points)}</b> : null}
+        </span>
+      ))}
+    </li>
+  );
+}
+
+/** Tous les matchs de la nuit, puis le bonus de compétition et le total. */
+function MatchByMatch({ me, matchs }: { me: PersonalEdition; matchs: PersonalMatch[] }) {
+  return (
+    <div className={s.detail}>
+      <h3 className={s.detailTitle}>Ta nuit, match par match</h3>
+      <ul className={s.pronoList}>
+        {matchs.map((m) => (
+          <MatchLine key={m.matchId} m={m} />
+        ))}
+        {me.detail.bonusCompetition.map((b) => (
+          <li key={b.label} className={s.prono}>
+            <span className={s.matchHead}>
+              <span className={s.pronoMatch}>{b.label}</span>
+              <b className={s.matchPts}>{signed(b.points)}</b>
+            </span>
+            {b.detail ? (
+              <span className={s.pronoDetail}>
+                {b.detail.bonsVainqueurs} bons vainqueurs : {b.detail.pointsDesPronos} pts de pronos, {formatMultiplier(b.detail.multiplicateur)}
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {matchs.some((m) => m.prono || m.paris.length > 0) || me.detail.bonusCompetition.length > 0 ? (
+        <p className={s.nightTotal}>
+          <span>Total de ta nuit</span>
+          <b>{signed(me.chiffres.pointsNuit)}</b>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function Detail({ me }: { me: PersonalEdition }) {
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -215,7 +284,7 @@ export function MyNight({ me, onOpenLeague }: { me: PersonalEdition; onOpenLeagu
           {t}
         </p>
       ))}
-      <Detail me={me} />
+      {me.detail.matchs?.length ? <MatchByMatch me={me} matchs={me.detail.matchs} /> : <Detail me={me} />}
       {editorial.chute ? <p className={s.closing}>{editorial.chute}</p> : null}
       {me.citeDansLaLigue ? (
         <p className={s.invite}>

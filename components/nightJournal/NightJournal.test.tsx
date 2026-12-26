@@ -5,6 +5,7 @@ import { SAMPLE_NIGHTS, sampleInput, sampleNightJournalView, sampleProfiles } fr
 import type { NightJournalView, PersonalEdition } from "@/lib/nightJournal/content";
 import type { PronoFact } from "@/lib/nightJournal/types";
 import { NightJournalPopup } from "./NightJournalPopup";
+import { splitMentions } from "./types";
 
 afterEach(cleanup);
 
@@ -17,7 +18,9 @@ function viewFor(scenario?: string, night: string = NIGHT): NightJournalView {
 }
 
 function withMe(view: NightJournalView, patch: (me: PersonalEdition) => PersonalEdition): NightJournalView {
-  return { ...view, me: patch(structuredClone(view.me!)) };
+  const me = structuredClone(view.me!);
+  delete me.detail.matchs; // rendu des éditions antérieures au 26/12/2026
+  return { ...view, me: patch(me) };
 }
 
 function prono(i: number, ok: boolean): PronoFact {
@@ -200,7 +203,58 @@ describe("Ma nuit : cas de rendu", () => {
   });
 });
 
+describe("Ma nuit, match par match", () => {
+  it("liste chaque match, joué ou non, le combo et le total", () => {
+    const view = withMe(viewFor(), (me) => ({
+      ...me,
+      chiffres: { ...me.chiffres, pointsNuit: 30 },
+      detail: {
+        pronos: [], bonus: [],
+        bonusCompetition: [{ label: "Combo de Noël", points: 10, detail: { pointsDesPronos: 20, bonsVainqueurs: 4, multiplicateur: 1.5 } }],
+        matchs: [
+          { matchId: "m1", score: "AAA 100–91 BBB", points: 20, prono: prono(1, true), paris: [{ enonce: "LeBron à 25 points", statut: "réussi", points: 17, preuve: "27 points." }], resume: "x" },
+          { matchId: "m2", score: "CCC 100–54 DDD", points: 0, prono: null, paris: [], resume: "Vainqueur : CCC, de 46 points." },
+        ],
+      },
+    }));
+    open(view);
+    expect(screen.getByText("Ta nuit, match par match")).toBeTruthy();
+    expect(screen.getByText("AAA 100–91 BBB")).toBeTruthy();
+    expect(screen.getByText("pas de prono")).toBeTruthy();
+    expect(screen.getByText("Vainqueur : CCC, de 46 points.")).toBeTruthy();
+    expect(screen.getByText(/4 bons vainqueurs : 20 pts de pronos, x1,5/)).toBeTruthy();
+    expect(screen.getByText("Total de ta nuit").parentElement!.textContent).toBe("Total de ta nuit+30");
+  });
+});
+
+describe("pseudos mis en valeur", () => {
+  it("seulement les mentions connues, la plus longue d'abord", () => {
+    const n = { a: "So", b: "So Long", c: "Nico" };
+    const hits = (t: string) => splitMentions(t, n).filter((p) => p.mention).map((p) => p.text);
+    expect(hits("So, @So Long et @So. @Nicolas non, Nico non plus, @Nico oui")).toEqual(["@So Long", "@So", "@Nico"]);
+    expect(splitMentions("a @So b", n).map((p) => p.text).join("")).toBe("a @So b");
+  });
+});
+
 describe("La nuit de la ligue et liste complète", () => {
+  it("combo détaillé, et récits de match après le podium", () => {
+    const base = viewFor();
+    const [first] = base.content.league.sections;
+    const [id, pseudo] = Object.entries(names(NIGHT))[0];
+    const sections = [
+      { ...first, id: "match_1", categorie: "le_match" as const, surtitre: "SCORE DU MATCH", hidden: false },
+      { ...first, id: "le_combo", categorie: "le_combo" as const, surtitre: "LE COMBO", hidden: false, combo: { regle: "La règle.", exemple: null, paliers: [{ bonsVainqueurs: 5, multiplicateur: 2, joueurs: 0 }], lignes: [{ userId: id, pointsDesPronos: 47, multiplicateur: 1.5, points: 24 }, { userId: null, pointsDesPronos: 32, multiplicateur: 1.25, points: 8 }] } },
+    ];
+    open({ ...base, content: { ...base.content, league: { ...base.content.league, sections } } });
+    fireEvent.click(screen.getByRole("tab", { name: "La nuit de la ligue" }));
+    const rows = within(screen.getByRole("list", { name: "Joueurs récompensés" })).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual([`${pseudo}47 pts, x1,5+24`, "un joueur discret32 pts, x1,25+8"]);
+    expect(screen.getByText("personne")).toBeTruthy();
+    const podium = screen.getByText("Le podium de la nuit");
+    expect(podium.compareDocumentPosition(screen.getByText("LE COMBO")) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(podium.compareDocumentPosition(screen.getByText("SCORE DU MATCH")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("affiche signature, rubriques, podium et mot de Mathieu signé", () => {
     const base = viewFor();
     const view = { ...base, content: { ...base.content, league: { ...base.content.league, motDeMathieu: "Bravo à tous." } } };
