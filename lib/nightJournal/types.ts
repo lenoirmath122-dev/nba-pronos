@@ -76,7 +76,10 @@ export type NightBet = {
   subjectInMatch?: boolean | null;
 };
 
-export type NightCompetitionBonus = { playerId: string; label: string; pointsAwarded: number };
+/** D'où vient un bonus de compétition (combo : multiplicateur sur les points des pronos). */
+export type ComboDetail = { pointsDesPronos: number; bonsVainqueurs: number; multiplicateur: number };
+export type CompetitionBonusFact = { label: string; points: number; detail?: ComboDetail };
+export type NightCompetitionBonus = { playerId: string; label: string; pointsAwarded: number; detail?: ComboDetail };
 
 /** Ligne de classement. Les trois champs de départage sont ceux du classement de
  *  l'appli (lib/scoring/ranking.ts : bons vainqueurs, écarts exacts, bracket) ;
@@ -118,6 +121,8 @@ export type Scenario =
   | "nuit_mitigee";
 
 export type PronoFact = {
+  /** Absent des éditions antérieures au 26/12/2026. */
+  matchId?: string;
   match: string; // "PHI 111–108 DAL"
   choix: string;
   ecartPrevu: number | null;
@@ -149,7 +154,7 @@ export type PlayerNight = {
   points: number;
   pronos: PronoFact[];
   bonus: BonusFact[];
-  bonusCompetition: { label: string; points: number }[];
+  bonusCompetition: CompetitionBonusFact[];
   rang: { rang: number; exAequo: boolean; total: number } | null;
   rangAvant: number | null;
   /** Places gagnées (+) ou perdues (−), calculé ici ; null au premier classement. */

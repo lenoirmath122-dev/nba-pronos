@@ -302,15 +302,17 @@ export function createNightJournalWriter(options: WriterOptions = {}): NightJour
           warn(log, "journal_texte_refuse", `rubrique ${base.id} absente de la sortie`);
         } else log.fallbacks += 1;
       }
-      // Sections verrouillées : reprises telles quelles, à leur ancienne place.
-      // Grande nuit : les matchs d'abord, dans l'ordre chronologique, puis les rubriques dans l'ordre du modèle.
-      const rank = (s: LeagueSection) => (s.categorie === "le_match" ? sections.findIndex((x) => x.id === s.id) : sections.length);
+      // Le combo d'abord, les rubriques dans l'ordre du modèle, les matchs à la fin dans l'ordre chronologique.
+      const rank = (s: LeagueSection) => (s.categorie === "le_combo" ? -1 : s.categorie === "le_match" ? 1 + sections.findIndex((x) => x.id === s.id) : 0);
       const merged = [...generated].sort((a, b) => rank(a) - rank(b));
+      // Sections verrouillées : textes repris tels quels, à leur ancienne place (combo et matchs gardent
+      // la leur) ; le tableau du combo est un calcul, il est rafraîchi.
       for (const l of lockedSections) {
         const at = Math.min(existing!.sections.indexOf(l), merged.length);
-        merged.splice(at, 0, l);
+        const combo = bySection.get(l.id)?.combo;
+        merged.splice(at, 0, combo ? { ...l, combo } : l);
       }
-      article.sections = merged;
+      article.sections = merged.sort((a, b) => rank(a) - rank(b));
 
       // Champs d'en-tête verrouillés + mot de Mathieu : conservés tels quels.
       if (existing) {

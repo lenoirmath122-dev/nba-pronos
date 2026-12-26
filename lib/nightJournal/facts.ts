@@ -123,6 +123,7 @@ export function computeNightFacts(input: NightInput): NightFacts {
     const pts = p.pointsAwarded ?? 0;
     row.points += pts;
     row.pronos.push({
+      matchId: m.id,
       match: matchLabel(m),
       choix: p.predictedWinner,
       ecartPrevu: p.predictedMargin,
@@ -155,7 +156,7 @@ export function computeNightFacts(input: NightInput): NightFacts {
     const row = per.get(c.playerId);
     if (!row) continue;
     row.points += c.pointsAwarded;
-    row.bonusCompetition.push({ label: c.label, points: c.pointsAwarded });
+    row.bonusCompetition.push({ label: c.label, points: c.pointsAwarded, ...(c.detail ? { detail: c.detail } : {}) });
   }
 
   // Classement avant / après (joueurs éligibles seulement)
