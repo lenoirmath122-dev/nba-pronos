@@ -39,11 +39,13 @@ export const CATEGORIE_LABELS: Record<Categorie, string> = {
   zone_maino: "Zone Maïno",
   le_troupeau: "Le troupeau",
   le_devin_de_l_ecart: "Le devin de l'écart",
+  le_combo: "Le combo",
+  le_match: "Le match",
 };
 
 // ── « La nuit de la ligue » ──────────────────────────────────────────────────
 export type LeagueSection = {
-  /** Stable d'une régénération à l'autre (= categorie, une rubrique par catégorie). */
+  /** Stable d'une régénération à l'autre (= categorie, ou `match_1`, `match_2`… pour `le_match`). */
   id: string;
   categorie: Categorie;
   surtitre: string;

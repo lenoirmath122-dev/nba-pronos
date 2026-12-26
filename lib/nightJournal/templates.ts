@@ -150,6 +150,28 @@ export function rubriqueTemplate(r: Rubrique, facts: NightFacts): Texte {
           .join(" ; "),
         chute: "Le nombre ne fait pas toujours raison.",
       };
+    case "le_combo":
+      return {
+        titre: f.nom,
+        chapeau: `${f.nom} : ${pts(f.pointsDistribues)} distribués.`,
+        intro: `${f.joueursRecompenses} joueur${f.joueursRecompenses > 1 ? "s" : ""} récompensé${f.joueursRecompenses > 1 ? "s" : ""}.${(f.meilleurs as { joueur: string; pointsDuCombo: number }[]).map((x) => ` ${nom(x.joueur)} : ${pts(x.pointsDuCombo)}.`).join("")}`,
+        chute: "Des points en plus de ceux des pronos.",
+      };
+    case "le_match": {
+      const lines = f.feuilleDeMatchNba as { joueur: string; points: number; rebonds: number; passes: number }[];
+      const paris = f.paris as { joueur: string; enonce: string; statut: string }[];
+      const vote = f.voteDeLaLigue as { choix: { abbr: string; n: number }[]; sur: number };
+      return {
+        titre: f.score,
+        chapeau: `Victoire : ${f.vainqueur}, ${pts(f.ecart)} d'écart`,
+        intro: [
+          `${f.score}${f.prolongation ? " après prolongation" : ""}.`,
+          ...[...lines].sort((a, b) => b.points - a.points).slice(0, 2).map((l) => `${l.joueur} : ${l.points} points, ${l.rebonds} rebonds, ${l.passes} passes.`),
+          ...paris.map((p) => `${nom(p.joueur)} avait parié « ${p.enonce} » : ${p.statut}.`),
+        ].join(" "),
+        chute: vote.sur ? `Le vote de la ligue : ${vote.choix.map((c) => `${c.n} sur ${vote.sur} pour ${c.abbr}`).join(", ")}.` : "",
+      };
+    }
     case "le_devin_de_l_ecart":
       return {
         titre: "Le devin de l'écart",

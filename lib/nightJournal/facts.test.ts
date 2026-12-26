@@ -165,7 +165,9 @@ describe("cas particuliers", () => {
     expect(facts.collectif.matchs).toHaveLength(5);
     expect(facts.joueurs.a.points).toBe(15);
     expect(facts.joueurs.a.bonsVainqueurs).toEqual({ bons: 5, total: 5 });
-    expect(facts.rubriques.length).toBeLessThanOrEqual(5);
+    // Grande nuit (3 matchs et plus) : un récit par match, puis 7 rubriques au plus.
+    expect(facts.rubriques.slice(0, 5).map((r) => r.id)).toEqual(["match_1", "match_2", "match_3", "match_4", "match_5"]);
+    expect(facts.rubriques.filter((r) => r.categorie !== "le_match").length).toBeLessThanOrEqual(7);
     expect(facts.bloque).toBe(false);
   });
 });

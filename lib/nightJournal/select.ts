@@ -9,6 +9,10 @@ import type { BonusFact, Categorie, EditionMemory, NightFacts, PlayerNight, Rubr
 
 export const MAX_RUBRIQUES = 5;
 export const MAX_CITATIONS = 2;
+/** Grande nuit : à partir de ce nombre de matchs, un récit par match et plus de rubriques. */
+export const BIG_NIGHT_MATCHES = 3;
+export const MAX_RUBRIQUES_BIG = 7;
+export const isBigNight = (matchCount: number): boolean => matchCount >= BIG_NIGHT_MATCHES;
 export const MEMORY_SIZE = 7;
 const CATEGORY_PENALTY = 15;
 const PLAYER_PENALTY = 10;
@@ -16,12 +20,14 @@ const PLAYER_PENALTY = 10;
 /** Ordre éditorial et score de base. */
 const BASE: Record<Categorie, number> = {
   mvp_de_la_nuit: 100,
+  le_combo: 90,
   coup_de_genie: 80,
   salle_des_brancards: 75,
   le_presque: 70,
   zone_maino: 60,
   le_devin_de_l_ecart: 55,
   le_troupeau: 50,
+  le_match: 0, // hors classement : ajoutées par matchRubriques
 };
 
 export type NearMiss = { kind: "egalite_periode" | "seuil"; detail: string; manque: number };
@@ -55,7 +61,29 @@ function candidates(facts: NightFacts): Candidate[] {
   let mvpIds: string[] = [];
   if (top && top.points > 0 && top.mentionnable) {
     mvpIds = byPoints.filter((p) => p.points === top.points && p.mentionnable).map((p) => p.id);
-    push("mvp_de_la_nuit", mvpIds, { pointsNuit: top.points, pronos: top.pronos, bonus: top.bonus, rang: top.rang });
+    push("mvp_de_la_nuit", mvpIds, { pointsNuit: top.points, pronos: top.pronos, bonus: top.bonus, bonusCompetition: top.bonusCompetition, rang: top.rang });
+  }
+
+  // Bonus de compétition (combo de Noël) : les plus gros gains, à part des points des pronos
+  const combo = rows.filter((p) => p.bonusCompetition.length);
+  if (combo.length) {
+    const gain = (p: PlayerNight) => p.bonusCompetition.reduce((s, b) => s + b.points, 0);
+    const best = combo.filter((p) => p.mentionnable).sort((a, b) => gain(b) - gain(a)).slice(0, 3);
+    const nom = combo[0].bonusCompetition[0].label;
+    out.push({
+      base: BASE.le_combo,
+      rubrique: {
+        categorie: "le_combo",
+        surtitre: nom,
+        joueurs: best.map((p) => p.id),
+        faits: {
+          nom,
+          joueursRecompenses: combo.length,
+          pointsDistribues: combo.reduce((s, p) => s + gain(p), 0),
+          meilleurs: best.map((p) => ({ joueur: p.id, pointsDuCombo: gain(p), bonsVainqueurs: p.bonsVainqueurs })),
+        },
+      },
+    });
   }
 
   // Coup de génie : plus gros bonus réussi d'un autre joueur (>= 9 points)
@@ -132,15 +160,75 @@ export function selectRubriques(facts: NightFacts, memory: EditionMemory[] = [])
   const ranked = candidates(facts)
     .map((c) => ({ c, score: adjustedScore(c, memory) }))
     .sort((a, b) => b.score - a.score || b.c.base - a.c.base);
+  const max = isBigNight(facts.collectif.matchs.length) ? MAX_RUBRIQUES_BIG : MAX_RUBRIQUES;
   const cited = new Map<string, number>();
   const chosen: Candidate[] = [];
   for (const { c } of ranked) {
-    if (chosen.length >= MAX_RUBRIQUES) break;
+    if (chosen.length >= max) break;
     if (c.rubrique.joueurs.some((id) => (cited.get(id) ?? 0) >= MAX_CITATIONS)) continue;
     for (const id of c.rubrique.joueurs) cited.set(id, (cited.get(id) ?? 0) + 1);
     chosen.push(c);
   }
   return chosen.sort((a, b) => b.base - a.base).map((c) => c.rubrique);
+}
+
+/**
+ * Grande nuit : une rubrique par match (ordre chronologique), avec la feuille de
+ * match NBA, le vote de la ligue et 2 paris au plus. Un pari déjà raconté dans
+ * `others` n'est pas repris ; les joueurs les moins cités passent d'abord.
+ */
+export function matchRubriques(facts: NightFacts, others: Rubrique[]): Rubrique[] {
+  const { matchs } = facts.collectif;
+  if (!isBigNight(matchs.length)) return [];
+  const betKey = (id: string, enonce: string) => `${id}|${enonce}`;
+  const told = new Set(
+    others.flatMap((r) => {
+      const enonce = (r.faits.bonus as { enonce?: string } | undefined)?.enonce;
+      return enonce && r.joueurs[0] ? [betKey(r.joueurs[0], enonce)] : [];
+    }),
+  );
+  const cited = new Map<string, number>();
+  const cite = (id: string) => cited.set(id, (cited.get(id) ?? 0) + 1);
+  others.forEach((r) => r.joueurs.forEach(cite));
+  const named = Object.values(facts.joueurs).filter((p) => p.mentionnable);
+
+  return matchs.map((m, i) => {
+    const bets = named
+      .flatMap((p) => p.bonus.filter((b) => b.matchId === m.id && !b.horsMatch).map((b) => ({ id: p.id, b })))
+      .filter((x) => !told.has(betKey(x.id, x.b.enonce)));
+    const least = (a: { id: string }, b: { id: string }) => (cited.get(a.id) ?? 0) - (cited.get(b.id) ?? 0);
+    const won = bets.filter((x) => x.b.statut === "réussi").sort((a, b) => least(a, b) || b.b.points - a.b.points)[0];
+    if (won) cite(won.id);
+    const lost = bets
+      .filter((x) => x.b.statut === "raté" && x.id !== won?.id)
+      .sort((a, b) => least(a, b) || Number(!nearMiss(a.b)) - Number(!nearMiss(b.b)))[0];
+    if (lost) cite(lost.id);
+    const paris = [won, lost].filter((x) => x !== undefined);
+    // Le dernier panier ne se raconte que s'il a pu décider du match.
+    const last = m.stats?.dernierPanier;
+    const winnerAbbr = m.vainqueurAbbr;
+    const decisif = last && last.equipe === winnerAbbr && m.ecart <= 3 ? last.joueur : null;
+    return {
+      id: `match_${i + 1}`,
+      categorie: "le_match" as const,
+      surtitre: m.score,
+      joueurs: [...new Set(paris.map((x) => x.id))],
+      faits: {
+        score: m.score,
+        vainqueur: m.vainqueur,
+        perdant: m.perdant,
+        ecart: m.ecart,
+        prolongation: m.prolongation,
+        quartTemps: m.quarts,
+        scoreMiTemps: m.miTemps,
+        scoreApresTroisQuarts: m.apresTroisQuarts,
+        feuilleDeMatchNba: m.stats?.meilleurs ?? [],
+        ...(decisif ? { dernierPanierDuMatch: decisif, auBuzzer: m.stats!.buzzerBeater } : {}),
+        voteDeLaLigue: { choix: m.choixVainqueur, sur: m.pronostiqueurs },
+        paris: paris.map(({ id, b }) => ({ joueur: id, enonce: b.enonce, statut: b.statut, points: b.points, preuve: b.preuve })),
+      },
+    };
+  });
 }
 
 export function buildBilan(facts: NightFacts): Bilan {

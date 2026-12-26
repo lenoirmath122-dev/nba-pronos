@@ -38,9 +38,9 @@ export function templateLeagueArticle(facts: NightJournalFacts): LeagueArticle {
     sections: facts.rubriques.map((r) => {
       const x = rubriqueTemplate(r, facts);
       return {
-        id: r.categorie,
+        id: r.id ?? r.categorie,
         categorie: r.categorie,
-        surtitre: CATEGORIE_LABELS[r.categorie],
+        surtitre: r.surtitre ?? CATEGORIE_LABELS[r.categorie],
         titre: t(x.chapeau),
         texte: t(x.intro),
         chute: t(x.chute),

@@ -4,7 +4,6 @@ import { JOURNAL_DAILY_COST_CAP_USD, estimateCostUsd, estimateWorstCaseCostUsd, 
 import { withRetries } from "@/lib/ai/retry";
 import { templateLeagueArticle, templatePersonalEditorial, tokenizeLabels } from "../compose";
 import {
-  CATEGORIE_LABELS,
   type EditorialMemory,
   type LeagueArticle,
   type LeagueHeadField,
@@ -15,12 +14,13 @@ import {
 } from "../content";
 import type { NightJournalFacts, NightWarning } from "../types";
 import { buildCodeBook, buildLeaguePacket, buildPersonalPacket, decodeCodes, leagueVisible, numbersOf, type CodeBook } from "./anonymize";
-import { checkText, type CheckContext } from "./checks";
+import { MATCH_SMALL_NUMBERS, checkText, type CheckContext } from "./checks";
 import {
   LEAGUE_JSON_SCHEMA,
   PERSONAL_JSON_SCHEMA,
   PROMPT_VERSION,
   SYSTEM_LIGUE,
+  SYSTEM_LIGUE_GRANDE_NUIT,
   SYSTEM_PERSO,
   leagueOutputSchema,
   personalOutputSchema,
@@ -58,6 +58,9 @@ export type WriterOptions = {
 
 // 4000 tronquait l'article de la ligue (5 rubriques) au premier essai réel du 18/12/2026.
 const LEAGUE_MAX_TOKENS = 10_000;
+// Grande nuit (un récit par match + 7 rubriques) : article deux à trois fois plus long.
+const LEAGUE_BIG_MAX_TOKENS = 20_000;
+const LEAGUE_BIG_TIMEOUT_MS = 75_000; // 2 essais + les perso tiennent dans maxDuration (300 s)
 // 6000 tronquait des lots de 7 joueurs (≈ 700 jetons par joueur) au même essai.
 const PERSO_MAX_TOKENS = 12_000;
 const RUN_DEADLINE_MS = 150_000;
@@ -118,6 +121,7 @@ export function createNightJournalWriter(options: WriterOptions = {}): NightJour
     maxTokens: number,
     jsonSchema: Record<string, unknown>,
     schema: z.ZodType<T>,
+    callTimeoutMs: number = timeoutMs,
   ): Promise<CallOutcome<T>> {
     const worst = estimateWorstCaseCostUsd(provider.model, system.length + user.length, maxTokens);
     try {
@@ -135,7 +139,7 @@ export function createNightJournalWriter(options: WriterOptions = {}): NightJour
             return { data: null, reason: `plafond quotidien atteint (${cap} $)`, retriable: false };
           }
           const t0 = now();
-          const res = await provider.complete({ system, user, maxTokens, jsonSchema, timeoutMs });
+          const res = await provider.complete({ system, user, maxTokens, jsonSchema, timeoutMs: callTimeoutMs });
           const latency = Math.max(0, now() - t0);
           log.calls += 1;
 
@@ -221,18 +225,25 @@ export function createNightJournalWriter(options: WriterOptions = {}): NightJour
       const lockedSections = existing?.sections.filter((s) => s.locked) ?? [];
       const lockedHead = new Set(existing?.lockedFields ?? []);
       const book = buildCodeBook(facts);
-      const { packet, allowedCodes } = buildLeaguePacket(facts, memory, book, lockedSections.map((s) => s.categorie));
+      const { packet, allowedCodes } = buildLeaguePacket(facts, memory, book, lockedSections.map((s) => s.id));
       const packetNoMemory = { ...packet, deja_publie: [] };
       const allowedNumbers = numbersOf(packetNoMemory);
       const visible = leagueVisible(facts);
       const forbiddenLabels = Object.values(facts.joueurs).filter((p) => !visible.has(p.id)).map((p) => p.label);
 
       const sections = fallback.sections;
-      const call = await callJson(log, "journalLigue", SYSTEM_LIGUE, `PAQUET DE FAITS\n${JSON.stringify(packet)}`, LEAGUE_MAX_TOKENS, LEAGUE_JSON_SCHEMA as unknown as Record<string, unknown>, leagueOutputSchema);
+      const big = facts.rubriques.some((r) => r.categorie === "le_match");
+      // Récit d'un match : seuls les chiffres de CE match sont permis (pas ceux du match d'à côté).
+      const numbersById = new Map(
+        facts.rubriques
+          .filter((r) => r.categorie === "le_match")
+          .map((r) => [r.id!, new Set([...numbersOf(r.faits), ...MATCH_SMALL_NUMBERS, facts.collectif.matchs.length])] as const),
+      );
+      const call = await callJson(log, "journalLigue", big ? SYSTEM_LIGUE_GRANDE_NUIT : SYSTEM_LIGUE, `PAQUET DE FAITS\n${JSON.stringify(packet)}`, big ? LEAGUE_BIG_MAX_TOKENS : LEAGUE_MAX_TOKENS, LEAGUE_JSON_SCHEMA as unknown as Record<string, unknown>, leagueOutputSchema, big ? Math.max(timeoutMs, LEAGUE_BIG_TIMEOUT_MS) : timeoutMs);
 
-      const ctxFor = (codes: ReadonlySet<string>): CheckContext => ({ allowedNumbers, allowedCodes: codes, forbiddenLabels, dateParution: facts.dateParution });
-      const ok = (text: string, field: Parameters<typeof checkText>[1], codes: ReadonlySet<string>, what: string) => {
-        const issues = checkText(text, field, ctxFor(codes));
+      const ctxFor = (codes: ReadonlySet<string>, numbers: ReadonlySet<number>): CheckContext => ({ allowedNumbers: numbers, allowedCodes: codes, forbiddenLabels, dateParution: facts.dateParution });
+      const ok = (text: string, field: Parameters<typeof checkText>[1], codes: ReadonlySet<string>, what: string, numbers: ReadonlySet<number> = allowedNumbers) => {
+        const issues = checkText(text, field, ctxFor(codes, numbers));
         if (issues.length) {
           log.fallbacks += 1;
           warn(log, "journal_texte_refuse", `${what} : ${issues.join(" ; ")}`);
@@ -265,33 +276,36 @@ export function createNightJournalWriter(options: WriterOptions = {}): NightJour
       }
 
       // Sections : l'ordre du modèle, repli par rubrique, verrouillées conservées.
-      const bySection = new Map(sections.map((s) => [s.categorie, s] as const));
+      const bySection = new Map(sections.map((s) => [s.id, s] as const));
       const used = new Set<string>();
       const generated: LeagueSection[] = [];
       for (const r of call.data?.rubriques ?? []) {
-        const base = bySection.get(r.categorie as LeagueSection["categorie"]);
-        if (!base || used.has(r.categorie) || lockedSections.some((l) => l.categorie === base.categorie)) {
+        const base = bySection.get(r.categorie);
+        if (!base || used.has(r.categorie) || lockedSections.some((l) => l.id === base.id)) {
           warn(log, "journal_rubrique_ignoree", `rubrique « ${r.categorie} » inconnue, doublon ou verrouillée`);
           continue;
         }
         used.add(r.categorie);
         const codes = new Set(base.featuredUserIds.filter((id) => visible.has(id)).map((id) => book.codeOf.get(id)!));
-        const good = ok(r.titre, "titre", codes, `rubrique ${r.categorie}/titre`) && ok(r.texte, "texte", codes, `rubrique ${r.categorie}/texte`) && ok(r.chute, "chute", codes, `rubrique ${r.categorie}/chute`);
+        const numbers = numbersById.get(base.id) ?? allowedNumbers;
+        const good = ok(r.titre, "titre", codes, `rubrique ${r.categorie}/titre`, numbers) && ok(r.texte, "texte", codes, `rubrique ${r.categorie}/texte`, numbers) && ok(r.chute, "chute", codes, `rubrique ${r.categorie}/chute`, numbers);
         if (good) {
           aiUnits += 1;
-          generated.push({ ...base, surtitre: CATEGORIE_LABELS[base.categorie], titre: tk(r.titre), texte: tk(r.texte), chute: tk(r.chute), source: "ai" });
+          generated.push({ ...base, titre: tk(r.titre), texte: tk(r.texte), chute: tk(r.chute), source: "ai" });
         } else generated.push(base);
       }
       for (const base of sections) {
-        if (used.has(base.categorie) || lockedSections.some((l) => l.categorie === base.categorie)) continue;
+        if (used.has(base.id) || lockedSections.some((l) => l.id === base.id)) continue;
         generated.push(base);
         if (call.data) {
           log.fallbacks += 1;
-          warn(log, "journal_texte_refuse", `rubrique ${base.categorie} absente de la sortie`);
+          warn(log, "journal_texte_refuse", `rubrique ${base.id} absente de la sortie`);
         } else log.fallbacks += 1;
       }
       // Sections verrouillées : reprises telles quelles, à leur ancienne place.
-      const merged = [...generated];
+      // Grande nuit : les matchs d'abord, dans l'ordre chronologique, puis les rubriques dans l'ordre du modèle.
+      const rank = (s: LeagueSection) => (s.categorie === "le_match" ? sections.findIndex((x) => x.id === s.id) : sections.length);
+      const merged = [...generated].sort((a, b) => rank(a) - rank(b));
       for (const l of lockedSections) {
         const at = Math.min(existing!.sections.indexOf(l), merged.length);
         merged.splice(at, 0, l);

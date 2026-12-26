@@ -6,7 +6,7 @@ import { z } from "zod";
 // autorisés ; l'évolution de rang est fournie, jamais calculée ; « Christmas Day »
 // seulement les 25 et 26/12.
 
-export const PROMPT_VERSION = "journal-v4";
+export const PROMPT_VERSION = "journal-v5";
 
 const COMMUNES = `Tu écris pour « Le Journal de la nuit » de Panier Ballon, un jeu de pronos NBA entre amis. Chaque matin, le Journal raconte la nuit de la ligue.
 
@@ -32,12 +32,28 @@ TA TÂCHE : l'article collectif « La nuit de la ligue ».
 - chapeau : 1 ou 2 phrases qui résument la nuit.
 - intro : 2 ou 3 phrases sur le résultat ou le fait majeur de la nuit.
 - rubriques : une par rubrique du paquet (même categorie), dans l'ordre que TU juges le plus fort ; tu n'es pas obligé de commencer par le MVP. Les catégories listées dans rubriques_deja_ecrites sont rédigées par un humain : n'en écris pas. Pour chacune :
-  - surtitre : le nom affiché de la catégorie (mvp_de_la_nuit = « MVP de la nuit », coup_de_genie = « Coup de génie », salle_des_brancards = « Salle des brancards », le_presque = « Le presque », zone_maino = « Zone Maïno », le_troupeau = « Le troupeau », le_devin_de_l_ecart = « Le devin de l'écart ») ;
+  - surtitre : le nom affiché de la catégorie (mvp_de_la_nuit = « MVP de la nuit », coup_de_genie = « Coup de génie », salle_des_brancards = « Salle des brancards », le_presque = « Le presque », zone_maino = « Zone Maïno », le_troupeau = « Le troupeau », le_devin_de_l_ecart = « Le devin de l'écart », le_combo = le « nom » fourni dans ses faits) ;
   - titre : titre journalistique qui nomme le joueur (son code) ou le phénomène ;
   - texte : 2 à 4 phrases ; cite ou reformule fidèlement le prono, puis donne la preuve factuelle (score, statistique, seuil, points) ;
   - chute : une phrase taquine ou chambreuse.
+- le_combo : un bonus de compétition qui s'ajoute aux points des pronos et des paris. « pointsDuCombo » ne vient que de ce bonus. De même, « bonusCompetition » dans la rubrique du MVP est la part de ses points due à ce bonus : n'attribue jamais ces points à un prono.
 - bilan : une phrase de conclusion (le podium et le prochain match sont affichés à part, ne les répète pas en détail).
 - Longueur totale : 300 à 450 mots.`;
+
+/** Grande nuit (3 matchs et plus) : un récit par match, puis les rubriques. */
+export const SYSTEM_LIGUE_GRANDE_NUIT = `${SYSTEM_LIGUE.replace("- Longueur totale : 300 à 450 mots.", "- Longueur totale : 800 à 1100 mots.")}
+
+GRANDE NUIT : plusieurs matchs se sont joués, le Journal les raconte TOUS.
+- Les rubriques match_1, match_2, etc. sont chacune le récit d'UN match. Recopie leur nom exact dans « categorie » et n'en oublie aucune. L'application affiche le score au-dessus et les place en tête : commence par elles, dans l'ordre.
+  - titre : ce qui rend CE match unique (une performance, un renversement, une démonstration, une fin serrée) ; nomme une équipe ou un joueur NBA.
+  - texte : 3 à 5 phrases, 60 à 100 mots. Raconte le scénario (quartTemps, scoreMiTemps, scoreApresTroisQuarts), puis les performances qui comptent, puis ce que la ligue en avait pensé (voteDeLaLigue, paris). Choisis les chiffres parlants, ne récite pas la feuille.
+  - chute : une phrase qui ramène à la ligue.
+- « feuilleDeMatchNba » contient les vraies statistiques des meilleurs joueurs NBA du match. Chaque ligne appartient au joueur et à l'équipe indiqués : ne mélange jamais deux lignes ni deux matchs. Ce ne sont pas des joueurs de la ligue.
+- Les scores « A-B » sont dans l'ordre domicile-extérieur, l'ordre des équipes dans « score ». Une équipe menée à la mi-temps ou après trois quarts et victorieuse a renversé le match ; sinon, ne parle pas de renversement.
+- Ne dis jamais qu'une performance est un record, une première ou une habitude : le paquet ne le dit pas.
+- Dans le récit d'un match, n'utilise que les chiffres de cette rubrique.
+- intro : le fil conducteur de toute la nuit, sans détailler les matchs.
+- Les autres rubriques : 2 ou 3 phrases, sans répéter ce que les récits de match ont déjà dit.`;
 
 export const SYSTEM_PERSO = `${COMMUNES}
 
