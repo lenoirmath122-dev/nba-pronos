@@ -29,6 +29,14 @@ export function matchLabel(m: NightMatch): string {
   return `${m.home.abbr} ${m.homeScore ?? "?"}–${m.awayScore ?? "?"} ${m.away.abbr}`;
 }
 
+/** Score cumulé après `n` quart-temps, « 42-54 » (domicile-extérieur). */
+function scoreAfter(m: NightMatch, n: number): string | null {
+  const q = m.quarterScores;
+  if (!q || q.home.length < n || q.away.length < n) return null;
+  const sum = (xs: number[]) => xs.slice(0, n).reduce((a, b) => a + b, 0);
+  return `${sum(q.home)}-${sum(q.away)}`;
+}
+
 function margin(m: NightMatch): number | null {
   return m.homeScore == null || m.awayScore == null ? null : Math.abs(m.homeScore - m.awayScore);
 }
@@ -134,6 +142,7 @@ export function computeNightFacts(input: NightInput): NightFacts {
     const pts = b.pointsAwarded ?? 0;
     row.points += pts;
     row.bonus.push({
+      matchId: b.matchId!,
       enonce: b.description,
       statut: BONUS_STATUT[b.status] ?? "en attente",
       points: pts,
@@ -184,12 +193,16 @@ export function computeNightFacts(input: NightInput): NightFacts {
       id: m.id,
       score: matchLabel(m),
       vainqueur: (homeWins ? m.home : m.away).name,
+      vainqueurAbbr: (homeWins ? m.home : m.away).abbr,
       perdant: (homeWins ? m.away : m.home).name,
       ecart: margin(m) ?? 0,
       prolongation: m.wentToOt,
       quarts: m.quarterScores
         ? `${m.quarterScores.home.map((h, i) => `${h}-${m.quarterScores!.away[i]}`).join(", ")} (${m.home.abbr}-${m.away.abbr})`
         : null,
+      miTemps: scoreAfter(m, 2),
+      apresTroisQuarts: scoreAfter(m, 3),
+      stats: m.stats ?? null,
       choixVainqueur: [...counts].map(([abbr, n]) => ({ abbr, n })).sort((x, y) => y.n - x.n),
       pronostiqueurs: picks.length,
     };

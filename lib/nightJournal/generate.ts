@@ -310,8 +310,8 @@ async function writeEdition(args: {
 /** Le drapeau `hidden` des rubriques NON verrouillées n'est pas repris par le rédacteur : on le conserve ici. */
 function keepHidden(article: LeagueArticle, existing: LeagueArticle | null): LeagueArticle {
   if (!existing) return article;
-  const hiddenBefore = new Map(existing.sections.map((s) => [s.categorie, s.hidden]));
-  return { ...article, sections: article.sections.map((s) => (s.locked ? s : { ...s, hidden: hiddenBefore.get(s.categorie) ?? s.hidden })) };
+  const hiddenBefore = new Map(existing.sections.map((s) => [s.id, s.hidden]));
+  return { ...article, sections: article.sections.map((s) => (s.locked ? s : { ...s, hidden: hiddenBefore.get(s.id) ?? s.hidden })) };
 }
 
 function primaryActionOf(facts: NightJournalFacts): PrimaryAction {
