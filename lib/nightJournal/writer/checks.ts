@@ -28,6 +28,9 @@ export type CheckContext = {
   dateParution: string;
 };
 
+/** Petits nombres toujours permis dans le récit d'un match (« les deux équipes », « 4e quart-temps »). */
+export const MATCH_SMALL_NUMBERS = [1, 2, 3, 4] as const;
+
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Liste des problèmes du texte (vide = accepté). */

@@ -1,5 +1,5 @@
 // RLS du fil privé « Équipe Panier Ballon » (migration
-// 20261224090000_chat_direct_player_opens.sql) : un joueur actif ouvre SON fil,
+// 20261224095000_chat_direct_player_opens.sql) : un joueur actif ouvre SON fil,
 // personne d'autre ne le lit ni n'y écrit, les droits admin ne changent pas.
 
 import { type SupabaseClient } from "@supabase/supabase-js";
