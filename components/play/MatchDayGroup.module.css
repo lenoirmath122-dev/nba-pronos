@@ -2,17 +2,160 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+}
+
+.topline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+}
+
+.hint,
+.progress {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+}
+
+.progress {
+  font-variant-numeric: tabular-nums;
+}
+
+.progressDone {
+  color: var(--color-accent-rest);
 }
 
 .dayLabel {
   margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* Toujours une seule ligne : au-delà de la largeur, elle glisse au doigt. */
+.pills {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  list-style: none;
+}
+
+.pills::-webkit-scrollbar {
+  display: none;
+}
+
+.pills > li {
+  flex-shrink: 0;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap-target-min);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-inset);
+  color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pillDone {
   color: var(--color-text-primary);
 }
 
-.matches {
+.mark {
+  color: var(--color-accent-rest);
+}
+
+.pillVisible {
+  border-color: var(--color-accent-line);
+  background: var(--color-accent-soft);
+  color: var(--color-text-primary);
+}
+
+.pill:focus-visible,
+.arrow:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.arrow {
+  flex-shrink: 0;
+  min-width: var(--tap-target-min);
+  min-height: var(--tap-target-min);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-inset);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.arrow:disabled {
+  opacity: var(--opacity-disabled-ctrl);
+  cursor: default;
+}
+
+/* Jusqu'aux bords de l'écran : la carte suivante dépasse, on voit qu'il y en a
+   d'autres. Barre masquée, comme DateStrip. */
+.row {
+  /* Sans ça, un élément en `absolute` d'une carte hors écran échappe au
+     débordement masqué et élargit toute la page. */
+  position: relative;
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-2);
+  margin: 0 calc(var(--space-4) * -1);
+  padding: 2px var(--space-4);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--space-4);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.row::-webkit-scrollbar {
+  display: none;
+}
+
+.row > * {
+  flex: 0 0 min(100% - 1rem, 24rem);
+  min-width: 0;
+  scroll-snap-align: start;
 }

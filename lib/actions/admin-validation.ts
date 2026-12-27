@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { getServerClient } from "@/lib/supabase/server";
 import { parsePos, queueUrl } from "@/lib/admin/queue";
 import { logAdminAction } from "@/lib/actions/audit";
@@ -10,6 +11,7 @@ import type { BetCategory, BetDifficulty } from "@/lib/labels/bets";
 import { toClientError } from "@/lib/actions/errors";
 import { structureAndScoreBet } from "@/lib/ai/structureAndScoreBet";
 import { notCalculableReasonLabel } from "@/lib/labels/notCalculableReason";
+import { notifyBetDecision } from "@/lib/push/notifyBetDecision";
 
 // Écriture de la file de validation (SPEC_ECRAN_ADMIN_VALIDATION_V0_1 §4).
 // Catégorie B SANS recompute (T6a §5.3) : session admin (getServerClient),
@@ -17,6 +19,15 @@ import { notCalculableReasonLabel } from "@/lib/labels/notCalculableReason";
 // contrairement à save_bet/request_prediction_correction.
 
 export type ActionResult = { success: true } | { success: false; error: string };
+
+/** Push au joueur, envoyé après la réponse : ne retarde ni n'annule la décision. */
+function notifyPlayer(...args: Parameters<typeof notifyBetDecision>): void {
+  try {
+    after(() => notifyBetDecision(...args));
+  } catch (error) {
+    console.error("notifyBetDecision non planifiée", error instanceof Error ? error.message : error);
+  }
+}
 
 // ADMIN = joueur + droits admin (0.2.1) : un admin peut donc soumettre SES
 // PROPRES paris. Aucune garde n'empêchait jusqu'ici de les valider/rejeter
@@ -78,6 +89,7 @@ export async function validateBet(input: {
     targetId: input.betId,
     after: { validatedCategory: input.validatedCategory, validatedDifficulty: input.validatedDifficulty },
   });
+  notifyPlayer(input.betId, "VALIDATED");
 
   revalidatePath("/admin/validation");
   revalidatePath("/admin");
@@ -115,6 +127,7 @@ export async function rejectBet(input: { betId: string; refusalReason: string })
     targetId: input.betId,
     reason,
   });
+  notifyPlayer(input.betId, "REJECTED");
 
   revalidatePath("/admin/validation");
   revalidatePath("/admin");
@@ -191,6 +204,7 @@ export async function overrideAutoValidatedDifficulty(input: {
     targetId: input.betId,
     after: { newDifficulty: input.newDifficulty },
   });
+  notifyPlayer(input.betId, "REVALUED", { onlyBeforeKickoff: true });
 
   revalidatePath("/admin/validation");
   revalidatePath("/admin");
@@ -271,7 +285,7 @@ export async function restructureBet(betId: string): Promise<RestructureResult> 
     confirmVagueBet: true,
   });
 
-  const { data: after } = await supabase
+  const { data: updated } = await supabase
     .from("bets")
     .select("status, calculability_diagnosis, validated_difficulty, calculated_proba")
     .eq("id", betId)
@@ -281,16 +295,17 @@ export async function restructureBet(betId: string): Promise<RestructureResult> 
       validated_difficulty: number | null;
       calculated_proba: number | null;
     }>();
-  const validated = after?.status === "VALIDATED";
-  const reason = validated ? null : (after?.calculability_diagnosis?.reason ?? null);
+  const validated = updated?.status === "VALIDATED";
+  const reason = validated ? null : (updated?.calculability_diagnosis?.reason ?? null);
 
   await logAdminAction(supabase, {
     actorUserId: user.id,
     action: "RESTRUCTURE_BET",
     targetType: "bet",
     targetId: betId,
-    after: { status: after?.status ?? null, reason },
+    after: { status: updated?.status ?? null, reason },
   });
+  if (validated) notifyPlayer(betId, "VALIDATED", { onlyBeforeKickoff: true });
 
   revalidatePath("/admin/validation");
   revalidatePath("/admin");
@@ -299,8 +314,8 @@ export async function restructureBet(betId: string): Promise<RestructureResult> 
     validated,
     reason,
     description: bet.description,
-    difficulty: after?.validated_difficulty ?? null,
-    proba: after?.calculated_proba ?? null,
+    difficulty: updated?.validated_difficulty ?? null,
+    proba: updated?.calculated_proba ?? null,
   };
 }
 
