@@ -13,6 +13,7 @@ import { FocusTrap } from "@/components/ui/FocusTrap";
 import { Backdrop } from "@/components/ui/Backdrop";
 import { Spinner } from "@/components/ui/Spinner";
 import { useValidatedDialog } from "@/components/ui/ValidatedDialog";
+import { motionBehavior, revealMatchCard } from "./matchScroller";
 import styles from "./ValidateAllBanner.module.css";
 import { requestBadgeCheck } from "@/lib/badges/checkRequest";
 
@@ -115,8 +116,7 @@ function Banner({ readyMatches }: ValidateAllBannerProps) {
     const card = document.getElementById(firstCardId);
     if (!card) return;
     event.preventDefault();
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    card.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+    revealMatchCard(card, "center", motionBehavior());
   }
 
   return (

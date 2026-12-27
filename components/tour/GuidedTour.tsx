@@ -39,6 +39,7 @@ import {
 import { DemoLeagueRow } from "./DemoLeagueRow";
 import { DemoMatchCard } from "./DemoMatchCard";
 import { DemoResultRow } from "./DemoResultRow";
+import { alignInScroller, MATCH_SCROLLER_SELECTOR } from "@/components/play/matchScroller";
 import styles from "./GuidedTour.module.css";
 
 // Visite guidée « projecteur » (chantier CHANTIER_GUIDE_INTERACTIF). Fond
@@ -101,6 +102,8 @@ function bubbleBox(): DOMRect | null {
 }
 
 function scrollToTarget(element: HTMLElement, block: "start" | undefined, behavior: ScrollBehavior): void {
+  // Carte rangée plus loin dans la ligne de sa nuit : on l'amène d'abord.
+  alignInScroller(element, "auto");
   const box = element.getBoundingClientRect();
   // Maquette du guide et barre du bas : fixes, la page n'a pas à défiler.
   if (element.closest('[data-tour-demo], [data-tour="tab-bar"]')) {
@@ -123,6 +126,7 @@ function isHidden(element: HTMLElement): boolean {
   const bubble = bubbleBox();
   return (
     box.top < 0 ||
+    (element.closest(MATCH_SCROLLER_SELECTOR) !== null && (box.left < 0 || box.right > window.innerWidth)) ||
     box.bottom > readSafeBottom(element) ||
     (bubble !== null && box.top < bubble.bottom && box.bottom > bubble.top)
   );
@@ -380,6 +384,10 @@ function useTargetLayout(
     let armed = false;
     let missingTimer = 0;
     let timeoutTimer = 0;
+    // Ligne de matchs figée pendant l'étape : un glissement du doigt sortirait la
+    // cible de l'écran, avec tout le reste bloqué. Règle dans <head> et non style
+    // posé sur la ligne : React ne l'a pas forcément encore hydratée.
+    let rowLock: HTMLStyleElement | null = null;
 
     // Les délais « cible absente » ne courent qu'une fois la page rendue : sur
     // un réseau lent, on ne conclut pas « pas de match » pendant le chargement.
@@ -431,6 +439,11 @@ function useTargetLayout(
         // Carte rangée dans une section repliée (« plus tard ») : on l'ouvre.
         element.closest("details:not([open])")?.setAttribute("open", "");
         scrollToTarget(element, scrollBlock, reduceMotion ? "auto" : "smooth");
+        if (element.closest(MATCH_SCROLLER_SELECTOR) && !rowLock) {
+          rowLock = document.createElement("style");
+          rowLock.textContent = `${MATCH_SCROLLER_SELECTOR}{overflow-x:hidden!important}`;
+          document.head.append(rowLock);
+        }
         watchScroll();
       }
       if (element) found = true;
@@ -466,6 +479,7 @@ function useTargetLayout(
 
     return () => {
       if (frame !== 0) window.cancelAnimationFrame(frame);
+      rowLock?.remove();
       scrollChecks.forEach((id) => window.clearTimeout(id));
       window.clearTimeout(pageTimer);
       window.clearTimeout(missingTimer);

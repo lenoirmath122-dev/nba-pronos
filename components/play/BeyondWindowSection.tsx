@@ -9,7 +9,7 @@ type BeyondWindowSectionProps = { days: MatchDay[]; maxBetPoints: number };
 // explicite de l'utilisateur, alternative à une fenêtre plus large
 // spécifique à NBA_CUP). <details>/<summary> natif, même patron que
 // ValidationBetCard.tsx -- s'ouvre/se ferme sans handler dédié. Composant
-// SERVEUR comme MatchDayGroup, aucun état à porter côté client.
+// SERVEUR, aucun état à porter côté client.
 export function BeyondWindowSection({ days, maxBetPoints }: BeyondWindowSectionProps) {
   const count = days.reduce((sum, day) => sum + day.matches.length, 0);
   return (
