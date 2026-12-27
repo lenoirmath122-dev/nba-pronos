@@ -114,7 +114,7 @@ export const TIERED_BADGE_THRESHOLDS: Record<TieredBadgeId, TierThresholds> = {
 // Ancienne échelle Vétéran, gardée aux comptes créés avant la mise à jour :
 // les paliers sont calculés à la volée, la changer pour eux retirerait un badge
 // déjà obtenu. Date à caler sur la mise en ligne.
-export const VETERAN_LEGACY_BEFORE = "2026-12-26T00:00:00Z";
+export const VETERAN_LEGACY_BEFORE = "2026-12-29T00:00:00Z";
 export const VETERAN_LEGACY_THRESHOLDS: TierThresholds = [1, 2, 4, 6, 10];
 
 export function veteranThresholds(accountCreatedAt: string | null | undefined): TierThresholds {

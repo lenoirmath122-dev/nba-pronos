@@ -18,6 +18,7 @@ import { ValidatedDialogProvider } from "@/components/ui/ValidatedDialog";
 import { ValidatedBetsWatcher } from "@/components/bets/ValidatedBetsWatcher";
 import { NewBadgesWatcher } from "@/components/badges/NewBadgesWatcher";
 import { OnboardingGuide } from "@/components/onboarding/OnboardingGuide";
+import { AdminPopupWatcher } from "@/components/adminPopup/AdminPopupWatcher";
 import { WeeklyPopupProvider } from "@/components/weeklyPopup/WeeklyPopupProvider";
 import { WeeklyPopupWatcher } from "@/components/weeklyPopup/WeeklyPopupWatcher";
 import { NbaCupPopupWatcher } from "@/components/nbaCupPopup/NbaCupPopupWatcher";
@@ -131,7 +132,7 @@ export default async function AppLayout({
             />
             <ValidatedBetsWatcher bets={adminValidatedBets} />
             {/* Ordre des popups : « Pari validé », guide d'arrivée, NBA Cup,
-                popup hebdo (lot 5), récap, puis badges. Chaque watcher charge
+                annonce de l'admin, popup hebdo (lot 5), récap, puis badges. Chaque watcher charge
                 ses données lui-même après l'affichage, pour ne pas ralentir
                 la coquille. */}
             <WeeklyPopupProvider journalEnabled={nightJournalEnabled}>
@@ -142,6 +143,8 @@ export default async function AppLayout({
               {/* « Christmas Cup » (chantier du 14/12/2026). */}
               <XmasCupPopupWatcher />
               <AnnouncementPopupWatcher />
+              {/* Annonce rédigée dans /admin/notifications. */}
+              <AdminPopupWatcher />
               <WeeklyPopupWatcher />
               {/* Récap des résultats tombés depuis la dernière visite. */}
               <ActivityRecapWatcher />

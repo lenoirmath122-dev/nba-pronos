@@ -36,6 +36,8 @@ export const ADMIN_ACTION_LABELS: Record<string, string> = {
   WEEKLY_POPUP_SKIP: "Popup écartée",
   WEEKLY_POPUP_TRIAL: "Essai de popup",
   BROADCAST_CANCEL: "Envoi programmé annulé",
+  ADMIN_POPUP_PUBLISH: "Annonce en popup publiée",
+  ADMIN_POPUP_RETRACT: "Annonce en popup retirée",
   TRIGGER_STATS_IMPORT: "Import de stats lancé",
 };
 
@@ -44,6 +46,7 @@ const TARGET_LABELS: Record<string, string> = {
   bet: "Pari",
   match_prediction: "Prono",
   admin_broadcast: "Envoi",
+  admin_popup: "Annonce",
   competition: "Compétition",
   correction_request: "Demande de correction",
   match: "Match",

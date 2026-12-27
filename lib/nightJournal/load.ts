@@ -2,17 +2,21 @@ import { COMPETITION_BONUS_LABELS } from "@/lib/history/bonusLabels";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NOT_IN_MATCH_RESOLUTION_REASON } from "@/lib/ai/resolveNotInMatchBets";
+import { resolveNbaGameId } from "@/lib/ai/resolveBetsShared";
 import { loadUpcomingMatches } from "@/lib/recaps/load";
 import { pastDailyPeriod } from "@/lib/recaps/period";
 import { getAllTeams } from "@/lib/queries/teams";
+import { isBigNight } from "./select";
 import type { EditorialMemory, EditorialMemoryEntry, JournalEditionContent, PersonalEdition } from "./content";
 import type {
   Categorie,
+  ComboDetail,
   EditionMemory,
   NightBet,
   NightCompetitionBonus,
   NightInput,
   NightMatch,
+  NightMatchStats,
   NightPlayer,
   NightPrediction,
   NightTeam,
@@ -39,6 +43,13 @@ const MEMORY_EDITIONS = 7;
 
 function fail(context: string, error: { message: string } | null): void {
   if (error) throw new Error(`Journal de la nuit, ${context} : ${error.message}`);
+}
+
+/** `competition_bonuses.detail` (JSON libre) : null si la forme n'est pas celle du combo. */
+function comboDetail(raw: unknown): ComboDetail | null {
+  const d = (raw ?? {}) as { basePoints?: unknown; goodWinners?: unknown; multiplier?: unknown };
+  if (typeof d.basePoints !== "number" || typeof d.goodWinners !== "number" || typeof d.multiplier !== "number") return null;
+  return { pointsDesPronos: d.basePoints, bonsVainqueurs: d.goodWinners, multiplicateur: d.multiplier };
 }
 
 const asTeam = (t: TeamRow | undefined): NightTeam => ({ abbr: t?.abbreviation ?? "?", name: t?.name ?? "?" });
@@ -68,6 +79,53 @@ type SnapshotRow = { user_id: string; total_points: number; correct_match_winner
 type ScoreRow = SnapshotRow & { bracket_points: number | null };
 
 export type LoadedNight = { input: NightInput; competition: LoadCompetition };
+
+const LEADERS_PER_TEAM = 3;
+
+/** Meilleurs joueurs de chaque équipe d'après la feuille de match (null : pas encore arrivée). */
+export async function loadMatchStats(supabase: Client, matchId: string): Promise<NightMatchStats | null> {
+  const gameId = await resolveNbaGameId(supabase as Parameters<typeof resolveNbaGameId>[0], matchId);
+  if (!gameId) return null;
+  const [boxRes, gameRes] = await Promise.all([
+    supabase.from("stats_box_scores").select("player_id, team_id, pts, reb, ast, stl, blk, fg3m, fgm, fga").eq("game_id", gameId),
+    supabase.from("stats_matchs").select("had_buzzer_beater, last_basket_player_id").eq("game_id", gameId).maybeSingle<{ had_buzzer_beater: boolean | null; last_basket_player_id: number | null }>(),
+  ]);
+  fail("lecture des feuilles de match", boxRes.error);
+  type Box = Record<"player_id" | "team_id", number> & Record<"pts" | "reb" | "ast" | "stl" | "blk" | "fg3m" | "fgm" | "fga", number | null>;
+  const box = (boxRes.data ?? []) as Box[];
+  if (!box.length) return null;
+  const v = (n: number | null) => n ?? 0;
+  const impact = (b: Box) => v(b.pts) + v(b.reb) + v(b.ast) + 2 * (v(b.stl) + v(b.blk));
+  const leaders = [...new Set(box.map((b) => b.team_id))].flatMap((team) =>
+    box.filter((b) => b.team_id === team).sort((a, b) => impact(b) - impact(a)).slice(0, LEADERS_PER_TEAM),
+  );
+  const lastId = gameRes.data?.last_basket_player_id ?? null;
+  const lastRow = box.find((b) => b.player_id === lastId);
+  const [namesRes, teamsRes] = await Promise.all([
+    supabase.from("stats_joueurs").select("player_id, first_name, family_name").in("player_id", [...new Set([...leaders.map((b) => b.player_id), ...(lastRow ? [lastRow.player_id] : [])])]),
+    supabase.from("stats_equipes").select("team_id, tricode").in("team_id", [...new Set(box.map((b) => b.team_id))]),
+  ]);
+  fail("lecture des noms NBA", namesRes.error ?? teamsRes.error);
+  const names = new Map(((namesRes.data ?? []) as { player_id: number; first_name: string | null; family_name: string }[]).map((p) => [p.player_id, [p.first_name, p.family_name].filter(Boolean).join(" ")]));
+  const abbr = new Map(((teamsRes.data ?? []) as { team_id: number; tricode: string }[]).map((t) => [t.team_id, t.tricode]));
+  return {
+    meilleurs: leaders
+      .filter((b) => names.has(b.player_id) && abbr.has(b.team_id))
+      .map((b) => ({
+        joueur: names.get(b.player_id)!,
+        equipe: abbr.get(b.team_id)!,
+        points: v(b.pts),
+        rebonds: v(b.reb),
+        passes: v(b.ast),
+        interceptions: v(b.stl),
+        contres: v(b.blk),
+        troisPoints: v(b.fg3m),
+        tirs: `${v(b.fgm)} sur ${v(b.fga)}`,
+      })),
+    dernierPanier: lastRow && names.has(lastRow.player_id) && abbr.has(lastRow.team_id) ? { joueur: names.get(lastRow.player_id)!, equipe: abbr.get(lastRow.team_id)! } : null,
+    buzzerBeater: gameRes.data?.had_buzzer_beater === true,
+  };
+}
 
 /** Construit le NightInput d'une nuit (matchs de la fenêtre, pronos hors brouillons, bonus, classements avant/après). */
 export async function loadNightInput(
@@ -110,6 +168,14 @@ export async function loadNightInput(
     wentToOt: m.went_to_ot === true,
     quarterScores: m.quarter_scores ? { home: m.quarter_scores.homeTeam ?? [], away: m.quarter_scores.awayTeam ?? [] } : null,
   }));
+  // Grande nuit : vraies feuilles de match NBA. Un échec ici n'empêche jamais l'édition.
+  if (isBigNight(matches.length)) {
+    await Promise.all(
+      matches.map(async (m) => {
+        m.stats = await loadMatchStats(supabase, m.id).catch(() => null);
+      }),
+    );
+  }
   const matchIds = matchRows.map((m) => m.id);
 
   const empty = <T,>() => Promise.resolve({ data: [] as T[], error: null });
@@ -131,7 +197,7 @@ export async function loadNightInput(
       : empty(),
     supabase
       .from("competition_bonuses")
-      .select("user_id, kind, points, created_at")
+      .select("user_id, kind, points, detail, created_at")
       .eq("competition_id", competition.id)
       .gte("created_at", period.startIso)
       .lt("created_at", period.endIso),
@@ -203,11 +269,10 @@ export async function loadNightInput(
     subjectInMatch: subjectInMatch(b.status, b.resolution_reason),
   }));
 
-  const competitionBonuses: NightCompetitionBonus[] = ((bonusRes.data ?? []) as { user_id: string; kind: string; points: number }[]).map((b) => ({
-    playerId: b.user_id,
-    label: COMPETITION_BONUS_LABELS[b.kind] ?? b.kind,
-    pointsAwarded: b.points,
-  }));
+  const competitionBonuses: NightCompetitionBonus[] = ((bonusRes.data ?? []) as { user_id: string; kind: string; points: number; detail?: unknown }[]).map((b) => {
+    const detail = comboDetail(b.detail);
+    return { playerId: b.user_id, label: COMPETITION_BONUS_LABELS[b.kind] ?? b.kind, pointsAwarded: b.points, ...(detail ? { detail } : {}) };
+  });
 
   // Classements : départage identique à l'appli (total, bons vainqueurs, écarts
   // exacts, bracket). Le snapshot ne stocke pas le bracket : on reprend celui

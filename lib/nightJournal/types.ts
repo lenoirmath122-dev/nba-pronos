@@ -5,6 +5,26 @@
 
 export type NightTeam = { abbr: string; name: string };
 
+/** Ligne d'un joueur NBA dans la vraie feuille de match (stats_box_scores). */
+export type NbaLine = {
+  joueur: string;
+  equipe: string; // abbr
+  points: number;
+  rebonds: number;
+  passes: number;
+  interceptions: number;
+  contres: number;
+  troisPoints: number;
+  tirs: string; // "10 sur 24"
+};
+
+export type NightMatchStats = {
+  /** Les meilleurs joueurs des deux équipes. */
+  meilleurs: NbaLine[];
+  dernierPanier: { joueur: string; equipe: string } | null;
+  buzzerBeater: boolean;
+};
+
 export type NightMatch = {
   id: string;
   status: string; // FINISHED attendu
@@ -14,6 +34,8 @@ export type NightMatch = {
   awayScore: number | null;
   wentToOt: boolean;
   quarterScores: { home: number[]; away: number[] } | null;
+  /** Chargée seulement les grandes nuits ; absente = feuille pas encore arrivée. */
+  stats?: NightMatchStats | null;
 };
 
 export type NightPlayer = {
@@ -54,7 +76,10 @@ export type NightBet = {
   subjectInMatch?: boolean | null;
 };
 
-export type NightCompetitionBonus = { playerId: string; label: string; pointsAwarded: number };
+/** D'où vient un bonus de compétition (combo : multiplicateur sur les points des pronos). */
+export type ComboDetail = { pointsDesPronos: number; bonsVainqueurs: number; multiplicateur: number };
+export type CompetitionBonusFact = { label: string; points: number; detail?: ComboDetail };
+export type NightCompetitionBonus = { playerId: string; label: string; pointsAwarded: number; detail?: ComboDetail };
 
 /** Ligne de classement. Les trois champs de départage sont ceux du classement de
  *  l'appli (lib/scoring/ranking.ts : bons vainqueurs, écarts exacts, bracket) ;
@@ -96,6 +121,8 @@ export type Scenario =
   | "nuit_mitigee";
 
 export type PronoFact = {
+  /** Absent des éditions antérieures au 26/12/2026. */
+  matchId?: string;
   match: string; // "PHI 111–108 DAL"
   choix: string;
   ecartPrevu: number | null;
@@ -111,6 +138,7 @@ export type PronoFact = {
 export type BonusStatut = "réussi" | "raté" | "en attente";
 
 export type BonusFact = {
+  matchId: string;
   enonce: string;
   statut: BonusStatut;
   points: number;
@@ -126,7 +154,7 @@ export type PlayerNight = {
   points: number;
   pronos: PronoFact[];
   bonus: BonusFact[];
-  bonusCompetition: { label: string; points: number }[];
+  bonusCompetition: CompetitionBonusFact[];
   rang: { rang: number; exAequo: boolean; total: number } | null;
   rangAvant: number | null;
   /** Places gagnées (+) ou perdues (−), calculé ici ; null au premier classement. */
@@ -142,10 +170,15 @@ export type MatchFact = {
   id: string;
   score: string;
   vainqueur: string;
+  vainqueurAbbr: string;
   perdant: string;
   ecart: number;
   prolongation: boolean;
   quarts: string | null;
+  /** Scores cumulés (domicile-extérieur), calculés ici : le modèle n'additionne rien. */
+  miTemps: string | null;
+  apresTroisQuarts: string | null;
+  stats: NightMatchStats | null;
   choixVainqueur: { abbr: string; n: number }[];
   pronostiqueurs: number;
 };
@@ -169,10 +202,16 @@ export type Categorie =
   | "le_presque"
   | "zone_maino"
   | "le_troupeau"
-  | "le_devin_de_l_ecart";
+  | "le_devin_de_l_ecart"
+  | "le_combo"
+  | "le_match";
 
 export type Rubrique = {
+  /** Clé unique ; absente = la catégorie (seul `le_match` revient plusieurs fois). */
+  id?: string;
   categorie: Categorie;
+  /** Surtitre affiché, sinon celui de la catégorie. */
+  surtitre?: string;
   joueurs: string[]; // ids
   faits: Record<string, unknown>;
 };

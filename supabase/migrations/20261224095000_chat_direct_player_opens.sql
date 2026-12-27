@@ -1,7 +1,7 @@
 -- ============================================================================
 -- NBA PRONOS — CHAT : LE JOUEUR PEUT ÉCRIRE LE PREMIER À L'ÉQUIPE
 -- ============================================================================
--- Fichier : supabase/migrations/20261224090000_chat_direct_player_opens.sql
+-- Fichier : supabase/migrations/20261224095000_chat_direct_player_opens.sql
 -- Motif   : « Écrire à l'équipe » (tests utilisateurs : 2 sur 8 ont su la
 --           joindre). Décision utilisateur du 22/12/2026, qui remplace celle du
 --           06/12 (« seul un admin ouvre un fil »).

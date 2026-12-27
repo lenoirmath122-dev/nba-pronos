@@ -11,7 +11,7 @@ export const CODE_RE = /Joueur \d{2}/g;
 const UUID_ANY_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const TOKEN_ANY_RE = /\{\{u:([^}]*)\}\}/g;
 /** Clés retirées du paquet : identifiants internes et probabilités (pas de pourcentage dans les textes). */
-const DROPPED_KEYS = new Set(["id", "proba"]);
+const DROPPED_KEYS = new Set(["id", "proba", "matchId"]);
 
 export type CodeBook = {
   /** uuid → « Joueur NN », tous les joueurs de la nuit. */
@@ -92,11 +92,11 @@ export function buildLeaguePacket(
   facts: NightJournalFacts,
   memory: EditorialMemory,
   book: CodeBook,
-  lockedCategories: string[],
+  lockedIds: string[],
 ): LeaguePacket {
   const visible = leagueVisible(facts);
   const sc = (v: unknown) => scrubValue(v, facts, book, visible);
-  const rubriques = facts.rubriques.filter((r) => !lockedCategories.includes(r.categorie));
+  const rubriques = facts.rubriques.filter((r) => !lockedIds.includes(r.id ?? r.categorie));
   const allowed = new Set<string>();
   for (const r of facts.rubriques) for (const id of r.joueurs) if (visible.has(id)) allowed.add(book.codeOf.get(id)!);
   for (const p of facts.bilan.podium) if (p.joueur && visible.has(p.joueur)) allowed.add(book.codeOf.get(p.joueur)!);
@@ -104,9 +104,10 @@ export function buildLeaguePacket(
     competition: facts.competition.label,
     theme: facts.competition.theme,
     date_parution: facts.dateParution,
-    collectif: sc(facts.collectif),
-    rubriques: rubriques.map((r) => ({ categorie: r.categorie, joueurs: sc(r.joueurs), faits: sc(r.faits) })),
-    rubriques_deja_ecrites: lockedCategories,
+    // La feuille de match n'est envoyée qu'une fois, dans la rubrique du match.
+    collectif: sc({ ...facts.collectif, matchs: facts.collectif.matchs.map((m) => ({ ...m, stats: undefined })) }),
+    rubriques: rubriques.map((r) => ({ categorie: r.id ?? r.categorie, joueurs: sc(r.joueurs), faits: sc(r.faits) })),
+    rubriques_deja_ecrites: lockedIds,
     bilan: sc({ podium: facts.bilan.podium.map((p) => ({ joueur: p.joueur, points: p.points })), bonus: facts.bilan.bonus, prochain_match: facts.bilan.prochainMatch }),
     deja_publie: memoryView(memory, facts, book, visible),
   };
