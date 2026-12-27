@@ -150,3 +150,9 @@ Panel : https://claude.ai/artifact/WSFMQLbyoqUre9im1QXkig (copie locale de la pa
 3. **Après corrections** : rejouer le lot 2 ET tout le lot 1 (6 joueurs), phase « apres », pour comparer et vérifier que rien n'est cassé.
 4. Ensuite seulement, lot 5 (vraies personnes).
 - 23/12 : étape 1 faite (14 rapports, Claude et Muse) ; 19 corrections validées par l'utilisateur, plan dans `CHANTIER_MENUS_PROFIL.md`.
+
+## Avancement (27/12/2026)
+- `main` (jusqu'à `2ad5150`) fusionné dans `feat/maj-apres-xmas` ; site de test à jour. Ordre des popups : annonce de compétition, annonce admin, hebdo.
+- Migration du chat renumérotée `20261224095000` (doublon avec `20261224090000_admin_popups`, venue de `main`). Reste à appliquer en production, avant le code : `20261224095000`, `20261224100000`, `20261224110000`, `20261225090000`, `20261225091000`, `20261226090000`.
+- `VETERAN_LEGACY_BEFORE` au 29/12 : à revoir si la mise en ligne est plus tardive.
+- Suite : validation de l'utilisateur, note de mise à jour (popup admin et Instagram), puis production avec son accord.
