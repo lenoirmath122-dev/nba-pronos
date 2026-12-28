@@ -6,9 +6,9 @@
 // UNDER N inclusif -> < N+1).
 
 /** Stats non entières (fractions, minutes) : pas de « N-1 » possible, on décale d'un epsilon. */
-const NON_INTEGER_STATS = new Set(["ft", "fg", "fg3", "min"]);
+const NON_INTEGER_STATS = new Set(["ft", "fg", "fg3", "fg2", "min"]);
 const EPSILON = 1e-6;
-const PERCENTAGE_STATS = new Set(["ft", "fg", "fg3"]);
+const PERCENTAGE_STATS = new Set(["ft", "fg", "fg3", "fg2"]);
 
 /** Les pourcentages sont stockés en fraction 0-1 ; le modèle écrit parfois 50 pour « 50 % ». */
 function toFraction(threshold: number | null, stats: readonly string[]): number | null {

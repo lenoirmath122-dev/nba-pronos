@@ -56,14 +56,14 @@ const PeriodBetStructurationSchema = z.object({
         .nullable()
         .describe(
           "Q1-Q4 = un quart-temps précis. H1/H2 = une mi-temps (2 quarts-temps combinés). null uniquement pour " +
-            "outcome_kind=QUARTERS_WON_COUNT (porte sur les 4 quarts-temps du match entier, aucune période unique).",
+            "outcome_kind=QUARTERS_WON_COUNT/TEAM_POINTS_EACH_QUARTER/LEADS_EACH_QUARTER (porte sur les 4 quarts-temps du match entier, aucune période unique).",
         ),
       outcome_kind: z
         .enum(PERIOD_OUTCOME_KINDS as [string, ...string[]])
         .nullable()
         .describe(
           "null si `player` est rempli (pari joueur+période -- toujours un seuil simple sur player_stat, pas de " +
-            "outcome_kind). Sinon un des 7 types équipe listés plus haut dans les instructions.",
+            "outcome_kind). Sinon un des types équipe listés plus haut dans les instructions.",
         ),
       team: z
         .enum(["team1", "team2"])
@@ -85,12 +85,12 @@ const PeriodBetStructurationSchema = z.object({
         .boolean()
         .nullable()
         .describe("QUARTERS_WON_COUNT uniquement : true seulement si \"exactement N\", \"uniquement N\", \"seulement N\" ou \"N sur 4\" quarts-temps, sinon null (seuil normal via threshold/comparison, \"au moins N\")."),
-      threshold: z.number().nullable().describe("null pour QUARTER_WINNER/HALF_WINNER (probabilité directe). Négatif possible pour TEAM_MARGIN (équipe menée)."),
+      threshold: z.number().nullable().describe("null pour QUARTER_WINNER/HALF_WINNER/LEADS_EACH_QUARTER (probabilité directe). Négatif possible pour TEAM_MARGIN (équipe menée)."),
       comparison: z
         .enum(["OVER", "UNDER"])
         .nullable()
         .describe(
-          "null pour QUARTER_WINNER/HALF_WINNER. Pour LEADS_HALF_RESULT : OVER = l'équipe qui mène à la mi-temps " +
+          "null pour QUARTER_WINNER/HALF_WINNER/LEADS_EACH_QUARTER. Pour LEADS_HALF_RESULT : OVER = l'équipe qui mène à la mi-temps " +
             "gagne le match, UNDER = elle perd.",
         ),
       inclusive: z.boolean().describe(INCLUSIVE_DESCRIPTION),
@@ -140,7 +140,13 @@ function buildStaticSystemText(): string {
     "plus à la mi-temps\" (TEAM_MARGIN, period=H1, team=Denver, threshold=5, comparison=OVER, inclusive=true) -- TEAM_MARGIN = écart " +
     "SIGNÉ, dès que le pari dit QUI mène ou QUI est mené ; MARGIN reste pour un écart sans équipe, \"moins de 45 points combinés au 4e quart-temps\" (TOTAL_POINTS, " +
     "period=Q4, threshold=45, comparison=UNDER, inclusive=false),\"San Antonio marque plus de 60% de ses points totaux en 2ème " +
-    "mi-temps\" (POINT_SHARE_PCT, period=H2, team=San Antonio, threshold=0.6, comparison=OVER), \"3 contres en " +
+    "mi-temps\" (POINT_SHARE_PCT, period=H2, team=San Antonio, threshold=0.6, comparison=OVER), " +
+    "\"San Antonio marque plus de 50 pts à la mi-temps\" (TEAM_POINTS, period=H1, team=San Antonio, threshold=50, " +
+    "comparison=OVER, inclusive=false -- les points d'UNE équipe ; TOTAL_POINTS = les 2 équipes additionnées), " +
+    "\"Golden State marque minimum 27pts par quart-temps\" / \"dans chaque quart-temps\" (TEAM_POINTS_EACH_QUARTER, period=null, " +
+    "team=Golden State, threshold=27, comparison=OVER, inclusive=true), \"Boston mène à chaque quart-temps\" / \"est devant à la " +
+    "fin de chaque quart-temps\" (LEADS_EACH_QUARTER, period=null, team=Boston -- score CUMULÉ ; à ne pas confondre avec " +
+    "GAGNER / REMPORTER chaque quart-temps, marquer plus dans chacun = QUARTERS_WON_COUNT, threshold=4), \"3 contres en " +
     "1ère mi-temps pour Wembanyama\" (period=H1, player=\"Victor Wembanyama\", player_stat=\"blk\", threshold=3, " +
     "comparison=OVER, inclusive=true -- un nombre nu vaut « au moins »). \"au moins N\"/\"N ou plus\"/\"N ou moins\" = inclusive=true avec threshold=N " +
     "(jamais de N-1 de ta part).\n\n" +
@@ -149,9 +155,6 @@ function buildStaticSystemText(): string {
     "passant ; un pourcentage des points totaux d'un JOUEUR (pas d'une équipe) sur une période (ex. \"Wembanyama " +
     "marque plus de 40% de ses points totaux au 4e quart-temps\") -- non géré, différent d'un seuil simple sur " +
     "une stat ; un total cumulé sur plusieurs matchs d'une série ; une formulation trop vague ou hors-terrain ; " +
-    "\"MENER à chaque quart-temps\" / \"être devant à la fin de chaque quart-temps\" (score CUMULÉ à la fin de Q1, Q2, Q3 et du " +
-    "match) -- différent de GAGNER chaque quart-temps (marquer plus dans chacun = QUARTERS_WON_COUNT, threshold=4) : " +
-    "calculable=false et mixed_combo=false ; " +
     "un pari COMPOSÉ mélangeant un seuil de stat ET un résultat de période (ex. \"Les Knicks tirent à plus de " +
     "32% à 3 points ET remportent les 4 quarts-temps\") -- ne structure JAMAIS seulement une moitié de ce genre " +
     "de pari : calculable=false ET mixed_combo=true (un autre service prend le relais). Même chose pour un " +

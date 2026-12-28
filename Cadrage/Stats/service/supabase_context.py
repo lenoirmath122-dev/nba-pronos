@@ -44,6 +44,7 @@ from tester_modele import (  # noqa: E402
     strip_accents,
 )
 from lois_stats import (  # noqa: E402
+    BANC_ET_CINQ,
     FENETRE_PRESENCE,
     PLANCHER_JOUEUR_NOMME,
     STATS_CONTINUES,
@@ -52,7 +53,10 @@ from lois_stats import (  # noqa: E402
     chance_de_jouer,
     ecart_type,
     ecart_type_equipe,
+    moyenne_banc_ou_cinq,
+    proba_banc_ou_cinq_contre,
     proba_comptage,
+    proba_devant_a_chaque_quart,
     proba_normale,
     variance_comptage,
 )
@@ -720,6 +724,8 @@ def compute_total_points_proba(*args, **kwargs) -> dict:
 TEAM_STAT_LABELS_FR = {
     "pts": "Points", "reb": "Rebonds", "ast": "Passes décisives", "fg3m": "3-points réussis",
     "stl": "Interceptions", "blk": "Contres", "oreb": "Rebonds offensifs", "tov": "Pertes de balle",
+    "fga": "Tirs tentés", "fgm": "Paniers réussis", "ftm": "Lancers francs réussis",
+    "fta": "Lancers francs tentés", "fg3a": "Tirs à 3 points tentés",
 }
 # Accord genre/nombre different de TEAM_STAT_LABELS_FR (ast/stl feminins
 # pluriels -> "combinées", pas "combinés") : dict a part plutot que deduire
@@ -779,20 +785,9 @@ def compute_total_team_stat_proba(*args, **kwargs) -> dict:
     return _compute_with_consistency_check(lambda: _compute_total_team_stat_proba_once(*args, **kwargs))
 
 
-def _team_stat_mean_scale(
-    client, stat: str, team_id: int, opponent_id: int, is_home: bool, as_of_date, season: str | None = None,
-) -> tuple[float, float]:
-    """(pred_mean, scale) pour team_id sur CE match, perspective own/opp --
-    coeur de _compute_team_stat_proba_once() extrait sans l'etape finale
-    norm.cdf(seuil,...) (24/08/2026, chantier duel/comparaison,
-    GAPS_OUVERTS.md) : reutilise par _compute_team_stat_proba_once()
-    ci-dessous ET par _resolve_comparison_operand() (calcul de duel,
-    n'a pas de seuil fixe -- besoin de la moyenne/dispersion brute pour
-    combiner 2 predictions AVANT de comparer)."""
+def _predict_team_model(stat: str, own_ctx: dict, opp_ctx: dict, is_home: bool) -> tuple[float, dict]:
+    """Moyenne predite par team_{stat}.joblib (et son contenu) a partir de contextes deja lus."""
     own_base_cols = _team_stat_base_cols(stat)
-    own_ctx = build_team_context(client, team_id, opponent_id, as_of_date, season=season)
-    opp_ctx = build_team_context(client, opponent_id, team_id, as_of_date, season=season)
-
     row = {"own_is_home": int(is_home)}
     row.update({f"own_{c}": own_ctx[c] for c in own_base_cols})
     row.update({f"opp_{c}": opp_ctx[c] for c in own_base_cols})
@@ -808,9 +803,50 @@ def _team_stat_mean_scale(
         )
 
     bundle = load_model(MODELS_DIR / f"team_{stat}.joblib")
-    pred_mean = float(bundle["model"].predict(X)[0])
-    scale = ecart_type_equipe(f"team_{stat}", bundle["resid_std"])
-    return pred_mean, scale
+    return float(bundle["model"].predict(X)[0]), bundle
+
+
+# Stats d'equipe SANS modele dedie, composees avec les modeles existants (lot 4, point 13).
+# Un modele neuf ne gagne que 1 a 4 % (BACKTEST_PROBAS.md) : pas d'entrainement.
+TEAM_COMPOSED_STATS = ("fta", "ftm", "fg3a", "fgm")
+# Le taux de reussite d'une equipe varie peu d'un match a l'autre : fort retrait vers la ligue.
+TEAM_RATE_SHRINKAGE = 1000
+
+
+def _team_composed_mean(stat: str, own_ctx: dict, opp_ctx: dict, is_home: bool) -> float:
+    if stat == "fg3a":
+        return _team_pct_params_from("fg3", own_ctx, opp_ctx, is_home)["attempts"]
+    ft = _team_pct_params_from("ft", own_ctx, opp_ctx, is_home)
+    if stat == "fta":
+        return ft["attempts"]
+    k = TEAM_RATE_SHRINKAGE
+    rate = (k * ft["league_avg"] + own_ctx["ftm_pour_sum10"]) / (k + own_ctx["fta_pour_sum10"])
+    ftm = ft["attempts"] * rate
+    if stat == "ftm":
+        return ftm
+    # points = 2 x paniers + 3-points reussis + lancers francs reussis
+    pts, _ = _predict_team_model("pts", own_ctx, opp_ctx, is_home)
+    fg3m, _ = _predict_team_model("fg3m", own_ctx, opp_ctx, is_home)
+    return (pts - fg3m - ftm) / 2
+
+
+def _team_stat_mean_scale(
+    client, stat: str, team_id: int, opponent_id: int, is_home: bool, as_of_date, season: str | None = None,
+) -> tuple[float, float]:
+    """(pred_mean, scale) pour team_id sur CE match, perspective own/opp --
+    coeur de _compute_team_stat_proba_once() extrait sans l'etape finale
+    norm.cdf(seuil,...) (24/08/2026, chantier duel/comparaison,
+    GAPS_OUVERTS.md) : reutilise par _compute_team_stat_proba_once()
+    ci-dessous ET par _resolve_comparison_operand() (calcul de duel,
+    n'a pas de seuil fixe -- besoin de la moyenne/dispersion brute pour
+    combiner 2 predictions AVANT de comparer)."""
+    own_ctx = build_team_context(client, team_id, opponent_id, as_of_date, season=season)
+    opp_ctx = build_team_context(client, opponent_id, team_id, as_of_date, season=season)
+    if stat in TEAM_COMPOSED_STATS:
+        mean = _team_composed_mean(stat, own_ctx, opp_ctx, is_home)
+        return mean, ecart_type_equipe(f"team_{stat}", MIN_SCALE)
+    pred_mean, bundle = _predict_team_model(stat, own_ctx, opp_ctx, is_home)
+    return pred_mean, ecart_type_equipe(f"team_{stat}", bundle["resid_std"])
 
 
 def _compute_team_stat_proba_once(
@@ -847,8 +883,12 @@ def compute_team_stat_proba(*args, **kwargs) -> dict:
     return _compute_with_consistency_check(lambda: _compute_team_stat_proba_once(*args, **kwargs))
 
 
-TEAM_PCT_LABELS_FR = {"ft": "Lancers francs", "fg": "Tirs au panier", "fg3": "3-points"}
-TEAM_PCT_MAKES_ATTEMPTS = {"ft": ("ftm", "fta"), "fg": ("fgm", "fga"), "fg3": ("fg3m", "fg3a")}
+TEAM_PCT_LABELS_FR = {"ft": "Lancers francs", "fg": "Tirs au panier", "fg3": "3-points", "fg2": "2-points"}
+# "fg2" (lot 4) n'a pas de colonnes : 2-points = tous les tirs moins les 3-points.
+TEAM_PCT_MAKES_ATTEMPTS = {
+    "ft": ("ftm", "fta"), "fg": ("fgm", "fga"), "fg3": ("fg3m", "fg3a"), "fg2": ("fg2m", "fg2a"),
+}
+LEAGUE_FG2_PCT = 0.5453
 
 
 def _team_pct_params(
@@ -857,10 +897,30 @@ def _team_pct_params(
     """Tentatives predites et loi du taux de reussite d'une equipe sur ce match."""
     if stat not in TEAM_PCT_MAKES_ATTEMPTS:
         raise ValueError(f"stat de pourcentage equipe inconnue : {stat}")
-    bundle = load_model(MODELS_DIR / f"team_{stat}_pct.joblib")
-    makes_col, attempts_col = TEAM_PCT_MAKES_ATTEMPTS[stat]
     own_ctx = build_team_context(client, team_id, opponent_id, as_of_date, season=season)
     opp_ctx = build_team_context(client, opponent_id, team_id, as_of_date, season=season)
+    return _team_pct_params_from(stat, own_ctx, opp_ctx, is_home)
+
+
+def _team_pct_params_from(stat: str, own_ctx: dict, opp_ctx: dict, is_home: bool) -> dict:
+    if stat == "fg2":
+        attempts = (
+            _team_pct_params_from("fg", own_ctx, opp_ctx, is_home)["attempts"]
+            - _team_pct_params_from("fg3", own_ctx, opp_ctx, is_home)["attempts"]
+        )
+        makes = own_ctx["fgm_pour_sum10"] - own_ctx["fg3m_pour_sum10"]
+        misses = own_ctx["fga_pour_sum10"] - own_ctx["fg3a_pour_sum10"] - makes
+        return {
+            "attempts": attempts,
+            "n_hat": max(round(attempts), 1),
+            "alpha": TEAM_RATE_SHRINKAGE * LEAGUE_FG2_PCT + makes,
+            "beta": TEAM_RATE_SHRINKAGE * (1 - LEAGUE_FG2_PCT) + misses,
+            "league_avg": LEAGUE_FG2_PCT,
+            "beta_binomial": False,
+        }
+
+    bundle = load_model(MODELS_DIR / f"team_{stat}_pct.joblib")
+    makes_col, attempts_col = TEAM_PCT_MAKES_ATTEMPTS[stat]
 
     row = {"own_is_home": int(is_home)}
     row.update({f"own_{c}": own_ctx[c] for c in BASE_FEATURE_COLS})
@@ -870,14 +930,16 @@ def _team_pct_params(
     X = pd.DataFrame([row])[bundle["attempts_feature_cols"]]
     if X.isna().any(axis=None):
         missing = X.columns[X.isna().iloc[0]].tolist()
-        raise ValueError(f"Contexte incomplet pour team_id={team_id} (colonnes manquantes : {missing}).")
+        raise ValueError(f"Contexte incomplet pour cette equipe (colonnes manquantes : {missing}).")
 
     k = bundle["shrinkage_k"]
     league_avg = bundle["league_avg"]
     makes_sum = own_ctx[f"{makes_col}_pour_sum10"]
     attempts_sum = own_ctx[f"{attempts_col}_pour_sum10"]
+    attempts = float(bundle["attempts_model"].predict(X)[0])
     return {
-        "n_hat": max(round(float(bundle["attempts_model"].predict(X)[0])), 1),
+        "attempts": attempts,
+        "n_hat": max(round(attempts), 1),
         "alpha": k * league_avg + makes_sum,
         "beta": k * (1 - league_avg) + (attempts_sum - makes_sum),
         "league_avg": league_avg,
@@ -1028,6 +1090,46 @@ def _compute_period_proba_once(
             "label": "Part des points totaux marqués sur cette période",
             "proba": float(proba),
             "detail": f"prédiction moyenne = {pred_mean:.1%} (+/- {scale:.1%}, normale)",
+        }
+
+    if outcome_kind in ("TEAM_POINTS", "TEAM_POINTS_EACH_QUARTER"):
+        each = outcome_kind == "TEAM_POINTS_EACH_QUARTER"
+        if team_id is None or opponent_id is None or seuil is None or comparison is None or (period is None and not each):
+            raise ValueError(f"team_id/opponent_id/period/seuil/comparison obligatoires pour {outcome_kind}.")
+        # Points de l'equipe sur la periode = part de la periode x points de l'equipe sur le match.
+        own_ctx = build_team_context(client, team_id, opponent_id, as_of_date, season=season)
+        opp_ctx = build_team_context(client, opponent_id, team_id, as_of_date, season=season)
+        total, _ = _predict_team_model("pts", own_ctx, opp_ctx, team_id == home_team_id)
+        bundle = load_model(MODELS_DIR / "period_point_share.joblib")
+        row = {f"own_{c}": own_ctx[c] for c in BASE_FEATURE_COLS}
+        row.update({f"opp_{c}": opp_ctx[c] for c in BASE_FEATURE_COLS})
+        proba, means = 1.0, []
+        # Quarts independants entre eux : lien mesure negligeable (BACKTEST_PROBAS.md).
+        for p in ("Q1", "Q2", "Q3", "Q4") if each else (period,):
+            X = pd.DataFrame([_add_period_one_hot(dict(row), p)])[bundle["feature_cols"]]
+            mean = total * float(bundle["model"].predict(X)[0])
+            means.append(mean)
+            proba *= proba_normale(seuil, mean, ecart_type_equipe("period_team_points", MIN_SCALE, p), comparison)
+        return {
+            "label": "Points de l'équipe dans chaque quart-temps" if each else "Points de l'équipe sur la période",
+            "proba": float(proba),
+            "detail": f"moyenne prédite = {' / '.join(f'{m:.1f}' for m in means)} (normale)",
+        }
+
+    if outcome_kind == "LEADS_EACH_QUARTER":
+        if team_id is None:
+            raise ValueError("team_id obligatoire pour LEADS_EACH_QUARTER.")
+        bundle = load_model(MODELS_DIR / "period_signed_margin.joblib")
+        base_row = _build_match_feature_row(client, home_team_id, away_team_id, as_of_date, season).iloc[0].to_dict()
+        sign = 1 if team_id == home_team_id else -1
+        margins = [
+            sign * float(bundle["model"].predict(pd.DataFrame([_add_period_one_hot(dict(base_row), p)])[bundle["feature_cols"]])[0])
+            for p in ("Q1", "Q2", "Q3", "Q4")
+        ]
+        return {
+            "label": "Devant à la fin de chaque quart-temps",
+            "proba": proba_devant_a_chaque_quart(margins),
+            "detail": f"écarts cumulés prédits = {' / '.join(f'{m:+.1f}' for m in margins)} (loi normale jointe)",
         }
 
     if outcome_kind == "TEAM_MARGIN":
@@ -2384,6 +2486,32 @@ def compute_series_stat_proba(*args, **kwargs) -> dict:
     return _compute_with_consistency_check(lambda: _compute_series_stat_proba_once(*args, **kwargs))
 
 
+def _recent_split_totals(client, stat: str, team_id: int, as_of_date, bench: bool, n_recent_games: int = 10) -> list[float]:
+    """Total du banc (ou du 5 majeur) sur chacun des derniers matchs de la saison en cours."""
+    rows = (
+        _nba_games_only(client.table("stats_box_scores").select(f"game_id, game_date, season, player_id, position, {stat}"))
+        .eq("team_id", team_id)
+        .lt("game_date", str(as_of_date))
+        .order("game_date", desc=True)
+        .order("game_id")
+        .order("player_id")
+        .limit((n_recent_games + 1) * 18)
+        .execute()
+        .data
+    )
+    totals: dict[str, float] = {}
+    for r in rows:
+        if r["season"] != rows[0]["season"]:
+            break
+        if r["game_id"] not in totals:
+            if len(totals) == n_recent_games:
+                break
+            totals[r["game_id"]] = 0.0
+        if (not (r.get("position") or "").strip()) == bench:
+            totals[r["game_id"]] += float(r[stat] or 0)
+    return list(totals.values())
+
+
 def _compute_roster_split_proba_once(
     client, kind: str, stat: str, team_id: int, opponent_id: int, is_home: int,
     threshold: float, comparison: str, as_of_date, season: str | None = None,
@@ -2406,6 +2534,23 @@ def _compute_roster_split_proba_once(
     titulaires -- P(titulaires > seuil * total), meme mecanisme que le
     multiplicateur du chantier duel/comparaison (_compute_comparison_
     proba_once, relation GT)."""
+    if kind in ("BENCH_VS", "STARTERS_VS"):
+        # Les 10 derniers matchs predisent mieux le banc que les modeles joueurs (BACKTEST_PROBAS.md).
+        if stat not in BANC_ET_CINQ:
+            raise ValueError(f"stat non supportee pour comparer deux bancs ou deux 5 majeurs : {stat}")
+        if threshold <= 0:
+            raise ValueError("Le multiplicateur doit etre positif.")
+        bench = kind == "BENCH_VS"
+        own, opp = (
+            moyenne_banc_ou_cinq(stat, bench, _recent_split_totals(client, stat, tid, as_of_date, bench))
+            for tid in (team_id, opponent_id)
+        )
+        return {
+            "label": "Banc contre banc" if bench else "5 majeur contre 5 majeur",
+            "proba": proba_banc_ou_cinq_contre(stat, bench, own, opp, threshold, comparison),
+            "detail": f"moyennes prédites = {own:.1f} contre {opp:.1f} (x{threshold:g}, normale)",
+        }
+
     if stat not in REGRESSION_STATS:
         raise ValueError(
             f"stat non supportee pour un pari 5 majeur/banc : {stat} (seules les stats comptees le sont : "

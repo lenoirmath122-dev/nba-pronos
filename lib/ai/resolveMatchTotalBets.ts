@@ -45,7 +45,7 @@ export async function resolveCalculableMatchTotalBets(): Promise<ResolveBetsSumm
     .eq("scope", "MATCH")
     .eq("is_calculable", true)
     .eq("status", "VALIDATED")
-    .in("structured_stat", ["total_points", "went_to_ot"])
+    .in("structured_stat", ["total_points", "went_to_ot", "total_even"])
     .is("structured_player_id", null); // discrimine des paris JOUEUR -- garde explicite, jamais coexistant avec un vrai player_id
   const bets = (betsData ?? []) as EligibleMatchTotalBetRow[];
   if (bets.length === 0) return summary;
@@ -123,10 +123,12 @@ export async function resolveCalculableMatchTotalBets(): Promise<ResolveBetsSumm
         continue;
       }
       const total = match.home_score + match.away_score;
+      const even = total % 2 === 0;
       const won =
-        bet.structured_comparison === "UNDER" ? total < (bet.structured_threshold as number) : total > (bet.structured_threshold as number);
+        bet.structured_stat === "total_even" ? even !== Boolean(bet.structured_negation)
+        : bet.structured_comparison === "UNDER" ? total < (bet.structured_threshold as number) : total > (bet.structured_threshold as number);
       outcome = won ? "WON" : "LOST";
-      resolutionReason = `Résolu automatiquement via le score officiel du match (${total} points combinés).`;
+      resolutionReason = `Résolu automatiquement via le score officiel du match (${total} points combinés${bet.structured_stat === "total_even" ? `, total ${even ? "pair" : "impair"}` : ""}).`;
     }
 
     const { data: updated } = await supabase

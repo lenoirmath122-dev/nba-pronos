@@ -38,7 +38,10 @@ export type PeriodOutcomeKind =
   | "MARGIN"
   | "TEAM_MARGIN"
   | "TOTAL_POINTS"
-  | "POINT_SHARE_PCT";
+  | "POINT_SHARE_PCT"
+  | "TEAM_POINTS"
+  | "TEAM_POINTS_EACH_QUARTER"
+  | "LEADS_EACH_QUARTER";
 
 export const PERIOD_OUTCOME_KINDS: PeriodOutcomeKind[] = [
   "QUARTER_WINNER",
@@ -49,10 +52,18 @@ export const PERIOD_OUTCOME_KINDS: PeriodOutcomeKind[] = [
   "TEAM_MARGIN",
   "TOTAL_POINTS",
   "POINT_SHARE_PCT",
+  "TEAM_POINTS",
+  "TEAM_POINTS_EACH_QUARTER",
+  "LEADS_EACH_QUARTER",
 ];
 
 // Même principe que NO_THRESHOLD_STATS/NO_THRESHOLD_MATCH_STATS.
-export const NO_THRESHOLD_PERIOD_OUTCOMES = new Set<PeriodOutcomeKind>(["QUARTER_WINNER", "HALF_WINNER"]);
+export const NO_THRESHOLD_PERIOD_OUTCOMES = new Set<PeriodOutcomeKind>(["QUARTER_WINNER", "HALF_WINNER", "LEADS_EACH_QUARTER"]);
+
+/** Portent sur les 4 quarts-temps du match : `period` toujours null. */
+export const WHOLE_MATCH_PERIOD_OUTCOMES = new Set<PeriodOutcomeKind>([
+  "QUARTERS_WON_COUNT", "TEAM_POINTS_EACH_QUARTER", "LEADS_EACH_QUARTER",
+]);
 
 // Outcomes où `team` doit être renseigné (ciblent une équipe précise) --
 // MARGIN/TOTAL_POINTS restent symétriques (team=null), tous les autres
@@ -64,6 +75,9 @@ export const TEAM_TARGETED_PERIOD_OUTCOMES = new Set<PeriodOutcomeKind>([
   "LEADS_HALF_RESULT",
   "TEAM_MARGIN",
   "POINT_SHARE_PCT",
+  "TEAM_POINTS",
+  "TEAM_POINTS_EACH_QUARTER",
+  "LEADS_EACH_QUARTER",
 ]);
 
 export const PERIOD_OUTCOME_LABELS_FR: Record<PeriodOutcomeKind, string> = {
@@ -75,6 +89,9 @@ export const PERIOD_OUTCOME_LABELS_FR: Record<PeriodOutcomeKind, string> = {
   TEAM_MARGIN: "écart de points SIGNÉ (score de l'équipe visée moins celui de l'adversaire) cumulé jusqu'à la fin de la période : positif = elle mène, négatif = elle est menée",
   TOTAL_POINTS: "total de points combinés des 2 équipes sur la période",
   POINT_SHARE_PCT: "part des points TOTAUX du match marqués par l'équipe sur cette période",
+  TEAM_POINTS: "points marqués par UNE équipe pendant cette période (nombre, pas un pourcentage)",
+  TEAM_POINTS_EACH_QUARTER: "points marqués par UNE équipe dans CHACUN des 4 quarts-temps (period=null, seuil valable pour chaque quart)",
+  LEADS_EACH_QUARTER: "est devant au score CUMULÉ à la fin de chacun des 4 quarts-temps (period=null)",
 };
 
 // Taux de base HISTORIQUES (pas de modèle par match, calculés une fois sur

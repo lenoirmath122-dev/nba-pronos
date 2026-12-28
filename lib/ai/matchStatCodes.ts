@@ -43,17 +43,24 @@
 // faible -- meme patron que les autres total_* ci-dessus).
 export type MatchStatCode =
   | "total_points" | "total_reb" | "total_ast" | "total_fg3m" | "total_stl" | "total_blk" | "total_oreb"
-  | "total_tov" | "went_to_ot" | "total_timeouts" | "had_backcourt_turnover" | "had_buzzer_beater";
+  | "total_tov" | "went_to_ot" | "total_timeouts" | "had_backcourt_turnover" | "had_buzzer_beater" | "total_even";
 
 export const MATCH_STAT_CODES: MatchStatCode[] = [
   "total_points", "total_reb", "total_ast", "total_fg3m", "total_stl", "total_blk", "total_oreb", "total_tov",
-  "went_to_ot", "total_timeouts", "had_backcourt_turnover", "had_buzzer_beater",
+  "went_to_ot", "total_timeouts", "had_backcourt_turnover", "had_buzzer_beater", "total_even",
 ];
 
 // Meme principe que NO_THRESHOLD_STATS (statCodes.ts, dd/td cote joueur) --
 // went_to_ot/had_backcourt_turnover/had_buzzer_beater n'ont ni seuil ni
 // OVER/UNDER, juste une probabilite directe.
-export const NO_THRESHOLD_MATCH_STATS = new Set<MatchStatCode>(["went_to_ot", "had_backcourt_turnover", "had_buzzer_beater"]);
+export const NO_THRESHOLD_MATCH_STATS = new Set<MatchStatCode>([
+  "went_to_ot", "had_backcourt_turnover", "had_buzzer_beater", "total_even",
+]);
+
+/** Total de points pair (negation = impair) : la même fréquence pour tous les matchs, sans
+ *  appel au service. 48,8 % sur 3 119 matchs (2024-25 à 2026-27) : un peu moins d'une chance
+ *  sur deux, un match ne pouvant pas finir sur une égalité (total toujours pair). */
+export const TOTAL_EVEN_RATE = 0.488;
 
 export const MATCH_STAT_LABELS_FR: Record<MatchStatCode, string> = {
   total_points: "points combinés du match (les 2 équipes additionnées)",
@@ -65,6 +72,7 @@ export const MATCH_STAT_LABELS_FR: Record<MatchStatCode, string> = {
   total_oreb: "rebonds offensifs combinés du match (les 2 équipes additionnées)",
   total_tov: "pertes de balle combinées du match (les 2 équipes additionnées)",
   went_to_ot: "le match ira en prolongation",
+  total_even: "le total de points du match (les 2 équipes additionnées) est PAIR (negation=true : IMPAIR)",
   total_timeouts: "temps morts combinés du match (les 2 équipes additionnées)",
   had_backcourt_turnover: "au moins un retour en zone (violation de contre-attaque) durant le match",
   had_buzzer_beater: "au moins un panier marqué au buzzer (n'importe quelle période) durant le match",

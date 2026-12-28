@@ -30,6 +30,10 @@ class FakeBuilder {
     this.filters.push((r) => r[col] === val);
     return this;
   }
+  neq(col: string, val: unknown) {
+    this.filters.push((r) => r[col] !== val);
+    return this;
+  }
   in(col: string, vals: unknown[]) {
     this.filters.push((r) => vals.includes(r[col]));
     return this;
@@ -185,6 +189,30 @@ describe("resolveCalculableRosterSplitBets — STARTERS_SHARE", () => {
     const summary = await resolveCalculableRosterSplitBets();
 
     expect(summary.skipped).toEqual([{ betId: "bet4", reason: "seuil/comparaison manquant pour ce pari 5 majeur/banc" }]);
+  });
+});
+
+describe("resolveCalculableRosterSplitBets — contre l'adversaire (BENCH_VS / STARTERS_VS)", () => {
+  const versus = (id: string, kind: string, threshold: number) =>
+    betRow({ id, structured_threshold: threshold, structured_roster_split: { kind, team_id: "TEAM_A", stat: "pts" } });
+
+  it("banc contre banc, 5 majeur contre 5 majeur avec multiplicateur", async () => {
+    fake.db.stats_box_scores.push(
+      boxScoreRow({ team_id: 1610612752, player_id: 301, position: "G", pts: 18 }),
+      boxScoreRow({ team_id: 1610612752, player_id: 302, position: "", pts: 17 }),
+    ); // titulaires 35-18, banc 18-17.
+    seed("bets", [versus("v1", "BENCH_VS", 1), versus("v2", "STARTERS_VS", 1.5), versus("v3", "STARTERS_VS", 2)]);
+
+    const summary = await resolveCalculableRosterSplitBets();
+
+    expect(summary.resolved).toEqual([
+      { betId: "v1", outcome: "WON" }, { betId: "v2", outcome: "WON" }, { betId: "v3", outcome: "LOST" },
+    ]);
+  });
+
+  it("stats adverses pas encore importées -> SKIPPED", async () => {
+    seed("bets", [versus("v4", "BENCH_VS", 1)]);
+    expect((await resolveCalculableRosterSplitBets()).resolved).toEqual([]);
   });
 });
 

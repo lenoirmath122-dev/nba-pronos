@@ -25,6 +25,7 @@ describe("parseTeamPctBet — formulations reconnues", () => {
   it.each([
     ["Blazer à 32% de réussite à 3pts", "blazer", "fg3", 0.32],
     ["Les Blazers à 32% à 3 pts", "blazers", "fg3", 0.32],
+    ["Les Blazers à 50% à 2 points", "blazers", "fg2", 0.5],
     ["Blazers 32 % à 3 points.", "blazers", "fg3", 0.32],
     ["Les Trail Blazers shootent à 35,5% à trois points", "trail blazers", "fg3", 0.355],
     ["Portland à 32% de réussite derrière l'arc", "portland", "fg3", 0.32],
@@ -58,7 +59,6 @@ describe("parseTeamPctBet — laissé à l'IA", () => {
     "Les Blazers ne dépassent pas 32% à 3pts",
     "Les Blazers à 32% à 3pts et gagnent",
     "Les Blazers à 32% à 3pts sur la série",
-    "Les Blazers à 50% à 2 points",
     "Les Blazers marquent 32 points",
     "Les Blazers mettent 12 paniers à 3 points",
     "Les Blazers à moins de 35% ou plus à 3pts",

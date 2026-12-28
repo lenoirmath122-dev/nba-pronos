@@ -42,6 +42,9 @@ describe("recalcStoredBet : chaque forme stockée appelle le bon calcul", () => 
     ["duel", { structured_duel: { left: { kind: "PLAYER", player_ids: [1], stat: "pts" }, right: { kind: "TEAM", team_id: "a", stat: "ast" }, relation: "GT", multiplier: 1 } }, "predictComparison", [{ kind: "PLAYER", players: ["id:1"], stat: "pts" }, { kind: "TEAM", team: "exterieur", stat: "ast" }, "GT", 1, null, ...MATCH]],
     ["combo", { structured_combo: { conditions: [{ or: [{ kind: "PLAYER", player_ids: [1], stats: ["pts"], threshold: 9, comparison: "OVER" }] }] } }, "predictCombo", [[[{ kind: "PLAYER", players: ["id:1"], team: undefined, stats: ["pts"], threshold: 9, comparison: "OVER" }]], ...MATCH]],
     ["série", { scope: "SERIES", structured_player_id: 7, structured_stat: "pts", structured_threshold: 40, structured_comparison: "OVER" }, "predictSeriesStat", ["id:7", "pts", 40, "OVER", "Celtics", "Heat", "Heat", "2026-12-31"]],
+    ["banc contre banc", { structured_roster_split: { kind: "BENCH_VS", team_id: "a", stat: "pts" }, structured_threshold: 1, structured_comparison: "OVER" }, "predictRosterSplit", ["BENCH_VS", "pts", "exterieur", 1, "OVER", ...MATCH]],
+    ["points dans chaque quart", { structured_period: { period: null, outcome_kind: "TEAM_POINTS_EACH_QUARTER", team_id: "h", player_id: null, exact_count: null }, structured_threshold: 26, structured_comparison: "OVER" }, "predictPeriodTeamOutcome", ["TEAM_POINTS_EACH_QUARTER", null, "domicile", null, 26, "OVER", ...MATCH]],
+    ["devant à chaque quart", { structured_period: { period: null, outcome_kind: "LEADS_EACH_QUARTER", team_id: "h", player_id: null, exact_count: null } }, "predictPeriodTeamOutcome", ["LEADS_EACH_QUARTER", null, "domicile", null, null, null, ...MATCH]],
   ];
   it.each(cases)("%s", async (_, fields, fn, args) => {
     vi.mocked(stats[fn] as never as (...a: unknown[]) => Promise<unknown>).mockResolvedValue(OK);
@@ -49,6 +52,10 @@ describe("recalcStoredBet : chaque forme stockée appelle le bon calcul", () => 
     expect(stats[fn]).toHaveBeenCalledWith(...args);
   });
 
+  it("total pair ou impair : constante, sans appel au service", async () => {
+    expect(await recalcStoredBet(bet({ structured_stat: "total_even" }), CTX)).toEqual({ kind: "PROBA", proba: 0.488 });
+    expect(await recalcStoredBet(bet({ structured_stat: "total_even", structured_negation: true }), CTX)).toEqual({ kind: "PROBA", proba: 0.512 });
+  });
   it("négation d'un événement", async () => {
     vi.mocked(stats.predictBuzzerBeater).mockResolvedValue(OK);
     expect(await recalcStoredBet(bet({ structured_stat: "had_buzzer_beater", structured_negation: true }), CTX)).toEqual({ kind: "PROBA", proba: 0.6 });

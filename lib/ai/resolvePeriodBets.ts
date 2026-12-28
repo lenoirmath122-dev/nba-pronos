@@ -108,6 +108,26 @@ export function computePeriodTeamOutcome(
     return { won, detail: `${wonCount} quart(s)-temps remporté(s)` };
   }
 
+  if (outcomeKind === "TEAM_POINTS_EACH_QUARTER" || outcomeKind === "LEADS_EACH_QUARTER") {
+    if (teamIsHome === null || qs.homeTeam.length < 4 || qs.awayTeam.length < 4) return null;
+    const [team, opponent] = teamIsHome ? [qs.homeTeam, qs.awayTeam] : [qs.awayTeam, qs.homeTeam];
+    const quarters = [0, 1, 2, 3];
+    if (outcomeKind === "TEAM_POINTS_EACH_QUARTER") {
+      if (threshold === null || !comparison) return null;
+      const won = quarters.every((i) => (comparison === "UNDER" ? team[i] < threshold : team[i] > threshold));
+      return { won, detail: `${team.slice(0, 4).join(", ")} points par quart-temps` };
+    }
+    // Score CUMULÉ à la fin de chaque quart-temps, l'égalité ne compte pas ; la prolongation non plus.
+    const scores = (["Q1", "Q2", "Q3", "Q4"] as const).map((q) => {
+      const indices = cumulativeQuarterIndices(q);
+      return [sumQuarterRange(team, indices), sumQuarterRange(opponent, indices)];
+    });
+    return {
+      won: scores.every(([own, other]) => own > other),
+      detail: `score à la fin de chaque quart-temps : ${scores.map((s) => s.join("-")).join(", ")}`,
+    };
+  }
+
   if (outcomeKind === "LEADS_HALF_RESULT") {
     if (teamIsHome === null || match.home_score === null || match.away_score === null) return null;
     const indices = periodQuarterIndices("H1");
@@ -160,6 +180,13 @@ export function computePeriodTeamOutcome(
     const teamSum = teamIsHome ? homeSum : awaySum;
     const oppSum = teamIsHome ? awaySum : homeSum;
     return { won: teamSum > oppSum, detail: `${homeSum}-${awaySum} sur cette période` };
+  }
+
+  if (outcomeKind === "TEAM_POINTS") {
+    if (teamIsHome === null || threshold === null || !comparison) return null;
+    const actual = teamIsHome ? homeSum : awaySum;
+    const won = comparison === "UNDER" ? actual < threshold : actual > threshold;
+    return { won, detail: `${actual} points marqués sur cette période` };
   }
 
   if (outcomeKind === "POINT_SHARE_PCT") {

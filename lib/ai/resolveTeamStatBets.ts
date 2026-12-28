@@ -2,7 +2,7 @@ import "server-only";
 import { getServiceClient } from "@/lib/supabase/service";
 import { recomputeBet } from "@/lib/scoring/recompute";
 import { TEAM_STAT_CODES, TEAM_PERCENTAGE_STATS, type TeamStatCode } from "./teamStatCodes";
-import { type ResolveBetsSummary, resolveNbaGameId, resolveNbaTeamId } from "./resolveBetsShared";
+import { type ResolveBetsSummary, teamRowsValue, resolveNbaGameId, resolveNbaTeamId } from "./resolveBetsShared";
 
 type EligibleTeamStatBetRow = {
   id: string;
@@ -21,19 +21,8 @@ const TEAM_STAT_RESOLUTION_LABELS_FR: Record<TeamStatCode, string> = {
   pts: "points", reb: "rebonds", ast: "passes décisives", fg3m: "3-points réussis", stl: "interceptions", blk: "contres",
   oreb: "rebonds offensifs", ft: "% aux lancers francs", fg: "% au tir", fg3: "% à 3-points", fga: "tirs tentés",
   tov: "pertes de balle",
-};
-
-// Chantier "% tir équipe" (24/08/2026, GAPS_OUVERTS.md) -- ft/fg/fg3 n'ont
-// PAS de colonne pré-calculée dans stats_box_scores (contrairement aux
-// autres TEAM_STAT_CODES, sommables directement) : besoin de sommer les 2
-// colonnes brutes réussites/tentatives sur tous les joueurs de l'équipe
-// pour CE match, puis calculer le ratio -- même principe que
-// PCT_MAKES_ATTEMPTS_COLUMNS (résolution JOUEUR, plus haut dans ce fichier),
-// agrégé équipe entière au lieu d'un seul joueur.
-const TEAM_PCT_MAKES_ATTEMPTS_COLUMNS: Record<"ft" | "fg" | "fg3", readonly [string, string]> = {
-  ft: ["ftm", "fta"],
-  fg: ["fgm", "fga"],
-  fg3: ["fg3m", "fg3a"],
+  fgm: "paniers réussis", ftm: "lancers francs réussis", fta: "lancers francs tentés", fg3a: "tirs à 3-points tentés",
+  fg2: "% à 2-points",
 };
 
 /** Pièce (a) du chantier paris équipe, suite (GAPS_OUVERTS.md, 23/08/2026)
@@ -129,7 +118,7 @@ export async function resolveCalculableTeamStatBets(): Promise<ResolveBetsSummar
         continue;
       }
       if (TEAM_PERCENTAGE_STATS.has(stat)) {
-        const [makesCol, attemptsCol] = TEAM_PCT_MAKES_ATTEMPTS_COLUMNS[stat as "ft" | "fg" | "fg3"];
+        // ft/fg/fg3/fg2 : réussites / tentatives de toute l'équipe, cf. teamRowsValue().
         // Selection LITTERALE fixe (les 6 colonnes des 3 stats de %), pas un
         // template dynamique -- le typage genere de @supabase/supabase-js
         // pour .select() analyse la chaine litteralement, un template
@@ -143,9 +132,7 @@ export async function resolveCalculableTeamStatBets(): Promise<ResolveBetsSummar
           summary.skipped.push({ betId: bet.id, reason: "pas encore de stats synchronisées pour cette équipe" });
           continue;
         }
-        const totalMakes = rows.reduce((sum, r) => sum + (((r as Record<string, number | null>)[makesCol]) ?? 0), 0);
-        const totalAttempts = rows.reduce((sum, r) => sum + (((r as Record<string, number | null>)[attemptsCol]) ?? 0), 0);
-        actualStat = totalAttempts > 0 ? totalMakes / totalAttempts : 0;
+        actualStat = teamRowsValue(stat, rows) ?? 0;
       } else {
         const { data: rows } = await supabase
           .from("stats_box_scores")

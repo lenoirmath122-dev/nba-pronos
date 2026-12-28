@@ -183,6 +183,19 @@ describe("resolveCalculableTeamStatBets — forme équipe précise", () => {
   });
 });
 
+describe("resolveCalculableTeamStatBets — stats ouvertes au lot 4", () => {
+  it.each([
+    ["fgm", 14, "WON"], ["fgm", 15, "LOST"], ["ftm", 6, "WON"], ["fta", 8, "WON"], ["fg3a", 9, "WON"], ["fg2", 0.59, "WON"], ["fg2", 0.61, "LOST"],
+  ])("%s > %s -> %s", async (stat, threshold, outcome) => {
+    seed("stats_box_scores", [
+      boxScoreRow({ team_id: NBA_TEAM_A, player_id: 1, fgm: 10, fga: 20, fg3m: 2, fg3a: 6, ftm: 5, fta: 6 }),
+      boxScoreRow({ team_id: NBA_TEAM_A, player_id: 2, fgm: 5, fga: 10, fg3m: 1, fg3a: 4, ftm: 2, fta: 3 }),
+    ]); // 15 paniers, 12/20 à 2 points.
+    seed("bets", [betRow({ id: "l4", structured_stat: stat, structured_threshold: threshold })]);
+    expect((await resolveCalculableTeamStatBets()).resolved).toEqual([{ betId: "l4", outcome }]);
+  });
+});
+
 describe("resolveCalculableTeamStatBets — forme combinée (total_)", () => {
   it("somme TOUTES les lignes du match, les 2 équipes confondues -> WON", async () => {
     seed("stats_box_scores", [

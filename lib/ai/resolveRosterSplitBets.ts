@@ -2,10 +2,11 @@ import "server-only";
 import { getServiceClient } from "@/lib/supabase/service";
 import { recomputeBet } from "@/lib/scoring/recompute";
 import type { StatCode } from "./statCodes";
-import { type ResolveBetsSummary, type BoxScoreRow, computeOutcome, resolveNbaGameId, resolveNbaTeamId } from "./resolveBetsShared";
+import type { RosterSplitKind } from "./statsService";
+import { type ResolveBetsSummary, type BoxScoreRow, computeOutcome, countingStatValue, resolveNbaGameId, resolveNbaTeamId } from "./resolveBetsShared";
 
 type StructuredRosterSplit = {
-  kind: "STARTERS_SUM" | "BENCH_SUM" | "STARTERS_SHARE";
+  kind: RosterSplitKind;
   team_id: string;
   stat: string;
 };
@@ -32,6 +33,14 @@ export function sumBoxRows(rows: RosterSplitBoxRow[]): BoxScoreRow {
     technical_fouls: sum("technical_fouls"),
     tov: sum("tov"), pf: sum("pf"),
   };
+}
+
+/** « Le banc de A fait plus de N fois celui de B » (N = 1 sans facteur). */
+export function versusOutcome(
+  own: number | null, other: number | null, multiplier: number | null, comparison: "OVER" | "UNDER" | null,
+): boolean | null {
+  if (own === null || other === null || multiplier === null || !comparison) return null;
+  return comparison === "UNDER" ? own < multiplier * other : own > multiplier * other;
 }
 
 /** Chantier "5 majeur / banc" (GAPS_OUVERTS.md, 24/08/2026) -- résolution
@@ -120,6 +129,21 @@ export async function resolveCalculableRosterSplitBets(): Promise<ResolveBetsSum
     } else if (rs.kind === "BENCH_SUM") {
       won = computeOutcome(stat, bet.structured_threshold, bet.structured_comparison, sumBoxRows(bench));
       detail = `total banc (${bench.length} joueurs, position vide)`;
+    } else if (rs.kind === "BENCH_VS" || rs.kind === "STARTERS_VS") {
+      const { data: opponentRows } = await supabase
+        .from("stats_box_scores")
+        .select("player_id, position, pts, reb, ast, fg3m, stl, blk, ftm, fta, fgm, fga, fg3a, oreb, plus_minus, technical_fouls, tov, pf")
+        .eq("game_id", gameId)
+        .neq("team_id", nbaTeamId);
+      if (!opponentRows || opponentRows.length === 0) {
+        summary.skipped.push({ betId: bet.id, reason: "pas encore de stats synchronisées pour l'équipe adverse" });
+        continue;
+      }
+      const isBench = rs.kind === "BENCH_VS";
+      const own = countingStatValue(stat, sumBoxRows(isBench ? bench : starters));
+      const other = countingStatValue(stat, sumBoxRows((opponentRows as RosterSplitBoxRow[]).filter((r) => Boolean(r.position) !== isBench)));
+      won = versusOutcome(own, other, bet.structured_threshold, bet.structured_comparison);
+      detail = `${isBench ? "banc" : "5 majeur"} : ${own}, ${isBench ? "banc" : "5 majeur"} adverse : ${other}`;
     } else {
       // STARTERS_SHARE : pas un seuil brut, une FRACTION du total équipe --
       // même calcul que POINT_SHARE_PCT (computePeriodTeamOutcome plus haut).

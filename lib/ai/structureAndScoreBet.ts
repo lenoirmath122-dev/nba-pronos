@@ -40,9 +40,10 @@ import {
 import { COMBO_WIN_STAT, COMBO_MARGIN_STAT, COMBO_STARTER_STAT, COMBO_QUARTERS_WON_STAT, COMBO_PERIOD_STATS, type TeamStatCode } from "./teamStatCodes";
 import { probaToDifficulty } from "./difficultyTiers";
 import { NO_THRESHOLD_STATS, type StatCode } from "./statCodes";
-import { NO_THRESHOLD_MATCH_STATS, type MatchStatCode } from "./matchStatCodes";
+import { NO_THRESHOLD_MATCH_STATS, TOTAL_EVEN_RATE, type MatchStatCode } from "./matchStatCodes";
 import {
   TEAM_TARGETED_PERIOD_OUTCOMES,
+  WHOLE_MATCH_PERIOD_OUTCOMES,
   estimateLeadsPeriodResultProba,
   periodTeamFieldsComplete,
   type PeriodCode,
@@ -609,9 +610,10 @@ export async function structureAndScoreBet(
     }
 
     // Forme ÉQUIPE. outcome_kind requis ; period requis SAUF pour
-    // QUARTERS_WON_COUNT (porte sur le match entier).
+    // ceux qui portent sur les 4 quarts-temps (WHOLE_MATCH_PERIOD_OUTCOMES).
     const outcomeKind = periodBet.outcome_kind as PeriodOutcomeKind | null;
-    if (!outcomeKind || (outcomeKind !== "QUARTERS_WON_COUNT" && !periodBet.period)) {
+    const period = outcomeKind && WHOLE_MATCH_PERIOD_OUTCOMES.has(outcomeKind) ? null : (periodBet.period as PeriodCode | null);
+    if (!outcomeKind || (!WHOLE_MATCH_PERIOD_OUTCOMES.has(outcomeKind) && !period)) {
       await markNotCalculable("AI_INCOMPLETE", structuration);
       return;
     }
@@ -663,7 +665,7 @@ export async function structureAndScoreBet(
 
     const prediction = await predictPeriodTeamOutcome(
       outcomeKind,
-      (periodBet.period as PeriodCode | null) ?? null,
+      period,
       equipeVisee,
       periodBet.exact_count,
       periodBet.threshold,
@@ -685,7 +687,7 @@ export async function structureAndScoreBet(
       p_structured_duel: null,
       p_structured_combo: null,
       p_structured_period: {
-        period: periodBet.period,
+        period,
         outcome_kind: outcomeKind,
         team_id: teamId,
         player_id: null,
@@ -1468,7 +1470,9 @@ export async function structureAndScoreBet(
       // fidèle pour le calcul de repos/contexte équipe.
       const asOfDate = matchTeams.nbaDate;
       const prediction =
-        matchTotal.stat === "went_to_ot"
+        matchTotal.stat === "total_even"
+          ? { proba: TOTAL_EVEN_RATE }
+          : matchTotal.stat === "went_to_ot"
           ? await predictOvertime(matchTeams.homeTeamName, matchTeams.awayTeamName, asOfDate)
           : matchTotal.stat === "had_backcourt_turnover"
             ? await predictBackcourtTurnover(matchTeams.homeTeamName, matchTeams.awayTeamName, asOfDate)
