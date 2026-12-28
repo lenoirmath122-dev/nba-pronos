@@ -267,6 +267,11 @@
      correspondant en bas de page une fois le ticker passé en position:fixed. */
   --ticker-height: var(--tap-target-min);
 
+  /* Rappels collés en haut au défilement (components/ui/StickyReminder) :
+     titre de l'onglet, puis nuit en cours sur Jouer. */
+  --reminder-bar-height: min(2.5rem, 52px); /* plafonné : texte agrandi */
+  --reminder-night-height: min(2rem, 42px);
+
   /* Points de rupture — RÉFÉRENCE seulement : une media query ne lit pas var(),
      elle utilise les px littéraux. Ici pour documentation (§11.2). */
   --breakpoint-sm: 640px;  --breakpoint-md: 768px;  --breakpoint-lg: 1024px;

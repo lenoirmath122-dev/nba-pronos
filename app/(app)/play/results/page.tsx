@@ -7,6 +7,7 @@ import { getNextKickoff } from "@/lib/queries/home";
 import { EmptyState } from "@/components/home/EmptyState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { WeekBanner } from "@/components/play/WeekBanner";
+import { themeColors } from "@/lib/weeklyTheme/colors";
 import { getCurrentWeekTheme } from "@/lib/weeklyTheme/read";
 import { PlayTabs } from "@/components/play/PlayTabs";
 import { BracketEntry } from "@/components/play/BracketEntry";
@@ -77,7 +78,13 @@ export default async function PlayResultsPage({ searchParams }: { searchParams: 
   return (
     <ShowcaseProvider showcases={showcases}>
     <div className={`${styles.page} photo-page`} data-tour-page="/play/results">
-      <ScreenHeader bleed title="Jouer" action={<BracketEntry />}>
+      <ScreenHeader
+        bleed
+        title="Jouer"
+        compactDetail={week?.name}
+        compactColors={week?.teams.map((team) => themeColors(team.abbreviation)?.solid ?? "transparent")}
+        action={<BracketEntry />}
+      >
         {week && <WeekBanner theme={week} />}
       </ScreenHeader>
       <PlayTabs active="RESULTS" />

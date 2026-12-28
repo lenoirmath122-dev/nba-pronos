@@ -158,4 +158,5 @@ Panel : https://claude.ai/artifact/WSFMQLbyoqUre9im1QXkig (copie locale de la pa
 - Deux ajouts demandés le 27/12, sans migration :
   - Notif au joueur quand l'admin valide, refuse ou recote son prono perso (`lib/push/notifyBetDecision.ts`). Push seulement, pas d'e-mail ; recote et relance de l'IA : avant le coup d'envoi seulement.
   - Jouer : une ligne par nuit NBA (jour de New York), à glisser au doigt ou aux flèches, y compris sur téléphone ; affiches toujours sur une seule ligne, qui glisse aussi (`MatchDayGroup`). Pas de passage automatique au match suivant.
+- Ajout du 28/12 : en-tête réduit à une ligne, collé en haut au défilement sur tous les onglets (`CompactBar`, `StickyReminder`), et nuit en cours juste dessous sur Jouer. Masqué pendant le guide.
 - Suite : validation de l'utilisateur, note de mise à jour (popup admin et Instagram), puis production avec son accord.

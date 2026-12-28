@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getHomeData } from "@/lib/queries/home";
 import { addDays } from "@/lib/recaps/period";
+import { CompactBar } from "@/components/ui/CompactBar";
+import { ordinal, pointsLabel } from "@/lib/recaps/text";
 import { HomeHeader } from "@/components/home/HomeHeader";
 import { RecapBlock } from "@/components/home/RecapBlock";
 import { EmptyState } from "@/components/home/EmptyState";
@@ -55,6 +57,10 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       <h1 className={styles.srOnly}>Actualité</h1>
       <MarkFeedSeen latestAt={latestFeedAt} />
       {week && <WeekLine teams={week.teams.map((team) => team.abbreviation)} />}
+      <CompactBar
+        title="Actualité"
+        detail={header.rank === null ? undefined : `${ordinal(header.rank)} · ${pointsLabel(header.totalPoints)}`}
+      />
       <HomeHeader header={header} />
       <ReopenJournalButton />
       {/* Activation des notifications (p3-13) — ne rend rien une fois

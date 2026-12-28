@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import type { MatchDay, UpcomingMatchRow } from "@/lib/queries/play";
 import { UpcomingRow } from "./UpcomingRow";
+import { StickyReminder } from "@/components/ui/StickyReminder";
 import { alignInScroller, motionBehavior, revealMatchCard } from "./matchScroller";
 import styles from "./MatchDayGroup.module.css";
 
@@ -101,6 +102,7 @@ export function MatchDayGroup({ day, maxBetPoints }: MatchDayGroupProps) {
   }, []);
 
   const visible = position.visible.split(",").map(Number);
+  const progressClass = matches.every(isDone) ? `${styles.progress} ${styles.progressDone}` : styles.progress;
 
   function goTo(index: number) {
     const card = scrollerRef.current?.children[index];
@@ -114,12 +116,18 @@ export function MatchDayGroup({ day, maxBetPoints }: MatchDayGroupProps) {
 
   return (
     <section className={styles.day} aria-label={day.label}>
+      <StickyReminder level="night">
+        <span className={styles.reminderLabel} aria-hidden="true">
+          {day.label}
+        </span>
+        <span className={progressClass} aria-hidden="true">
+          {progressLabel(matches)}
+        </span>
+      </StickyReminder>
       <div className={styles.head}>
         <div className={styles.topline}>
           <p className={styles.hint}>{day.hint}</p>
-          <p className={matches.every(isDone) ? `${styles.progress} ${styles.progressDone}` : styles.progress}>
-            {progressLabel(matches)}
-          </p>
+          <p className={progressClass}>{progressLabel(matches)}</p>
         </div>
         <h3 className={styles.dayLabel}>{day.label}</h3>
       </div>
