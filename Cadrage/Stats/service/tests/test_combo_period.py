@@ -25,6 +25,7 @@ def _stub(monkeypatch):
 
     monkeypatch.setattr(sc, "_compute_period_proba_once", fake_period)
     monkeypatch.setattr(sc, "_compute_team_stat_proba_once", lambda *a, **k: {"proba": 0.4})
+    monkeypatch.setattr(sc, "_compute_team_pct_proba_once", lambda *a, **k: {"proba": 0.4})
     return calls
 
 

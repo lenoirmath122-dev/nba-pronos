@@ -9,7 +9,7 @@ import { TEAM_STAT_CODES, TEAM_STAT_LABELS_FR, COMBO_WIN_STAT, COMBO_MARGIN_STAT
 import { COMPARISON_PLAYER_STAT_CODES, COMPARISON_TEAM_STAT_CODES } from "./comparisonCodes";
 import type { KnownRosters } from "./roster";
 import { BARE_NUMBER_RULE, resolveInclusiveComparison, THRESHOLD_COMPARISONS, THRESHOLD_COMPARISON_DESCRIPTION } from "./inclusiveThreshold";
-import { recordAnthropicUsage } from "./usageTracking";
+import { recordAnthropicUsage, STRUCTURE_MAX_TOKENS } from "./usageTracking";
 
 // Union des 2 listes de codes valides dans un duel (joueur OU équipe,
 // cf. comparisonCodes.ts) -- un seul champ Zod pour les 2 côtés, la
@@ -162,8 +162,8 @@ const BetStructurationSchema = z.object({
               .array(z.enum(COMBO_STAT_CODES as [string, ...string[]]))
               .describe(
                 "1 code = condition normale. 2+ codes = SOMME de plusieurs stats pour LE MÊME joueur (style PRA, " +
-                  "ex. \"25pts+12reb+8pas cumulés\" -> [\"pts\",\"reb\",\"ast\"]). Si players a 2+ noms, stats doit " +
-                  "rester à 1 seul code (cumul entre joueurs, pas de croisement joueurs×stats).",
+                  "ex. \"25pts+12reb+8pas cumulés\" -> [\"pts\",\"reb\",\"ast\"]). Si players a 2+ noms, " +
+                  "1 seul code, sauf « stocks » ([\"stl\",\"blk\"]) ou cumul de stats demandé pour l'ensemble des joueurs.",
               ),
             threshold: z.number().nullable().describe("null uniquement si stats=[\"dd\"], [\"td\"] ou [\"win\"] (probabilité directe). Obligatoire pour [\"margin\"]. Null aussi pour [\"starter\"]."),
             comparison: z.enum(THRESHOLD_COMPARISONS).describe(THRESHOLD_COMPARISON_DESCRIPTION),
@@ -240,7 +240,7 @@ function buildStaticSystemText(): string {
     "suivantes :\n" +
     teamStatList +
     "\nL'équipe peut être désignée par sa ville ou son surnom, même au SINGULIER ou mal orthographié (\"Blazer\" = " +
-    "Portland Trail Blazers, \"Laker\", \"Celtic\"). POURCENTAGE DE RÉUSSITE D'ÉQUIPE : stat=\"fg3\" (à 3 points, " +
+    "Portland Trail Blazers, \"Laker\", \"Celtic\"), ou par son sigle (\"les Lac\" = LAC = LA Clippers, \"Lal\" = LA Lakers). POURCENTAGE DE RÉUSSITE D'ÉQUIPE : stat=\"fg3\" (à 3 points, " +
     "derrière l'arc), \"ft\" (lancers francs) ou \"fg\" (aux tirs), threshold en fraction 0-1. \"N% de réussite\" sans " +
     "autre précision se lit TOUJOURS AT_LEAST, jamais \"exactement\" (ex. \"Blazer à 32% de réussite à 3pts\" -> " +
     "stat=fg3, threshold=0.32, comparison=AT_LEAST)." +
@@ -257,14 +257,18 @@ function buildStaticSystemText(): string {
     "marque plus que Booker+Brooks cumulés\" (joueur vs somme de 2, GT), \"Boston prend plus de rebonds que " +
     "Philadelphie\" (2 équipes, GT), \"écart de points entre LeBron et Bronny inférieur à 20\" (2 joueurs, " +
     "DIFF_LT), \"les Spurs ont au moins 2 fois plus d'interceptions que les Knicks\" (2 équipes, GT, " +
-    "multiplicateur), \"Hauser ou Pritchard marque au moins 3 paniers à 3 points\" (2 joueurs, OR, threshold=2 -- ce threshold-là est STRICT, \"au moins 3\" = dépasse 2).\n\n" +
+    "multiplicateur), PART D'UNE ÉQUIPE : \"Tatum marque au moins 1 quart des points " +
+    "de son équipe\" (joueur vs SA propre équipe, GT, multiplier=0.25 ; un tiers = 0.3333, la moitié = 0.5 ; \"quart\" n'est " +
+    "pas ici un quart-temps), \"Dallas a un meilleur 3PT% que San Antonio\" (2 équipes, GT, stat=fg3), " +
+    "\"Hauser ou Pritchard marque au moins 3 paniers à 3 points\" (2 joueurs, OR, threshold=2 -- ce threshold-là est STRICT, \"au moins 3\" = dépasse 2).\n\n" +
     "5. bet_subject=COMBO -- PLUSIEURS conditions reliées par un ET (TOUTES doivent être vraies). Chaque " +
     "condition vise UN joueur, une SOMME de plusieurs joueurs (même stat), ou UNE équipe, avec sa propre stat/" +
     "seuil/comparaison. Une condition peut aussi sommer PLUSIEURS stats pour UN MÊME joueur (style PRA). " +
     "Exemples : \"Cunningham marque plus de 25 points et réalise plus de 5 passes\" (2 conditions, même joueur, " +
     "stats différentes), \"Wembanyama réalise au moins 25 points, 12 rebonds et 8 passes\" (1 condition, 3 stats " +
     "sommées pour Wembanyama), \"le cumul des points de Castle et Harper est supérieur à 40\" (1 condition, 2 " +
-    "joueurs, 1 stat sommée -- cumul EXPLICITE), \"Brunson et Cunningham ont au moins 20 points\" (SANS mot de cumul = CHACUN : 2 conditions, une par joueur, JAMAIS 1 condition à 2 joueurs), \"Sengun marque au moins 23 points et prend au moins 13 rebonds\" (2 conditions), " +
+    "joueurs, 1 stat sommée -- cumul EXPLICITE), \"Flagg et Wembanyama cumulent minimum 8 stocks\" (stocks = interceptions + contres : 1 condition, " +
+    "2 joueurs, stats=[\"stl\",\"blk\"], threshold=8 AT_LEAST), \"Brunson et Cunningham ont au moins 20 points\" (SANS mot de cumul = CHACUN : 2 conditions, une par joueur, JAMAIS 1 condition à 2 joueurs), \"Sengun marque au moins 23 points et prend au moins 13 rebonds\" (2 conditions), " +
     "\"Minnesota marque entre 101 et 110 points inclus\" (2 conditions SUR LA MÊME équipe/stat : threshold=101 " +
     "AT_LEAST et threshold=110 AT_MOST -- une fourchette est toujours 2 conditions, jamais un seul seuil). " +
     "Le VAINQUEUR du match est une condition comme une autre : stats=[\"win\"], kind=team1/team2, threshold=null, " +
@@ -387,7 +391,7 @@ export async function structureBet(
     // individuellement mais même risque structurel.
     const response = await client.messages.parse({
       model,
-      max_tokens: 2048,
+      max_tokens: STRUCTURE_MAX_TOKENS,
       system: [
         { type: "text", text: buildStaticSystemText(), cache_control: { type: "ephemeral" } },
         // Omis si vide : l\'API refuse un bloc texte vide (voir systemBlocks.ts).

@@ -67,6 +67,11 @@ export function estimateWorstCaseCostUsd(model: string, inputChars: number, maxT
 // Claude (structureAndScoreBet.ts), jamais après coup.
 export const DAILY_COST_CAP_USD = 5;
 
+/** Longueur maximale d'une réponse des fonctions structure*Bet(). La réflexion du
+ *  modèle compte dedans : à 2048, un combo de 4 joueurs (1 777 jetons de réflexion
+ *  mesurés le 28/12/2026) était parfois coupé, donc refusé sans explication. */
+export const STRUCTURE_MAX_TOKENS = 4096;
+
 /** Plafond quotidien de la popup hebdomadaire (lot 5) : coupe-circuit, pas un
  *  budget. Compté à part de la structuration (filtre sur `call_site`) et
  *  FERMÉ : une lecture en erreur vaut plafond atteint. */

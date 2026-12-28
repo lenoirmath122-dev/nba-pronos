@@ -49,7 +49,7 @@ import {
   type PeriodOutcomeKind,
 } from "./periodStatCodes";
 import type { BetCategory } from "@/lib/labels/bets";
-import { COMPARISON_PLAYER_STAT_CODES, COMPARISON_TEAM_STAT_CODES } from "./comparisonCodes";
+import { COMPARISON_PLAYER_STAT_CODES, COMPARISON_TEAM_STAT_CODES, exactFraction, isInclusiveRatioText } from "./comparisonCodes";
 import { resolveKnownRosters, type KnownRosters } from "./roster";
 import { DAILY_COST_CAP_USD, getTodaySpendUsd } from "./usageTracking";
 import { buildCalculabilityDiagnosis, type AiTrace, type NotCalculableReason } from "./notCalculableReason";
@@ -163,7 +163,7 @@ async function resolveKnownRostersForSeries(
  *  après "la") sont deux vrais paris partis vers le schéma général. Les
  *  autres variantes sont rattrapées par la seconde chance (suggestBetRoute.ts). */
 const PERIOD_KEYWORD_REGEX =
-  /quart[s]?[\s-]?temps|mi[e]?[\s-]?temp[a-z]?\b|\bla\s+[a-z]i[\s-]?temps\b|\bqt\d*\b|\bmt\d*\b|\b(?:\d{1,2}\s*(?:e|è|er|ère|ème|eme|éme)?|premier|première|deuxi[eè]me|troisi[eè]me|quatri[eè]me|dernier|derni[eè]re)\s+quarts?\b(?!\s+de\s+finale)/i;
+  /quart[s]?[\s-]?temps|mi[e]?[\s-]?temp[a-z]?\b|\bla\s+[a-z]i[\s-]?temps\b|\bqt\d*\b|\bmt\d*\b|\b(?:\d{1,2}\s*(?:e|è|er|ère|ème|eme|éme)?|premier|première|deuxi[eè]me|troisi[eè]me|quatri[eè]me|dernier|derni[eè]re)\s+quarts?\b(?!\s+(?:de\s+finale|d(?:es|e\s+(?:ses|leurs|tous\s+les))\s+points))/i;
 
 /** Détecte un texte "de forme" pari 5 majeur/banc AVANT tout appel Claude
  *  (24/08/2026, GAPS_OUVERTS.md, chantier "5 majeur/banc") -- même
@@ -273,6 +273,10 @@ const BLOCK_ON_PLAYER_KEYWORD_REGEX = /\bcontres?\s+sur\b/i;
  *  couvert. */
 const COMBO_NESTED_OR_KEYWORD_REGEX = /\bet\b[^.!?]*\bou\b|\bou\b[^.!?]*\bet\b/i;
 
+/** « 6 passes ou plus », « 15 points ou moins » : un seuil, pas une alternative
+ *  (28/12/2026) -- retiré du texte avant le test ci-dessus. */
+const OR_MORE_OR_LESS_REGEX = /\bou\s+(?:plus|moins|davantage|\+|-)(?![\p{L}\d])/giu;
+
 export type BetRoutingDecision =
   | "PERIOD"
   | "ROSTER_COUNT"
@@ -305,7 +309,7 @@ export function routeBetDescription(description: string): BetRoutingDecision {
   if (TECHNICAL_FOULS_COUNT_KEYWORD_REGEX.test(description)) return "TECHNICAL_FOULS_COUNT";
   if (LAST_BASKET_KEYWORD_REGEX.test(description)) return "LAST_BASKET";
   if (BLOCK_ON_PLAYER_KEYWORD_REGEX.test(description)) return "BLOCK_ON_PLAYER";
-  if (COMBO_NESTED_OR_KEYWORD_REGEX.test(description)) return "COMBO_NESTED_OR";
+  if (COMBO_NESTED_OR_KEYWORD_REGEX.test(description.replace(OR_MORE_OR_LESS_REGEX, " "))) return "COMBO_NESTED_OR";
   if (parseTeamPctBet(description)) return "TEAM_PCT";
   return "GENERAL";
 }
@@ -1653,7 +1657,10 @@ export async function structureAndScoreBet(
       const left = leftResult.operand;
       const right = rightResult.operand;
 
-      const multiplier = comparisonBet.multiplier ?? 1;
+      const multiplier = exactFraction(comparisonBet.multiplier ?? 1);
+      // « au moins un quart » : l'égalité suffit ; « plus d'un quart » : non.
+      const inclusive =
+        comparisonBet.relation === "GT" && comparisonBet.multiplier !== null && isInclusiveRatioText(description);
       const needsThreshold = comparisonBet.relation === "DIFF_LT" || comparisonBet.relation === "OR";
       const relationThreshold = needsThreshold ? comparisonBet.threshold : null;
       if (needsThreshold && relationThreshold === null) {
@@ -1693,6 +1700,7 @@ export async function structureAndScoreBet(
         right: operandMeta(right, prediction.rightPlayerIds),
         relation: comparisonBet.relation,
         multiplier,
+        ...(inclusive ? { inclusive: true } : {}),
       };
 
       await supabase.rpc("update_bet_structuration", {

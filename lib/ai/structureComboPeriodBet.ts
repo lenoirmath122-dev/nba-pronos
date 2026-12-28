@@ -5,7 +5,7 @@ import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { STAT_CODES } from "./statCodes";
 import { TEAM_STAT_CODES, COMBO_WIN_STAT, COMBO_MARGIN_STAT, COMBO_STARTER_STAT, COMBO_PERIOD_STATS } from "./teamStatCodes";
-import { recordAnthropicUsage } from "./usageTracking";
+import { recordAnthropicUsage, STRUCTURE_MAX_TOKENS } from "./usageTracking";
 import { applyInclusiveThreshold, INCLUSIVE_DESCRIPTION } from "./inclusiveThreshold";
 
 // Combo mêlant match entier et période (S4 fin, 20/10/2026) : « tirent à plus
@@ -101,7 +101,7 @@ export async function structureComboPeriodBet(
   try {
     const response = await client.messages.parse({
       model,
-      max_tokens: 2048,
+      max_tokens: STRUCTURE_MAX_TOKENS,
       system: [
         { type: "text", text: buildStaticSystemText(), cache_control: { type: "ephemeral" } },
         // Omis si vide : l\'API refuse un bloc texte vide (voir systemBlocks.ts).
