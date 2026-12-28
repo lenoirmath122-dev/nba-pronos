@@ -203,3 +203,32 @@ MVP ou homme du match, blessures, dunks, spectateurs, paris vagues : ils restent
 - [ ] Chaque exemple cité ici est couvert par un test.
 - [ ] Un vrai coup d'envoi a été observé en production. Si aucun match n'a encore eu lieu, le dire dans le bilan et donner la requête de contrôle.
 - [ ] Le suivi du projet est à jour et le bilan final est envoyé.
+
+---
+
+## Bilan (28/12/2026)
+
+17 points livrés et en production : lot 1 (#396), lot 2 (#397), lot 3 (#398), lot 4 (#399). Une migration (`20261228190000_bet_tipoff_proba.sql`), 4 déploiements du service, aucun modèle réentraîné (un modèle neuf ne gagnait que 1 à 4 %).
+
+| Mesure | Avant | Après |
+|---|---|---|
+| Appels identiques | jusqu'à 5 valeurs sur 12 | 1 seule |
+| Brier, 150 vrais paris joueurs résolus | 0,220 | 0,202 |
+| Brier « le joueur joue-t-il » (matchs jamais vus) | 0,147 | 0,080 |
+| Brier duel de joueurs | 0,240 | 0,186 |
+| Brier « N joueurs à 10 points ou plus » | 0,400 | 0,190 |
+
+Incident : vers 20 h 35, le 3e déploiement a mis tous les calculs en erreur pendant environ 3 minutes (clé Supabase finissant par un retour à la ligne). Retour arrière immédiat, corrigé et vérifié avant le 4e déploiement.
+
+**Reste à observer** : un vrai coup d'envoi (premier le 31/12 à 19 h, Paris). Requête de contrôle :
+
+```sql
+select m.scheduled_at, b.status, b.initial_proba, b.final_proba, b.final_proba_at,
+       b.initial_difficulty, b.validated_difficulty
+from bets b join matches m on m.id = b.match_id
+where m.scheduled_at between '2026-12-31' and now()
+  and b.is_calculable and b.calculated_proba is not null
+order by m.scheduled_at;
+```
+
+Attendu : `final_proba` et `final_proba_at` remplies, sauf pari validé ou corrigé par un admin, ou recalcul impossible (la proba de soumission est alors gardée).

@@ -388,9 +388,12 @@ jamais d'exception propagée). Les modèles (61 joblib, 920 Mo) sont relus du
 disque à chaque appel, sans cache, 2 à 3 fois par requête (vérification de
 cohérence) ; le service Cloud Run tourne à 2 Gi depuis le 09/10/2026 avec un cache
 LRU borné en octets (PR #154, déployé le 09/10 : `service/model_cache.py`,
-`GET /cache-stats`, `MODEL_CACHE_MAX_BYTES`=1,1 Go, 0 = désactivé). Les probas
-d'un même appel répété ne sont pas stables (3 valeurs sur 20 appels, avec ou
-sans cache), voir `GAPS_OUVERTS.md`. Alimente aussi une partie des tables
+`GET /cache-stats`, `MODEL_CACHE_MAX_BYTES`=1,1 Go, 0 = désactivé). Depuis
+le 28/12/2026 (#396 à #399), deux appels identiques donnent la même proba ; le calcul
+tient compte de la chance que le joueur joue. La proba d'un pari est provisoire à la
+soumission puis recalculée au coup d'envoi (`lib/ai/finalizeBetProbas.ts`,
+`recalcStoredBet.ts`, cron `/api/cron/bet-tipoff`, colonnes `initial_*` / `final_*` de
+`bets`) ; un pari validé ou corrigé par un admin n'est jamais recalculé. Alimente aussi une partie des tables
 `stats_*` de Supabase via des scripts de backfill/synchro quotidienne
 (`refresh_daily.py`, workflow `refresh-stats-supabase.yml`).
 Depuis la PR #134 (07/10/2026) : chaque exécution de `refresh_daily.py` écrit
