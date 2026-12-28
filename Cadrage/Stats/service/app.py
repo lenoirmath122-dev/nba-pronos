@@ -108,6 +108,7 @@ class PredictRequest(BaseModel):
     adversaire: str | None = None
     exterieur: bool = False
     repos: int = 2
+    as_of_date: str | None = None  # date NBA du match : seuls les matchs anterieurs comptent
 
     @model_validator(mode="after")
     def _un_seul_identifiant_joueur(self):
@@ -157,7 +158,7 @@ def predict(req: PredictRequest):
     try:
         result = supabase_context.compute_proba(
             sb, player_id, req.stat, req.seuil,
-            opponent_id=opponent_id, is_home=0 if req.exterieur else 1, rest_days=req.repos,
+            opponent_id=opponent_id, is_home=0 if req.exterieur else 1, rest_days=req.repos, as_of_date=req.as_of_date,
         )
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
@@ -815,7 +816,7 @@ def predict_player_period(req: PredictPlayerPeriodRequest):
     try:
         result = supabase_context.compute_player_period_proba(
             sb, player_id, req.stat, req.period, home_id, away_id,
-            req.seuil, req.comparison, rest_days=req.repos,
+            req.seuil, req.comparison, rest_days=req.repos, as_of_date=req.as_of_date,
         )
     except ValueError as e:
         raise HTTPException(400, str(e)) from e

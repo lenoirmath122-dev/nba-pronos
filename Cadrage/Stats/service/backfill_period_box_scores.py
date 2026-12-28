@@ -72,12 +72,17 @@ def get_client():
 def known_period_game_ids(client) -> set:
     """game_id déjà présents dans stats_box_scores_by_period -- backfill
     resumable, on ne refait jamais un match déjà traité."""
-    rows = fetch_all_rows(lambda start, end: client.table("stats_box_scores_by_period").select("game_id").range(start, end))
+    rows = fetch_all_rows(
+        lambda start, end: client.table("stats_box_scores_by_period").select("game_id, player_id, period").range(start, end),
+        key=("game_id", "player_id", "period"),
+    )
     return {r["game_id"] for r in rows}
 
 
 def all_game_ids(client) -> list:
-    rows = fetch_all_rows(lambda start, end: client.table("stats_matchs").select("game_id").range(start, end))
+    rows = fetch_all_rows(
+        lambda start, end: client.table("stats_matchs").select("game_id").range(start, end), key=("game_id",)
+    )
     return sorted({r["game_id"] for r in rows})
 
 

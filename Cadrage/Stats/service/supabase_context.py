@@ -61,18 +61,31 @@ PAGE_SIZE = 1000  # limite par defaut de PostgREST (meme constante que
 VS_ADVERSAIRE_STATS = ("pts", "reb", "ast", "fg3m", "stl", "blk", "fga", "fg3a", "oreb", "tov")
 
 
-def fetch_all_rows(query_builder) -> list:
+def fetch_all_rows(query_builder, key: tuple) -> list:
     """Recupere TOUTES les lignes en paginant avec .range() -- query_builder
     est une fonction (start, end) -> reponse PostgREST, pour composer
-    .select()/.eq() avant de paginer."""
-    rows: list = []
-    start = 0
-    while True:
-        page = query_builder(start, start + PAGE_SIZE - 1).execute().data
-        rows.extend(page)
-        if len(page) < PAGE_SIZE:
+    .select()/.eq() avant de paginer.
+
+    key : colonnes de la cle primaire, OBLIGATOIRES dans le .select(). Sans
+    ordre total, PostgreSQL peut changer de plan d'une page a l'autre : les
+    pages se recouvrent (matchs comptes double, d'autres absents), cause des
+    probas instables corrigee le 28/12/2026. Une insertion concurrente peut
+    encore decaler les pages : doublon -> on relit une fois, puis on refuse."""
+    for attempt in range(2):
+        rows: list = []
+        start = 0
+        while True:
+            query = query_builder(start, start + PAGE_SIZE - 1)
+            for column in key:
+                query = query.order(column)
+            page = query.execute().data
+            rows.extend(page)
+            if len(page) < PAGE_SIZE:
+                break
+            start += PAGE_SIZE
+        if len({tuple(r[c] for c in key) for r in rows}) == len(rows):
             return rows
-        start += PAGE_SIZE
+    raise ValueError(f"Lecture paginee incoherente : lignes en double sur {key}, meme apres une 2e lecture.")
 
 
 # Bilan des probas du 12/11/2026 : stats_box_scores contient aussi des matchs
@@ -93,14 +106,27 @@ def _nba_games_only(query):
     return query
 
 
+def _before(query, as_of_date):
+    """Borne une requete stats_box_scores aux matchs anterieurs a as_of_date
+    (date NBA du match vise, heure de New York). None = pas de borne."""
+    return query if as_of_date is None else query.lt("game_date", str(as_of_date))
+
+
 def find_player(client, query: str) -> tuple:
     # Bug reel corrige le 22/08/2026 (signale par l'utilisateur -- "Zaccharie
     # Risacher" jamais trouve malgre l'orthographe correcte en base) : sans
     # pagination, stats_joueurs (1052 lignes au 22/08/2026, > 1000) se
     # tronquait silencieusement aux 1000 premieres -- meme bug deja corrige
     # dans refresh_daily.py::known_game_ids, jamais applique ici.
+    #
+    # "id:2544" : identifiant NBA deja resolu a la soumission (recalcul au coup
+    # d'envoi, 28/12/2026) -- aucune recherche par nom.
+    if query.startswith("id:"):
+        player_id = int(query[3:])
+        return player_id, f"player_id={player_id}"
     rows = fetch_all_rows(
-        lambda start, end: client.table("stats_joueurs").select("player_id, first_name, family_name").range(start, end)
+        lambda start, end: client.table("stats_joueurs").select("player_id, first_name, family_name").range(start, end),
+        key=("player_id",),
     )
     df = pd.DataFrame(rows)
     df["full_name"] = df["first_name"] + " " + df["family_name"]
@@ -120,7 +146,8 @@ def find_team(client, query: str) -> tuple:
     # mais meme pagination que find_player() par coherence/prudence plutot
     # que de laisser un 2e appel non pagine a cote du 1er corrige.
     rows = fetch_all_rows(
-        lambda start, end: client.table("stats_equipes").select("team_id, tricode, city, name").range(start, end)
+        lambda start, end: client.table("stats_equipes").select("team_id, tricode, city, name").range(start, end),
+        key=("team_id",),
     )
     df = pd.DataFrame(rows)
     df["full_name"] = df["city"] + " " + df["name"]
@@ -138,14 +165,17 @@ def find_team(client, query: str) -> tuple:
     return int(r.team_id), r.full_name
 
 
-def build_context(client, player_id: int, opponent_id, is_home: int, rest_days: int) -> tuple:
+def build_context(client, player_id: int, opponent_id, is_home: int, rest_days: int, as_of_date=None) -> tuple:
     """Meme contrat que build_context() dans tester_modele.py (memes cles de
     contexte, meme fenetre de 10 derniers matchs REELEMENT connus) -- source
-    Supabase (stats_box_scores) au lieu de nba.db local."""
+    Supabase (stats_box_scores) au lieu de nba.db local.
+
+    as_of_date : seuls les matchs STRICTEMENT anterieurs comptent (28/12/2026).
+    Sans cette borne, un pari recalcule apres le match lisait son propre resultat."""
     rows = (
-        _nba_games_only(client.table("stats_box_scores")
+        _before(_nba_games_only(client.table("stats_box_scores")
         .select("game_date, minutes, pts, reb, ast, fg3m, stl, blk, plus_minus, "
-                 "ftm, fta, fgm, fga, fg3a, oreb, tov, pf, ts_pct, usg_pct, games_played_season_avant"))
+                 "ftm, fta, fgm, fga, fg3a, oreb, tov, pf, ts_pct, usg_pct, games_played_season_avant")), as_of_date)
         .eq("player_id", player_id)
         .order("game_date", desc=True)
         .limit(10)
@@ -196,8 +226,8 @@ def build_context(client, player_id: int, opponent_id, is_home: int, rest_days: 
     # colonne unique avant ce changement.
     if opponent_id is not None:
         vs_adv = (
-            _nba_games_only(client.table("stats_box_scores")
-            .select(", ".join(VS_ADVERSAIRE_STATS)))
+            _before(_nba_games_only(client.table("stats_box_scores")
+            .select(", ".join(VS_ADVERSAIRE_STATS))), as_of_date)
             .eq("player_id", player_id)
             .eq("opponent_team_id", opponent_id)
             .execute()
@@ -259,7 +289,7 @@ def _prior_season(seasons_known, target_season: str):
     return max(candidates, key=start_year) if candidates else None
 
 
-def _team_roster_continuity(client, team_id: int, season: str, seasons_known) -> float:
+def _team_roster_continuity(client, team_id: int, season: str, seasons_known, as_of_date) -> float:
     """Equivalent Supabase de compute_roster_continuity() (build_features.py),
     reduit a une SEULE equipe et aux 2 seules saisons utiles (prealable +
     cible) -- au lieu de toute la base. Meme regle : "coeur d'effectif" =
@@ -274,10 +304,12 @@ def _team_roster_continuity(client, team_id: int, season: str, seasons_known) ->
 
     rows = fetch_all_rows(
         lambda start, end: _nba_games_only(client.table("stats_box_scores")
-        .select("player_id, minutes, season"))
+        .select("game_id, player_id, minutes, season"))
         .eq("team_id", team_id)
         .in_("season", [prior, season])
-        .range(start, end)
+        .lt("game_date", str(as_of_date))
+        .range(start, end),
+        key=("game_id", "player_id"),
     )
     if not rows:
         return np.nan
@@ -345,11 +377,13 @@ def build_team_context(client, team_id: int, opponent_id: int, as_of_date, seaso
     own_rows = fetch_all_rows(
         lambda start, end: _nba_games_only(client.table("stats_box_scores")
         .select(
-            "game_id, game_date, season, opponent_team_id, "
+            "game_id, player_id, game_date, season, opponent_team_id, "
             f"{', '.join(TEAM_COUNTING_STATS)}, off_rating, def_rating, net_rating, pace"
         ))
         .eq("team_id", team_id)
-        .range(start, end)
+        .lt("game_date", str(as_of_date))
+        .range(start, end),
+        key=("game_id", "player_id"),
     )
     if not own_rows:
         raise ValueError(f"Aucun match trouve en base pour cette equipe (team_id={team_id}).")
@@ -376,9 +410,11 @@ def build_team_context(client, team_id: int, opponent_id: int, as_of_date, seaso
 
     opp_rows = fetch_all_rows(
         lambda start, end: _nba_games_only(client.table("stats_box_scores")
-        .select(f"game_id, {', '.join(TEAM_COUNTING_STATS)}"))
+        .select(f"game_id, player_id, {', '.join(TEAM_COUNTING_STATS)}"))
         .eq("opponent_team_id", team_id)
-        .range(start, end)
+        .lt("game_date", str(as_of_date))
+        .range(start, end),
+        key=("game_id", "player_id"),
     )
     opp_totals = pd.DataFrame(opp_rows).groupby("game_id", as_index=False)[TEAM_COUNTING_STATS].sum().rename(
         columns={s: f"opp_{s}" for s in TEAM_COUNTING_STATS}
@@ -416,7 +452,7 @@ def build_team_context(client, team_id: int, opponent_id: int, as_of_date, seaso
     context["confrontations_directes_ecart_moy"] = h2h["margin"].mean() if len(h2h) else np.nan
 
     seasons_known = sorted(team_games["season"].unique())
-    context["continuite_effectif_saison"] = _team_roster_continuity(client, team_id, season, seasons_known)
+    context["continuite_effectif_saison"] = _team_roster_continuity(client, team_id, season, seasons_known, as_of_date)
 
     # Sommes BRUTES equipe sur les 10 derniers matchs (24/08/2026, chantier
     # "% tir equipe") -- equivalent Supabase des colonnes {col}_pour_sum10
@@ -1021,7 +1057,7 @@ _PLAYER_PERIOD_STATS = tuple(s for s in REGRESSION_STATS if s != "plus_minus")
 
 def _compute_player_period_proba_once(
     client, player_id: int, stat: str, period: str, home_team_id: int, away_team_id: int,
-    seuil, comparison: str | None, rest_days: int = 2,
+    seuil, comparison: str | None, rest_days: int = 2, as_of_date=None,
 ) -> dict:
     """Pari joueur+periode (24/08/2026, GAPS_OUVERTS.md) -- ex. "3 contres
     en 1ere mi-temps pour Wembanyama". v2 (26/08/2026) : vrai modele entraine
@@ -1050,14 +1086,14 @@ def _compute_player_period_proba_once(
     if seuil is None or comparison is None:
         raise ValueError("seuil/comparison obligatoires pour un pari joueur+periode.")
 
-    player_team_id = _player_current_team_id(client, player_id)
+    player_team_id = _player_current_team_id(client, player_id, as_of_date)
     if player_team_id not in (home_team_id, away_team_id):
         raise ValueError(f"le joueur (player_id={player_id}) ne joue pour aucune des 2 equipes de ce match.")
     is_home = 1 if player_team_id == home_team_id else 0
     opponent_id = away_team_id if is_home else home_team_id
 
     _, _, label = REGRESSION_STATS[stat]
-    context, _, _ = build_context(client, player_id, opponent_id, is_home=is_home, rest_days=rest_days)
+    context, _, _ = build_context(client, player_id, opponent_id, is_home=is_home, rest_days=rest_days, as_of_date=as_of_date)
     for p in _PLAYER_PERIOD_CODES:
         context[f"period_{p}"] = int(p == period)
 
@@ -1144,7 +1180,7 @@ def _composed_proba(stat: str, context: dict, recent: pd.DataFrame, seuil) -> tu
     return float(proba), f"prediction moyenne = {dist['mean']:.2f} (+/- {dist['scale']:.2f}, normale, stat composee)"
 
 
-def compute_proba(client, player_id: int, stat: str, seuil, opponent_id=None, is_home: int = 1, rest_days: int = 2) -> dict:
+def compute_proba(client, player_id: int, stat: str, seuil, opponent_id=None, is_home: int = 1, rest_days: int = 2, as_of_date=None) -> dict:
     """Equivalent Supabase de compute_proba() (tester_modele.py) -- meme
     contrat/sortie, seule la source du contexte change (build_context()
     ci-dessus au lieu de la version SQLite)."""
@@ -1159,7 +1195,7 @@ def compute_proba(client, player_id: int, stat: str, seuil, opponent_id=None, is
         if famille != "classifier" and seuil is None:
             raise ValueError(f"seuil obligatoire pour la stat {stat}")
 
-    context, ecarttypes, recent = build_context(client, player_id, opponent_id, is_home=is_home, rest_days=rest_days)
+    context, ecarttypes, recent = build_context(client, player_id, opponent_id, is_home=is_home, rest_days=rest_days, as_of_date=as_of_date)
     bundle = None if famille == "composed" else load_model(MODELS_DIR / f"{model_file}.joblib")
 
     if famille == "composed":
@@ -1186,7 +1222,7 @@ def compute_proba(client, player_id: int, stat: str, seuil, opponent_id=None, is
 
 
 def _player_stat_mean_scale(
-    client, player_id: int, stat: str, opponent_id=None, is_home: int = 1, rest_days: int = 2,
+    client, player_id: int, stat: str, opponent_id=None, is_home: int = 1, rest_days: int = 2, as_of_date=None,
 ) -> tuple[float, float]:
     """(pred_mean, scale) pour un joueur, SANS seuil -- coeur de
     compute_proba() (regression uniquement) extrait pour le chantier
@@ -1209,7 +1245,7 @@ def _player_stat_mean_scale(
     simplifications deja acceptees dans ce projet -- UNDER = 1-OVER,
     independance des 2 cotes d'un duel, etc)."""
     if stat in COMPOSED_STATS:
-        context, _, recent = build_context(client, player_id, opponent_id, is_home=is_home, rest_days=rest_days)
+        context, _, recent = build_context(client, player_id, opponent_id, is_home=is_home, rest_days=rest_days, as_of_date=as_of_date)
         dist = _composed_distribution(stat, context, recent)
         return dist["mean"], dist["scale"]
     if stat not in REGRESSION_STATS:
@@ -1218,7 +1254,7 @@ def _player_stat_mean_scale(
             f"{sorted(REGRESSION_STATS) + sorted(COMPOSED_STATS)})"
         )
     model_file, raw_col_key, _ = REGRESSION_STATS[stat]
-    context, ecarttypes, _ = build_context(client, player_id, opponent_id, is_home=is_home, rest_days=rest_days)
+    context, ecarttypes, _ = build_context(client, player_id, opponent_id, is_home=is_home, rest_days=rest_days, as_of_date=as_of_date)
     bundle = load_model(MODELS_DIR / f"{model_file}.joblib")
     X = pd.DataFrame([context])[bundle["feature_cols"]]
     pred_mean = float(bundle["model"].predict(X)[0])
@@ -1231,7 +1267,7 @@ def _player_stat_mean_scale(
     return pred_mean, scale
 
 
-def _player_current_team_id(client, player_id: int) -> int:
+def _player_current_team_id(client, player_id: int, as_of_date=None) -> int:
     """Equipe NBA reelle actuelle d'un joueur -- team_id de sa ligne
     stats_box_scores la plus recente. Necessaire pour un duel : deduire
     is_home (feature reelle des modeles joueur, cf. SHARED_COLS dans
@@ -1240,8 +1276,8 @@ def _player_current_team_id(client, player_id: int) -> int:
     connait pas forcement a l'avance (contrairement a un pari PLAYER
     simple, ou player_team est deja resolu par l'IA)."""
     rows = (
-        _nba_games_only(client.table("stats_box_scores")
-        .select("team_id, game_date"))
+        _before(_nba_games_only(client.table("stats_box_scores")
+        .select("team_id, game_date")), as_of_date)
         .eq("player_id", player_id)
         .order("game_date", desc=True)
         .limit(1)
@@ -1270,6 +1306,7 @@ def _team_starters(client, team_id: int, as_of_date, n_recent_games: int = 10) -
         .lt("game_date", str(as_of_date))
         .neq("position", "")
         .order("game_date", desc=True)
+        .order("player_id")
         .limit(n_recent_games * 5)
         .execute()
         .data
@@ -1334,6 +1371,7 @@ def _team_rotation(client, team_id: int, as_of_date, n_recent_games: int = 15, t
         .eq("team_id", team_id)
         .lt("game_date", str(as_of_date))
         .order("game_date", desc=True)
+        .order("player_id")
         .limit(n_recent_games * 15)
         .execute()
         .data
@@ -1422,7 +1460,7 @@ def _resolve_weighted_operand(
     means, variances, player_ids = [], [], []
     for name in players:
         player_id, _ = find_player(client, name)
-        player_team_id = _player_current_team_id(client, player_id)
+        player_team_id = _player_current_team_id(client, player_id, as_of_date)
         player_ids.append(player_id)
         if player_team_id not in (home_team_id, away_team_id):
             # Joueur absent des 2 equipes de ce match (26/08/2026,
@@ -1442,7 +1480,7 @@ def _resolve_weighted_operand(
         opponent_id = away_team_id if is_home else home_team_id
         scales = []
         for stat in stats:
-            mean, scale = _player_stat_mean_scale(client, player_id, stat, opponent_id=opponent_id, is_home=is_home)
+            mean, scale = _player_stat_mean_scale(client, player_id, stat, opponent_id=opponent_id, is_home=is_home, as_of_date=as_of_date)
             means.append(mean)
             scales.append(scale)
         variances.append(_player_sum_variance(client, player_id, stats, scales, as_of_date))
@@ -1565,7 +1603,7 @@ def _condition_proba(
     # (meme convention que la resolution : pas de ligne de box score = faux).
     if kind == "PLAYER" and stats == [COMBO_STARTER_STAT]:
         player_id, _ = find_player(client, players[0])
-        player_team_id = _player_current_team_id(client, player_id)
+        player_team_id = _player_current_team_id(client, player_id, as_of_date)
         meta = {"kind": "PLAYER", "player_ids": [player_id], "stats": stats}
         if player_team_id not in (home_team_id, away_team_id):
             return 0.0, meta
@@ -1623,7 +1661,7 @@ def _condition_proba(
 
         name = players[0]
         player_id, _ = find_player(client, name)
-        player_team_id = _player_current_team_id(client, player_id)
+        player_team_id = _player_current_team_id(client, player_id, as_of_date)
         if player_team_id not in (home_team_id, away_team_id):
             # Joueur absent des 2 equipes de ce match (26/08/2026, meme gap
             # que _resolve_weighted_operand() ci-dessus) -- valeur reelle
@@ -1644,7 +1682,7 @@ def _condition_proba(
             return proba, {"kind": "PLAYER", "player_ids": [player_id], "stats": stats}
         is_home = 1 if player_team_id == home_team_id else 0
         opponent_id = away_team_id if is_home else home_team_id
-        result = compute_proba(client, player_id, stat, seuil, opponent_id=opponent_id, is_home=is_home)
+        result = compute_proba(client, player_id, stat, seuil, opponent_id=opponent_id, is_home=is_home, as_of_date=as_of_date)
         proba = result["proba"]
         if comparison == "UNDER" and stat not in CLASSIFIER_STATS:
             proba = 1 - proba
@@ -1963,7 +2001,7 @@ def _compute_combo_proba_once(
             continue  # cluster pas "propre" (dd/td mele a autre chose dans son groupe) -- pas corrige, independance simple conservee
 
         player_id, _ = find_player(client, name)
-        player_team_id = _player_current_team_id(client, player_id)
+        player_team_id = _player_current_team_id(client, player_id, as_of_date)
         if player_team_id not in (home_team_id, away_team_id):
             raise ValueError(f"\"{name}\" ne joue pour aucune des 2 equipes de ce match.")
         is_home = 1 if player_team_id == home_team_id else 0
@@ -1978,7 +2016,7 @@ def _compute_combo_proba_once(
                 if c["kind"] != "PLAYER" or len(c.get("joueurs") or []) != 1 or len(c["stats"]) != 1 or c["stats"][0] not in _DOUBLE_CATEGORIES:
                     ok = False  # condition inattendue dans ce groupe (ex. OR entre 2 joueurs differents) -- prudence
                     break
-                mean, scale = _player_stat_mean_scale(client, player_id, c["stats"][0], opponent_id=opponent_id, is_home=is_home)
+                mean, scale = _player_stat_mean_scale(client, player_id, c["stats"][0], opponent_id=opponent_id, is_home=is_home, as_of_date=as_of_date)
                 factor = _dd_td_conditional_factor(mean, scale, c["seuil"], c["comparison"])
                 if factor is None:
                     ok = False  # comparison="UNDER", pas de formule fiable (cf. docstring)
@@ -2091,8 +2129,8 @@ def _compute_series_stat_proba_once(
     p_a_home = compute_home_win_proba(client, team_a_id, team_b_id, as_of_date, season=season)["p_home_win"]
     p_a_away = 1 - compute_home_win_proba(client, team_b_id, team_a_id, as_of_date, season=season)["p_home_win"]
 
-    stat_home = compute_proba(client, player_id, stat, seuil, opponent_id=opponent_id, is_home=1)
-    stat_away = compute_proba(client, player_id, stat, seuil, opponent_id=opponent_id, is_home=0)
+    stat_home = compute_proba(client, player_id, stat, seuil, opponent_id=opponent_id, is_home=1, as_of_date=as_of_date)
+    stat_away = compute_proba(client, player_id, stat, seuil, opponent_id=opponent_id, is_home=0, as_of_date=as_of_date)
 
     p_stat_home, p_stat_away = stat_home["proba"], stat_away["proba"]
     if comparison == "UNDER" and stat not in CLASSIFIER_STATS:
@@ -2206,7 +2244,7 @@ def _compute_roster_split_proba_once(
     starters = _team_starters(client, team_id, as_of_date)
     means, variances = [], []
     for pid in starters:
-        mean, scale = _player_stat_mean_scale(client, pid, stat, opponent_id=opponent_id, is_home=is_home)
+        mean, scale = _player_stat_mean_scale(client, pid, stat, opponent_id=opponent_id, is_home=is_home, as_of_date=as_of_date)
         means.append(mean)
         variances.append(scale ** 2)
     starters_mean = sum(means)
@@ -2289,14 +2327,14 @@ def poisson_binomial_pmf(probs: list[float]) -> list[float]:
     return pmf
 
 
-def _player_condition_proba(client, player_id: int, stat: str, threshold, comparison, opponent_id: int, is_home: int) -> float:
+def _player_condition_proba(client, player_id: int, stat: str, threshold, comparison, opponent_id: int, is_home: int, as_of_date=None) -> float:
     """P(1 joueur remplit la condition stat/threshold/comparison) --
     reutilise TEL QUEL compute_proba() (couverture complete : regression,
     classifier dd/td, pourcentage ft/fg/fg3, aucune restriction contrairement
     au chantier duel/roster-split qui se limitent a REGRESSION_STATS) puis
     inverse pour UNDER -- meme geste EXACT que _condition_proba() (chantier
     combo, cas SIMPLE PLAYER)."""
-    result = compute_proba(client, player_id, stat, threshold, opponent_id=opponent_id, is_home=is_home)
+    result = compute_proba(client, player_id, stat, threshold, opponent_id=opponent_id, is_home=is_home, as_of_date=as_of_date)
     proba = result["proba"]
     if comparison == "UNDER" and stat not in CLASSIFIER_STATS:
         proba = 1 - proba
@@ -2355,7 +2393,7 @@ def _compute_roster_count_proba_once(
         entries += _resolve_roster_count_pool(client, away_team_id, home_team_id, 0, as_of_date, pool)
 
     probs = [
-        _player_condition_proba(client, pid, stat, stat_threshold, stat_comparison, opp_id, is_home)
+        _player_condition_proba(client, pid, stat, stat_threshold, stat_comparison, opp_id, is_home, as_of_date)
         for pid, opp_id, is_home in entries
     ]
     pmf = poisson_binomial_pmf(probs)
@@ -2406,7 +2444,7 @@ def _resolve_superlative_other_players(
         for pid in _team_rotation(client, team_id, as_of_date):
             if pid == excluded_player_id:
                 continue
-            mean, scale = _player_stat_mean_scale(client, pid, stat, opponent_id=opponent_id, is_home=is_home)
+            mean, scale = _player_stat_mean_scale(client, pid, stat, opponent_id=opponent_id, is_home=is_home, as_of_date=as_of_date)
             others.append((mean, scale))
     return others
 
@@ -2438,12 +2476,12 @@ def _compute_superlative_proba_once(
             f"stat non supportee pour un superlatif : {stat} (seules les stats comptees le sont : "
             f"{sorted(REGRESSION_STATS)})"
         )
-    player_team_id = _player_current_team_id(client, player_id)
+    player_team_id = _player_current_team_id(client, player_id, as_of_date)
     if player_team_id not in (home_team_id, away_team_id):
         raise ValueError(f"le joueur (player_id={player_id}) ne joue pour aucune des 2 equipes de ce match.")
     is_home = 1 if player_team_id == home_team_id else 0
     opponent_id = away_team_id if is_home else home_team_id
-    mean_x, scale_x = _player_stat_mean_scale(client, player_id, stat, opponent_id=opponent_id, is_home=is_home)
+    mean_x, scale_x = _player_stat_mean_scale(client, player_id, stat, opponent_id=opponent_id, is_home=is_home, as_of_date=as_of_date)
 
     others = _resolve_superlative_other_players(client, stat, player_id, home_team_id, away_team_id, as_of_date)
     if not others:
@@ -2493,7 +2531,7 @@ def compute_superlative_proba(*args, **kwargs) -> dict:
 # (aucun nouveau .joblib, juste une nouvelle facon de combiner l'existant).
 # ============================================================================
 
-def _player_expected_fgm(client, player_id: int, opponent_id: int, is_home: int, rest_days: int = 2) -> float:
+def _player_expected_fgm(client, player_id: int, opponent_id: int, is_home: int, rest_days: int = 2, as_of_date=None) -> float:
     """Nombre de paniers (tirs au panier reussis, 2 ou 3 points -- PAS les
     lancers francs) ATTENDU pour CE joueur sur CE match -- n_hat (tentatives
     attendues) * p_hat (taux estime), MEME formule EXACTE que run_pct()
@@ -2506,7 +2544,7 @@ def _player_expected_fgm(client, player_id: int, opponent_id: int, is_home: int,
     de _compute_team_pct_proba_once() -- meme situation deja documentee
     la-bas)."""
     bundle = load_model(MODELS_DIR / "fg_pct.joblib")
-    context, _, _ = build_context(client, player_id, opponent_id, is_home=is_home, rest_days=rest_days)
+    context, _, _ = build_context(client, player_id, opponent_id, is_home=is_home, rest_days=rest_days, as_of_date=as_of_date)
     X = pd.DataFrame([context])[bundle["attempts_feature_cols"]]
     n_hat = max(round(float(bundle["attempts_model"].predict(X)[0])), 1)
     k = bundle["shrinkage_k"]
@@ -2535,14 +2573,14 @@ def _compute_last_basket_proba_once(
     money-time (qui prend les derniers tirs, pas juste "qui tire le plus en
     moyenne"). Bassin ELARGI des 2 equipes via _team_rotation() -- meme
     bassin que ROSTER_COUNT/SUPERLATIVE."""
-    player_team_id = _player_current_team_id(client, player_id)
+    player_team_id = _player_current_team_id(client, player_id, as_of_date)
     if player_team_id not in (home_team_id, away_team_id):
         raise ValueError(f"le joueur (player_id={player_id}) ne joue pour aucune des 2 equipes de ce match.")
 
     expected_fgm: dict[int, float] = {}
     for team_id, opponent_id, is_home in ((home_team_id, away_team_id, 1), (away_team_id, home_team_id, 0)):
         for pid in _team_rotation(client, team_id, as_of_date):
-            expected_fgm[pid] = _player_expected_fgm(client, pid, opponent_id, is_home)
+            expected_fgm[pid] = _player_expected_fgm(client, pid, opponent_id, is_home, as_of_date=as_of_date)
 
     # Le joueur vise peut etre absent du bassin ELARGI (top 15 par equipe,
     # _team_rotation) sans etre absent du match -- calcule sa part a part
@@ -2552,7 +2590,7 @@ def _compute_last_basket_proba_once(
     if player_id not in expected_fgm:
         is_home = 1 if player_team_id == home_team_id else 0
         opponent_id = away_team_id if is_home else home_team_id
-        expected_fgm[player_id] = _player_expected_fgm(client, player_id, opponent_id, is_home)
+        expected_fgm[player_id] = _player_expected_fgm(client, player_id, opponent_id, is_home, as_of_date=as_of_date)
 
     total = sum(expected_fgm.values())
     if total <= 0:
@@ -2586,8 +2624,8 @@ def _compute_block_on_player_proba_once(
     entraine -- chantier "petits gains groupes", 24/08/2026) -- un contre ne
     peut se produire QUE sur un tir de l'equipe adverse, jamais un
     coequipier, d'ou la garde explicite ci-dessous."""
-    blocker_team_id = _player_current_team_id(client, blocker_id)
-    victim_team_id = _player_current_team_id(client, victim_id)
+    blocker_team_id = _player_current_team_id(client, blocker_id, as_of_date)
+    victim_team_id = _player_current_team_id(client, victim_id, as_of_date)
     if blocker_team_id not in (home_team_id, away_team_id) or victim_team_id not in (home_team_id, away_team_id):
         raise ValueError("le bloqueur et/ou le joueur vise ne jouent pour aucune des 2 equipes de ce match.")
     if blocker_team_id == victim_team_id:
@@ -2595,11 +2633,11 @@ def _compute_block_on_player_proba_once(
 
     blocker_is_home = 1 if blocker_team_id == home_team_id else 0
     blocker_opponent_id = away_team_id if blocker_is_home else home_team_id
-    lambda_blocker, _ = _player_stat_mean_scale(client, blocker_id, "blk", opponent_id=blocker_opponent_id, is_home=blocker_is_home)
+    lambda_blocker, _ = _player_stat_mean_scale(client, blocker_id, "blk", opponent_id=blocker_opponent_id, is_home=blocker_is_home, as_of_date=as_of_date)
 
     victim_is_home = 1 if victim_team_id == home_team_id else 0
     victim_opponent_id = away_team_id if victim_is_home else home_team_id
-    victim_fga, _ = _player_stat_mean_scale(client, victim_id, "fga", opponent_id=victim_opponent_id, is_home=victim_is_home)
+    victim_fga, _ = _player_stat_mean_scale(client, victim_id, "fga", opponent_id=victim_opponent_id, is_home=victim_is_home, as_of_date=as_of_date)
     team_fga, _ = _team_stat_mean_scale(client, "fga", victim_team_id, victim_opponent_id, victim_is_home, as_of_date, season=season)
     if team_fga <= 0:
         raise ValueError("Impossible d'estimer le volume de tirs de l'equipe visee.")

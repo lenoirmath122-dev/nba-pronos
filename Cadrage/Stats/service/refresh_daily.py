@@ -122,18 +122,31 @@ PAGE_SIZE = 1000  # limite par defaut de PostgREST -- toute lecture "table
 # trouve en testant le 21/08/2026, cf. JOURNAL_SESSIONS.md).
 
 
-def fetch_all_rows(query_builder) -> list:
+def fetch_all_rows(query_builder, key: tuple) -> list:
     """Récupère TOUTES les lignes d'une requête Supabase en paginant avec
     .range() -- query_builder est une fonction (start, end) -> réponse
-    PostgREST, pour pouvoir composer .select()/.eq() avant de paginer."""
-    rows: list = []
-    start = 0
-    while True:
-        page = query_builder(start, start + PAGE_SIZE - 1).execute().data
-        rows.extend(page)
-        if len(page) < PAGE_SIZE:
+    PostgREST, pour pouvoir composer .select()/.eq() avant de paginer.
+
+    key : colonnes de la cle primaire, OBLIGATOIRES dans le .select(). Sans
+    ordre total, PostgreSQL peut changer de plan d'une page a l'autre : les
+    pages se recouvrent (matchs comptes double, d'autres absents), cause des
+    probas instables corrigee le 28/12/2026. Une insertion concurrente peut
+    encore decaler les pages : doublon -> on relit une fois, puis on refuse."""
+    for attempt in range(2):
+        rows: list = []
+        start = 0
+        while True:
+            query = query_builder(start, start + PAGE_SIZE - 1)
+            for column in key:
+                query = query.order(column)
+            page = query.execute().data
+            rows.extend(page)
+            if len(page) < PAGE_SIZE:
+                break
+            start += PAGE_SIZE
+        if len({tuple(r[c] for c in key) for r in rows}) == len(rows):
             return rows
-        start += PAGE_SIZE
+    raise ValueError(f"Lecture paginee incoherente : lignes en double sur {key}, meme apres une 2e lecture.")
 
 
 def current_season_label(today: dt.date) -> str:
@@ -155,7 +168,8 @@ def get_supabase_client():
 
 def known_game_ids(client, season: str) -> set:
     rows = fetch_all_rows(
-        lambda start, end: client.table("stats_matchs").select("game_id").eq("season", season).range(start, end)
+        lambda start, end: client.table("stats_matchs").select("game_id").eq("season", season).range(start, end),
+        key=("game_id",),
     )
     return {r["game_id"] for r in rows}
 
@@ -165,7 +179,8 @@ def season_player_game_counts(client, season: str) -> Counter:
     de départ à games_played_season_avant pour les nouveaux matchs traités
     (incrémenté au fur et à mesure ci-dessous, dans l'ordre chronologique)."""
     rows = fetch_all_rows(
-        lambda start, end: client.table("stats_box_scores").select("player_id").eq("season", season).range(start, end)
+        lambda start, end: client.table("stats_box_scores").select("game_id, player_id").eq("season", season).range(start, end),
+        key=("game_id", "player_id"),
     )
     return Counter(r["player_id"] for r in rows)
 
