@@ -1,5 +1,6 @@
 import { getServiceClient } from "@/lib/supabase/service";
-import { getMatchesByDate, normalizeMatchStatus, type RawMatch } from "@/lib/nba/client";
+import { fetchAndStoreDay } from "@/lib/nba/calendarStore";
+import { normalizeMatchStatus, type RawMatch } from "@/lib/nba/client";
 import { nyDateString } from "@/lib/dates/newyork";
 import { nyDayToSlot } from "@/lib/dates/paris";
 import type { CompetitionType } from "@/lib/competitions/types";
@@ -114,7 +115,7 @@ export async function syncSchedule(referenceDate: Date = new Date()): Promise<Sy
 
   const allMatches: RawMatch[] = [];
   for (const date of horizonDates(referenceDate, SYNC_HORIZON_DAYS)) {
-    const { data, requestsRemaining } = await getMatchesByDate(date);
+    const { data, requestsRemaining } = await fetchAndStoreDay(date);
     allMatches.push(...data);
     result.requestsRemaining = requestsRemaining;
   }
