@@ -65,14 +65,14 @@ export function WeeklyThemeEditor({ week, teams, onChange }: Props) {
 
       <label className={styles.field}>
         <span className={styles.label}>
-          Nom de la semaine ({name.length}/{THEME_LIMITS.name})
+          Nom de la semaine, facultatif ({name.length}/{THEME_LIMITS.name})
         </span>
         <input className={styles.control} value={name} maxLength={THEME_LIMITS.name} onChange={(e) => change({ name: e.target.value })} />
       </label>
 
       <label className={styles.field}>
         <span className={styles.label}>
-          Question ({question.length}/{THEME_LIMITS.question})
+          Question, facultative ({question.length}/{THEME_LIMITS.question})
         </span>
         <textarea
           className={styles.control}
@@ -89,8 +89,8 @@ export function WeeklyThemeEditor({ week, teams, onChange }: Props) {
           <WeekBanner
             theme={{
               weekEndDate: week.weekEndDate,
-              name: name || "Nom de la semaine",
-              question: question || "Ta question",
+              name: name.trim() || chosen.map(nicknameOf).join(" · "),
+              question,
               teams: chosen.map((abbreviation) => ({ abbreviation, nickname: nicknameOf(abbreviation) })),
             }}
           />

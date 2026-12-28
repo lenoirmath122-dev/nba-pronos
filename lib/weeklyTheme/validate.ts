@@ -15,9 +15,9 @@ export function checkThemeInput(input: ThemeInput, nowMs: number): { value: Them
     return { error: "Semaine invalide." };
   }
   if (weekEndDate < currentWeekEndDate(nowMs)) return { error: "Cette semaine est terminée." };
-  if (!name || name.length > THEME_LIMITS.name) return { error: `Nom : de 1 à ${THEME_LIMITS.name} caractères.` };
-  if (!question || question.length > THEME_LIMITS.question) {
-    return { error: `Question : de 1 à ${THEME_LIMITS.question} caractères.` };
+  if (name.length > THEME_LIMITS.name) return { error: `Nom : ${THEME_LIMITS.name} caractères au plus.` };
+  if (question.length > THEME_LIMITS.question) {
+    return { error: `Question : ${THEME_LIMITS.question} caractères au plus.` };
   }
   if (teams.length < 1 || teams.length > THEME_LIMITS.teams) return { error: "Choisis 1 à 3 équipes." };
   if (new Set(teams).size !== teams.length) return { error: "La même équipe est choisie deux fois." };

@@ -231,15 +231,15 @@ export function WeeksStep({ payload, update, context }: StepProps) {
   return (
     <>
       <p className={styles.hint}>
-        Une semaine va du lundi au dimanche soir (nuit du dimanche au lundi comprise). Elle n&apos;est créée que si elle
-        a un nom, une question et une équipe.
+        Une semaine va du lundi au dimanche soir (nuit du dimanche au lundi comprise). Elle est créée dès
+        qu&apos;elle a une équipe ; le nom et la question sont facultatifs.
       </p>
       {ranges.map(({ weekEndDate, days, incomplete }) => {
         const week = payload.weeks.find((w) => w.weekEndDate === weekEndDate) ?? { ...EMPTY_WEEK, weekEndDate };
         return (
           <details key={weekEndDate} className={`${styles.card} ${styles.details}`}>
             <summary>
-              {weekRangeLabel(weekEndDate)} · {week.name || "sans thème"}
+              {weekRangeLabel(weekEndDate)} · {week.name || week.teams.join(", ") || "sans équipe"}
               {incomplete && ` · ${plural(days.length, "jour")} seulement`}
             </summary>
             <WeeklyThemeEditor
@@ -556,7 +556,7 @@ export function PlayoffStep({ payload, update, context }: StepProps) {
 export function Preview({ type, name, payload, context }: StepProps & { name: string }) {
   const tie = (t: { a: string | null; b: string | null }) =>
     `${abbreviation(context.teams, t.a)} – ${abbreviation(context.teams, t.b)}`;
-  const weeks = payload.weeks.filter((w) => w.name && w.question && w.teams.length > 0);
+  const weeks = payload.weeks.filter((w) => w.teams.length > 0);
   const { startsOn, endsOn, publishFrom } = payload.calendar;
   return (
     <div className={styles.card}>
@@ -586,7 +586,7 @@ export function Preview({ type, name, payload, context }: StepProps & { name: st
         <ul className={styles.list}>
           {weeks.map((w) => (
             <li key={w.weekEndDate}>
-              {weekRangeLabel(w.weekEndDate)} : {w.name} ({w.teams.join(", ")}){w.publish ? "" : " — brouillon"}
+              {weekRangeLabel(w.weekEndDate)} : {w.name ? `${w.name} (${w.teams.join(", ")})` : w.teams.join(", ")}{w.publish ? "" : " — brouillon"}
             </li>
           ))}
         </ul>

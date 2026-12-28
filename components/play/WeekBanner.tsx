@@ -21,6 +21,7 @@ function logoClass(abbreviation: string): string {
 // sombre, puis dates, équipes, nom et question. Une photo par zone pourra
 // remplacer le logo plus tard sans changer cette structure.
 export function WeekBanner({ theme }: { theme: WeekTheme }) {
+  const teams = theme.teams.map((team) => team.nickname).join(" · ");
   return (
     <section className={styles.banner} aria-label={theme.name}>
       <div className={styles.zones} aria-hidden="true">
@@ -39,10 +40,11 @@ export function WeekBanner({ theme }: { theme: WeekTheme }) {
       </div>
       <div className={styles.text}>
         <p className={styles.meta}>
-          {[weekRangeLabel(theme.weekEndDate), ...theme.teams.map((team) => team.nickname)].join(" · ")}
+          {/* Sans nom saisi, le titre est déjà la liste des équipes. */}
+          {theme.name === teams ? weekRangeLabel(theme.weekEndDate) : `${weekRangeLabel(theme.weekEndDate)} · ${teams}`}
         </p>
         <p className={styles.name}>{theme.name}</p>
-        <p className={styles.question}>{theme.question}</p>
+        {theme.question && <p className={styles.question}>{theme.question}</p>}
       </div>
     </section>
   );

@@ -135,16 +135,6 @@ describe("manques", () => {
     expect(blocking.join(" ")).toMatch(/nom.*Cup.*Aucun match/);
   });
 
-  it("bloque une semaine nommée sans question, pas une semaine réduite à ses équipes", () => {
-    const week = { weekEndDate: "2027-01-11", name: "", question: "", teams: ["GSW"], publish: false, drawMode: null };
-    const check = (patch: Partial<typeof week>) =>
-      missingItems({ ...input, payload: { ...daily(), weeks: [{ ...week, ...patch }] } });
-    expect(check({ name: "Janvier S2" }).blocking.join(" ")).toContain("Semaines à compléter : 4 – 10 janv. (question)");
-    const teamsOnly = check({});
-    expect(teamsOnly.blocking.join(" ")).not.toContain("à compléter");
-    expect(teamsOnly.warnings.join(" ")).toContain("non créée");
-  });
-
   it("avertit des soirs vides sans bloquer", () => {
     const payload = daily();
     payload.picks = run(payload);

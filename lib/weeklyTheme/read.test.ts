@@ -26,6 +26,11 @@ describe("readCurrentWeekTheme", () => {
     expect(filters).toEqual({ competition_id: "c1", week_end_date: "2027-01-04", status: "PUBLISHED" });
   });
 
+  it("prend les équipes comme nom quand il est vide", async () => {
+    const { supabase } = client({ name: "", question: "", team_abbreviations: ["SAS"] });
+    expect(await readCurrentWeekTheme(supabase, "c1", NOW)).toMatchObject({ name: "Spurs", question: "" });
+  });
+
   it("renvoie null sans semaine, ou si la table n'existe pas", async () => {
     expect(await readCurrentWeekTheme(client(null).supabase, "c1", NOW)).toBeNull();
     expect(await readCurrentWeekTheme(client(null, { code: "42P01" }).supabase, "c1", NOW)).toBeNull();
