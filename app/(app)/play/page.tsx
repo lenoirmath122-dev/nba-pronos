@@ -7,6 +7,7 @@ import { competitionTagline, getPlayUpcoming } from "@/lib/queries/play";
 import { EmptyState } from "@/components/home/EmptyState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { WeekBanner } from "@/components/play/WeekBanner";
+import { themeColors } from "@/lib/weeklyTheme/colors";
 import { getCurrentWeekTheme } from "@/lib/weeklyTheme/read";
 import { PlayTabs } from "@/components/play/PlayTabs";
 import { BracketEntry } from "@/components/play/BracketEntry";
@@ -114,6 +115,8 @@ export default async function PlayUpcomingPage({ searchParams }: { searchParams?
           </RuleHelpButton>
         }
         subtitle={competitionTagline(data.competitionName, data.competitionSchedule)}
+        compactDetail={week?.name}
+        compactColors={week?.teams.map((team) => themeColors(team.abbreviation)?.solid ?? "transparent")}
         action={<BracketEntry />}
       >
         {week && <WeekBanner theme={week} />}

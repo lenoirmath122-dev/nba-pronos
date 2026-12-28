@@ -34,14 +34,15 @@ describe("MatchDayGroup", () => {
   it("compte les pronos prêts et donne une pastille par match", () => {
     render(<MatchDayGroup day={night(match("a", "VALIDATED"), match("b", "READY"), match("c", "TODO"))} maxBetPoints={25} />);
     expect(screen.getByRole("heading", { name: "Nuit du sam. 26 au dim. 27" })).toBeTruthy();
-    expect(screen.getByText("2/3 prêts")).toBeTruthy();
+    // Dans le titre et dans le rappel collé en haut.
+    expect(screen.getAllByText("2/3 prêts")).toHaveLength(2);
     expect(screen.getByRole("link", { name: "Domicile a contre Extérieur a, validé" }).textContent).toBe("PHI-CLE✓");
     expect(screen.getByRole("link", { name: "Domicile c contre Extérieur c, à faire" }).textContent).toBe("PHI-CLE");
   });
 
   it("un seul match : ni pastille ni flèche", () => {
     render(<MatchDayGroup day={night(match("a", "TODO"))} maxBetPoints={25} />);
-    expect(screen.getByText("À faire")).toBeTruthy();
+    expect(screen.getAllByText("À faire")).toHaveLength(2);
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
   });
