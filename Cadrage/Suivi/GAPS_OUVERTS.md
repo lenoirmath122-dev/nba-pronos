@@ -59,8 +59,6 @@ Cadrage : `Cadrage/Fonctionnel/nba_pronos_cadrage_enrichissement_modeles_paris.m
   (enum `AT_LEAST`/`AT_MOST` dans `structureBet`, booléen `inclusive` ailleurs). Vérifié par appels
   réels. Reste : « Hauser ou Pritchard » (COMPARISON/OR) non vérifié ; rejouer d'anciens paris ?
 - **Lot 1 clos (21/10/2026)**. Reste : Lots 2 à 4 (S6 + L8, puis play-by-play, puis séries) avant la bêta Cup du 04/12 / playoffs d'avril.
-- **À part, conversation dédiée** : instabilité des probas (3 valeurs pour 20
-  appels identiques, avec ou sans cache).
 - **Revue des 28 paris traités par l'admin (28/10/2026)** : lots 1 à 4 mergés (#260, #261), lot 5 réduit à
   l'aiguillage (#263). Reste : premier essai réel de `GENERAL>X`, question de précision, Estimation IA et combos de
   quarts. Détail dans `chantiers/CHANTIER_ENRICHISSEMENT_MODELES.md`, section « Revue du 28/10/2026 ».
@@ -236,6 +234,13 @@ Cadrage : `Cadrage/Fonctionnel/nba_pronos_cadrage_enrichissement_modeles_paris.m
   concentration des points sur la star.
 - **Proba 0 % sur un remplaçant** — « Isaiah Joe meilleur marqueur » (03/11) calculé à 0 %, palier 5.
   Cause non cherchée (historique vide ? arrondi ?).
+- **Probas, suites du chantier du 28/12/2026** (chiffres : `Cadrage/Stats/BACKTEST_PROBAS.md`) :
+  - écart par quart-temps : le modèle prédit presque le même écart au Q1 qu'en fin de match (gain possible 2 à 3 %) ;
+  - « N joueurs à X points ou plus » : encore 6 à 8 points de trop aux seuils bas (42 à 48 avant) ;
+  - « le banc marque plus de N » : la moyenne des derniers matchs ferait sans doute mieux que la somme des joueurs ;
+  - toujours refusés : pourcentage de tir d'un joueur sur une mi-temps, « un joueur (n'importe lequel) met plus de N points ».
+- **Difficulté après le chantier probas** — 150 vrais paris joueurs résolus, recalculés : proba moyenne 41 % -> 37 %
+  (44 % gagnés), 36 paris passent à un palier plus dur, 13 à un plus facile. Barème non touché. À revoir mi-janvier.
 - **Grille de difficulté** — paliers 3/4 abaissés à 35/20 % (PR #296, 12/11). À revoir fin novembre :
   le palier 2 (53-66 %) gagne ~80 % du temps pour ~59 % annoncé -> abaisser le palier 1 vers 60 % ?
 
@@ -304,9 +309,6 @@ Cadrage : `Cadrage/Fonctionnel/nba_pronos_cadrage_enrichissement_modeles_paris.m
 - **Décision TTL cache (5 min) / classify-then-structure** reportée faute de
   données de trafic réel (pause actuelle entre alpha et vraie Cup) — à
   revisiter une fois du trafic réel disponible (~20/09/2026).
-- **Backtesting du moteur de proba sur de vrais paris résolus** reporté
-  après le lancement de l'alpha (trop peu de paris résolus avec
-  `calculated_proba` en base pour l'instant).
 
 ## NBA Cup — bêta réelle (octobre-novembre 2026)
 
