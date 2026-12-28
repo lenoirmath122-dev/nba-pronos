@@ -15,6 +15,8 @@ export const PLAYOFFS_DURATION_DAYS = 70;
 /** Apparition écrite pour Cup et Playoffs (elle ne sert qu'au Match du jour). */
 export const BRACKET_PUBLISH_WINDOW_DAYS = 4;
 export const MAX_COMPETITION_DAYS = 250;
+/** Jours de calendrier NBA lus par appel au serveur (une requête par jour). */
+export const DAYS_PER_LOAD = 7;
 
 /** Lundi qui clôt la semaine d'un jour NY. La nuit du dimanche au lundi (jour
  *  NY = dimanche) appartient à la semaine qui se termine. */

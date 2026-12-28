@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FocusTrap } from "@/components/ui/FocusTrap";
 import { Backdrop } from "@/components/ui/Backdrop";
+import { loadAllDays } from "@/lib/drafts/loadAll";
 import { checkSchedule, deleteDraft, launchDraft, loadCalendar, saveDraft, type DraftResult } from "@/lib/actions/admin-drafts";
 import { defaultAnnouncements } from "@/lib/announcements/content";
 import { attachCupGames } from "@/lib/drafts/cup";
-import { deriveCalendar, missingItems, sortPicks } from "@/lib/drafts/rules";
+import { DAYS_PER_LOAD, deriveCalendar, missingItems, sortPicks } from "@/lib/drafts/rules";
 import { editableSchema, type DraftPayload } from "@/lib/drafts/schema";
 import type { Draft, DraftContext } from "@/lib/queries/admin-drafts";
 import { AnnouncementsForm } from "./AnnouncementsForm";
@@ -128,7 +129,28 @@ export function DraftWizard({ draft, context, initialStep }: { draft: Draft; con
       run(async () => {
         // Le serveur ne charge que les jours de la période enregistrée.
         if (!(await save(payload, true))) return;
-        apply(await loadCalendar({ id: draft.id, days, refresh }));
+        await loadAllDays(
+          days,
+          DAYS_PER_LOAD,
+          (batch) => loadCalendar({ id: draft.id, days: batch, refresh }),
+          (result, { done, total }) => {
+            if (!result.success) {
+              setFeedback({ error: true, text: result.error });
+              return;
+            }
+            // Seul le calendrier est repris : une saisie faite pendant le
+            // chargement ne doit pas être écrasée.
+            setPayload((current) => ({ ...current, calendarDays: result.payload.calendarDays }));
+            setUpdatedAt(result.updatedAt);
+            const interrupted = done < total && done % DAYS_PER_LOAD !== 0;
+            const text = interrupted
+              ? (result.message ?? "Chargement interrompu.")
+              : done < total
+                ? `Chargement du calendrier : ${done} jours sur ${total}…`
+                : `${plural(total, "jour chargé", "jours chargés")}.`;
+            setFeedback({ error: interrupted, text });
+          },
+        );
       }),
   };
 

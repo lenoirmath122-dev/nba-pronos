@@ -15,7 +15,7 @@ import { plural } from "@/lib/labels/plural";
 import { calendarFetcher } from "@/lib/drafts/calendar";
 import { attachCupGames } from "@/lib/drafts/cup";
 import { copyName, duplicateCompetitionPayload, duplicateDraftPayload, type DuplicableCompetition } from "@/lib/drafts/duplicate";
-import { competitionDays, deriveCalendar, loadDays, manualEmptyNights, missingItems, scheduleChanges } from "@/lib/drafts/rules";
+import { competitionDays, DAYS_PER_LOAD, deriveCalendar, loadDays, manualEmptyNights, missingItems, scheduleChanges } from "@/lib/drafts/rules";
 import {
   editableSchema,
   emptyPayload,
@@ -38,8 +38,6 @@ export type SimpleResult =
   | { success: true; message: string }
   | { success: false; error: string; updatedAt?: string };
 
-/** Jours chargés par clic (une requête Highlightly chacun). */
-const DAYS_PER_LOAD = 7;
 /** Jours relus au plus avant un lancement. */
 const DAYS_PER_CHECK = 14;
 /** Âge maximal de la relecture des horaires au moment du lancement. */
