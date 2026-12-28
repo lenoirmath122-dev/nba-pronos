@@ -53,17 +53,19 @@ export function ttlUntil(deadline: string | Date): number {
   return Math.max(seconds, 60);
 }
 
-/** Renvoie les ids des abonnements MORTS (410/404) — à supprimer par
+/** `failedCount` : échecs passagers (le message n'est pas parti). Renvoie les
+ *  ids des abonnements MORTS (410/404) — à supprimer par
  *  l'appelant (`push_subscriptions` n'est pas géré ici, ce module ne fait
  *  qu'envoyer). */
 export async function sendPushToSubscriptions(
   subscriptions: PushSubscriptionRow[],
   payload: PushPayload,
   options: { ttlSeconds?: number } = {}
-): Promise<{ deadSubscriptionIds: string[] }> {
+): Promise<{ deadSubscriptionIds: string[]; failedCount?: number }> {
   ensureConfigured();
 
   const deadSubscriptionIds: string[] = [];
+  let failedCount = 0;
 
   await Promise.all(
     subscriptions.map(async (sub) => {
@@ -96,6 +98,7 @@ export async function sendPushToSubscriptions(
         if (statusCode === 404 || statusCode === 410) {
           deadSubscriptionIds.push(sub.id);
         } else {
+          failedCount += 1;
           const service = new URL(sub.endpoint).host;
           const body = (error as { body?: string }).body;
           console.error(`sendPushToSubscriptions: échec ${statusCode ?? "?"} vers ${service}`, body ?? error);
@@ -104,5 +107,5 @@ export async function sendPushToSubscriptions(
     })
   );
 
-  return { deadSubscriptionIds };
+  return failedCount > 0 ? { deadSubscriptionIds, failedCount } : { deadSubscriptionIds };
 }

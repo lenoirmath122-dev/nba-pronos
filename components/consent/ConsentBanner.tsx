@@ -27,7 +27,7 @@ export function ConsentBanner() {
   };
 
   return (
-    <div className={styles.banner} role="dialog" aria-live="polite" aria-label="Choix des cookies">
+    <div className={styles.banner} data-consent-banner="" role="dialog" aria-live="polite" aria-label="Choix des cookies">
       <p className={styles.text}>
         Avec ton accord, nous utilisons le pixel Meta pour mesurer l&apos;efficacité de nos publicités sur
         Instagram et Facebook. Sans accord, rien n&apos;est envoyé à Meta et le site marche pareil.{" "}

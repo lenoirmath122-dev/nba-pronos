@@ -18,8 +18,8 @@ export type CurrentWeekStartInput = {
 };
 
 export type CurrentWeekStart =
-  /** `start: null` = aucun snapshot du tout : la compétition vient de
-   *  démarrer, tout le monde part de 0. */
+  /** `start: null` = aucun snapshot au lundi ni avant : la compétition a
+   *  démarré cette semaine, tout le monde part de 0. */
   | { ok: true; start: string | null; late: boolean }
   /** Des snapshots existent mais aucun depuis le lundi (cron pas encore
    *  passé) : replier sur un snapshot plus ancien recompterait les points de
@@ -28,10 +28,14 @@ export type CurrentWeekStart =
 
 export function resolveCurrentWeekStart(input: CurrentWeekStartInput): CurrentWeekStart {
   const { weekStart, frozenEndDate, earliestOnOrAfterStart, anySnapshotBefore } = input;
+  // Premier snapshot de la compétition pris après le lundi : elle a démarré
+  // cette semaine. Partir de lui ferait perdre les points de la première nuit.
+  if (!frozenEndDate && !anySnapshotBefore && earliestOnOrAfterStart !== weekStart) {
+    return { ok: true, start: null, late: false };
+  }
   const start = frozenEndDate ?? earliestOnOrAfterStart;
   if (start) return { ok: true, start, late: start !== weekStart };
-  if (anySnapshotBefore) return { ok: false, reason: "snapshot de début absent" };
-  return { ok: true, start: null, late: false };
+  return { ok: false, reason: "snapshot de début absent" };
 }
 
 type ScoreRow = {

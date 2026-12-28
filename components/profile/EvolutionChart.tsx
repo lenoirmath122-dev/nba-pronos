@@ -72,6 +72,8 @@ export function EvolutionChart({ data }: { data: PointsEvolutionData }) {
     .map((v, i) => (v === null ? null : { x: xOf(i), y: yOf(v), i }))
     .filter((p): p is { x: number; y: number; i: number } => p !== null);
   const barWidth = Math.min(28, ((X1 - X0) / n) * 0.6);
+  // Au-delà, les chiffres se chevauchent : la valeur se lit alors au toucher.
+  const labelEveryBar = n <= 12;
 
   return (
     <div className={styles.wrapper}>
@@ -121,6 +123,18 @@ export function EvolutionChart({ data }: { data: PointsEvolutionData }) {
                   className={i === shown ? styles.barActive : styles.bar}
                 />
               ))}
+              {labelEveryBar &&
+                rows.map((r, i) => (
+                  <text
+                    key={`v-${r.weekStart}`}
+                    x={xOf(i)}
+                    y={Math.min(yOf(Math.max(r.points, 0)), r.scopeAverage === null ? Y1 : yOf(Math.max(r.scopeAverage, 0))) - 4}
+                    textAnchor="middle"
+                    className={styles.barValue}
+                  >
+                    {r.points}
+                  </text>
+                ))}
               {rows.map((r, i) =>
                 r.scopeAverage === null ? null : (
                   <line
@@ -165,7 +179,7 @@ export function EvolutionChart({ data }: { data: PointsEvolutionData }) {
 
       <p className={styles.legend}>
         {current === "points" && hasScopeDetails
-          ? "Le trait horizontal sur chaque barre marque la moyenne des joueurs de la portée."
+          ? `Le trait horizontal sur chaque barre marque la moyenne des joueurs${scopeName ? " de ta ligue" : ""}. Touche une barre pour voir la semaine.`
           : current === "rank"
             ? "Classement en fin de semaine, le 1er en haut."
             : "Touche un point du graphique pour voir la semaine."}

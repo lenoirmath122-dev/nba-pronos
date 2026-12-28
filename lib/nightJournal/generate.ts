@@ -6,6 +6,9 @@ import { makeToken } from "@/lib/weeklyPopup/tokens";
 import { buildNightJournalFacts } from "./index";
 import { composeContent, personalEdition, templateLeagueArticle, templatePersonalEditorial, tokenizeLabels } from "./compose";
 import type { EditionStatus, JournalEditionContent, LeagueArticle, NightJournalWriter, PrimaryAction, ThemeKey, WriterLog } from "./content";
+import { themeColors } from "@/lib/weeklyTheme/colors";
+import { readWeekTheme } from "@/lib/weeklyTheme/read";
+import { journalWeekEndDate } from "@/lib/weeklyTheme/week";
 import { isThemeKey } from "./content";
 import { loadEditorialMemory, loadNightInput, type LoadDeps } from "./load";
 import { createNightJournalWriter } from "./writer";
@@ -190,6 +193,15 @@ async function run(recapDate: string, nowMs: number, regenerate: boolean, retryB
       : createNightJournalWriter({ existingLeague, timeoutMs: WRITER_TIMEOUT_MS });
 
     const write = await writeEdition({ facts, input, writer, memory: memory.editorial, existingLeague, competitionId: comp.id });
+    // Nom et couleurs de la semaine figés dans l'édition : une semaine modifiée
+    // ensuite ne réécrit pas les Journaux déjà sortis.
+    const week = await readWeekTheme(supabase, comp.id, journalWeekEndDate(recapDate));
+    if (week) {
+      write.content = {
+        ...write.content,
+        week: { name: week.name, colors: week.teams.flatMap((t) => themeColors(t.abbreviation)?.solid ?? []) },
+      };
+    }
     const warnings = [...facts.avertissements, ...write.warnings].map((w) => ({ ...w, detail: tokenizeLabels(w.detail, facts) }));
     const { status, held } = decidePublication({ bloque: facts.bloque, settings, warnings, fallbacks: write.log?.fallbacks ?? 0 });
     if (held) warnings.push({ code: AUTO_PUBLISH_HELD, bloquant: false, detail: held });

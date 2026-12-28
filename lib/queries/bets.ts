@@ -2,6 +2,7 @@ import { getServerClient } from "@/lib/supabase/server";
 import { ROUND_LABELS } from "@/lib/labels/rounds";
 import { BET_CATEGORY_OPTIONS, MATCH_SLOT_CAP, RELEASED_BET_STATUSES } from "@/lib/labels/bets";
 import { parisDateTimeLabel } from "@/lib/dates/paris";
+import { hiddenSeriesIds } from "@/lib/queries/dailyVisibility";
 import type { BetCategory, BetDifficulty } from "@/lib/labels/bets";
 import type { TeamRef } from "@/lib/queries/matches";
 import { allowsSeriesBets, type CompetitionType } from "@/lib/competitions/types";
@@ -245,6 +246,8 @@ async function buildBootstrap(
   competition: CompetitionRow,
   excludeBetId?: string
 ): Promise<BetFormBootstrap> {
+  // Jours du Match du jour pas encore publiés : ni l'affiche ni l'horaire ne partent au formulaire.
+  const hidden = new Set(await hiddenSeriesIds(supabase));
   const [{ data: seriesData }, { data: matchesData }, { data: ownBetsData }] = await Promise.all([
     supabase
       .from("series")
@@ -262,7 +265,7 @@ async function buildBootstrap(
       .eq("competition_id", competition.id),
   ]);
 
-  const series = (seriesData ?? []) as SeriesRow[];
+  const series = ((seriesData ?? []) as SeriesRow[]).filter((s) => !hidden.has(s.id));
   const matches = (matchesData ?? []) as MatchRow[];
   const ownBets = ((ownBetsData ?? []) as OwnBetRow[]).filter((bet) => bet.id !== excludeBetId);
 

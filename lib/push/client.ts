@@ -84,11 +84,11 @@ export type EnsurePushResult = { ok: true } | { ok: false; error: string };
  *  s'il doit proposer ce flux. */
 export async function ensurePushSubscribed(): Promise<EnsurePushResult> {
   if (!pushSupported()) {
-    return { ok: false, error: "Les notifications push ne sont pas prises en charge par ce navigateur." };
+    return { ok: false, error: "Ce navigateur ne permet pas les notifications." };
   }
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   if (!publicKey) {
-    return { ok: false, error: "Configuration push manquante." };
+    return { ok: false, error: "Les notifications ne sont pas disponibles pour le moment." };
   }
 
   const permission = await Notification.requestPermission();

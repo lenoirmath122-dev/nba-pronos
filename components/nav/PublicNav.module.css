@@ -78,6 +78,10 @@
    chantier RGPD) -- volontairement discrète, distincte de la nav réduite
    ci-dessus (justify-content:center + taille/couleur plus modestes). */
 .legalBar {
+  /* Même raison que .bar : sans z-index, le fond photo (position:fixed) de
+     Login/Signup/Enregistrer recouvre la rangée. */
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;

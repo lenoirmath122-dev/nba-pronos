@@ -3,9 +3,13 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
   bracketDraftKey,
+  isReplayStarted,
+  markReplayStarted,
   parseBracketDraft,
+  parseBracketDraftScores,
   serializeBracketDraft,
   type GuestPicks,
+  type GuestScores,
 } from "@/lib/bracketFill/guestDraft";
 
 // Brouillon du bracket invité (28/11/2026, CHANTIER_BRACKET_INVITE.md), lu
@@ -32,8 +36,12 @@ function readRaw(key: string): string | null {
   }
 }
 
-function parseNow(raw: string | null, competitionId: string): GuestPicks {
-  return parseBracketDraft(raw, competitionId, Date.now());
+function parseNow(raw: string | null, competitionId: string): { picks: GuestPicks; scores: GuestScores } {
+  const now = Date.now();
+  return {
+    picks: parseBracketDraft(raw, competitionId, now),
+    scores: parseBracketDraftScores(raw, competitionId, now),
+  };
 }
 
 export function useBracketDraft(competitionId: string) {
@@ -43,12 +51,12 @@ export function useBracketDraft(competitionId: string) {
     () => readRaw(key),
     () => null
   );
-  const picks = useMemo(() => parseNow(raw, competitionId), [raw, competitionId]);
+  const { picks, scores } = useMemo(() => parseNow(raw, competitionId), [raw, competitionId]);
 
   const write = useCallback(
-    (next: GuestPicks) => {
+    (next: GuestPicks, nextScores: GuestScores = {}) => {
       try {
-        window.localStorage.setItem(key, serializeBracketDraft(competitionId, next, Date.now()));
+        window.localStorage.setItem(key, serializeBracketDraft(competitionId, next, Date.now(), nextScores));
       } catch {
         // Stockage indisponible (navigation privée stricte) : le choix est perdu au rechargement.
       }
@@ -56,6 +64,16 @@ export function useBracketDraft(competitionId: string) {
     },
     [key, competitionId]
   );
+
+  const markStarted = useCallback(() => {
+    try {
+      const current = window.localStorage.getItem(key);
+      if (current) window.localStorage.setItem(key, markReplayStarted(current));
+    } catch {
+      // Sans marque, une reprise interrompue ne continuera pas : rien d'autre à faire.
+    }
+    window.dispatchEvent(new Event(CHANGE_EVENT));
+  }, [key]);
 
   const clear = useCallback(() => {
     try {
@@ -66,5 +84,5 @@ export function useBracketDraft(competitionId: string) {
     window.dispatchEvent(new Event(CHANGE_EVENT));
   }, [key]);
 
-  return { picks, write, clear };
+  return { picks, scores, replayStarted: isReplayStarted(raw), write, markStarted, clear };
 }

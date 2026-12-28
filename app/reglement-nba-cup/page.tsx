@@ -1,5 +1,6 @@
 import { getServerClient } from "@/lib/supabase/server";
 import { ScreenShell } from "@/components/nav/ScreenShell";
+import { BackButton } from "@/components/ui/BackButton";
 import styles from "./page.module.css";
 import { pageMetadata } from "@/lib/seo";
 import { NBA_CUP_GIFT_CARD_EUR as GIFT_CARD_EUR } from "@/lib/competitions/nbaCupPrize";
@@ -24,6 +25,7 @@ export default async function ReglementNbaCupPage() {
     <ScreenShell authenticated={user !== null}>
       <div className={`${styles.page} photo-page`}>
         <div className={`${styles.header} glass-card`}>
+          <BackButton />
           <p className={styles.title}>Règlement du jeu « NBA Cup 2026 » de Panier Ballon</p>
           <p className={styles.intro}>
             <strong>En bref</strong> : deux cartes cadeaux numériques Decathlon de {GIFT_CARD_EUR} € sont à gagner au classement. Une pour le meilleur bracket de la NBA Cup, une pour le meilleur pronostiqueur des matchs de la Cup, du premier quart de finale à la finale. C&apos;est gratuit, sans achat, et on n&apos;y joue jamais d&apos;argent.

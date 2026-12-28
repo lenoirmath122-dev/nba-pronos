@@ -1,5 +1,7 @@
+import { readCompetitionAnnouncements } from "@/lib/announcements/read";
 import { getServerClient } from "@/lib/supabase/server";
-import { getActiveCompetition } from "@/lib/cache/commonData";
+import { getActiveCompetition, getCompetitionRows } from "@/lib/cache/commonData";
+import { resolveCompetitionSettings } from "@/lib/competitions/settings";
 import { effectiveNbaCupDeadline, resolveNbaCupPopup, type NbaCupPopupState, type NbaCupSeriesRow } from "@/lib/nbaCupPopup/eligibility";
 
 // État de la popup NBA Cup pour la session courante (connecté ou visiteur).
@@ -12,8 +14,14 @@ export async function getNbaCupPopupState(): Promise<NbaCupPopupState | null> {
   const competition = await getActiveCompetition(supabase);
   // Court-circuit avant toute autre lecture : hors NBA Cup, rien à faire.
   if (!competition || competition.type !== "NBA_CUP") return null;
+  // Compétition avec ses propres annonces (ou lecture impossible) : popup générique seule.
+  if ((await readCompetitionAnnouncements(competition.id)).status !== "none") return null;
   // Date limite NULL (aucun match rattaché) : repli sur la fenêtre des quarts.
-  const deadline = effectiveNbaCupDeadline(competition.bracket_deadline);
+  // Réglages illisibles : pas de popup plutôt qu'une date fausse.
+  const rows = await getCompetitionRows(supabase).catch(() => null);
+  if (!rows) return null;
+  const { cupWindows } = resolveCompetitionSettings(rows.find((c) => c.id === competition.id));
+  const deadline = effectiveNbaCupDeadline(competition.bracket_deadline, cupWindows);
   if (!deadline || Date.parse(deadline) <= Date.now()) return null;
 
   const [{ data: seriesData }, { data: userData }] = await Promise.all([
@@ -42,5 +50,5 @@ export async function getNbaCupPopupState(): Promise<NbaCupPopupState | null> {
     }
   }
 
-  return resolveNbaCupPopup({ competition, series, filled, nowMs: Date.now() });
+  return resolveNbaCupPopup({ competition, series, filled, nowMs: Date.now(), roundWindows: cupWindows });
 }

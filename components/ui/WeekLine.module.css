@@ -1,0 +1,11 @@
+.line {
+  display: flex;
+  flex: none;
+  height: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.line span {
+  flex: 1;
+}

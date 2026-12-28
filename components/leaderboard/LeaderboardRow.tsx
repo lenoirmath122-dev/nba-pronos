@@ -1,8 +1,11 @@
 "use client";
 
+import { usePersonalBets } from "@/components/competitions/PersonalBets";
+
 import { memo, type ReactNode } from "react";
 import type { LeaderboardRow as RowData, RankTrend, SortKey } from "@/lib/queries/leaderboard";
 import { clickableRowProps } from "@/lib/hooks/clickableRow";
+import { scoreTerms } from "@/lib/leaderboard/breakdown";
 import styles from "./LeaderboardRow.module.css";
 
 // Une ligne du classement (§6/§7). Composant CONTRÔLÉ depuis LeaderboardRowList
@@ -27,22 +30,13 @@ function detailColClass(column: SortKey, sortKey: SortKey): string {
   return column === sortKey ? `${styles.colDetail} ${styles.colActive}` : styles.colDetail;
 }
 
-// Même comparaison que detailColClass, appliquée aux sous-totaux du bandeau
-// déplié (15/08/2026) : sur desktop TOUTE la grille est masquée en CSS (déjà
-// visible dans la ligne, cf. .subtotals) ; sur mobile seul le sous-total qui
-// correspond à la colonne triée fait doublon avec la ligne (colActive y reste
-// visible même en dessous de 768px) — les 3 autres restent inédits.
-function subtotalClass(column: SortKey, sortKey: SortKey): string {
-  return column === sortKey ? `${styles.subtotal} ${styles.subtotalActive}` : styles.subtotal;
-}
-
 // Rappel des autres scores sous le pseudo, MOBILE UNIQUEMENT (04/12/2026) :
 // sur mobile la ligne n'affiche que le score de la vue active (Général,
 // Matchs ou Bracket) ; les deux autres restent lisibles ici, chacun dans la
 // couleur de sa vue. Masqué en desktop, où toutes les colonnes sont visibles.
 const LENS_SUBLINE: { key: SortKey; label: string; points: (row: RowData) => number }[] = [
   { key: "total", label: "Général", points: (row) => row.totalPoints },
-  { key: "matchesBets", label: "Matchs", points: (row) => row.matchesPoints + row.betsPoints },
+  { key: "matchesBets", label: "Matchs + perso", points: (row) => row.matchesPoints + row.betsPoints },
   { key: "bracket", label: "Bracket", points: (row) => row.bracketPoints },
 ];
 
@@ -150,6 +144,8 @@ export const LeaderboardRow = memo(function LeaderboardRow({ row, identity, badg
   // <Link> vers /players/[userId] (demandé par l'utilisateur, actif sur
   // toutes les pages) — un <a> imbriqué dans un <button> est invalide en
   // HTML, d'où le passage à un conteneur cliquable non-bouton.
+  const personalBets = usePersonalBets();
+
   return (
     <div
       className={[styles.wrapper, row.isInactive && styles.rowInactive, row.isCurrentUser && styles.wrapperMe]
@@ -190,7 +186,7 @@ export const LeaderboardRow = memo(function LeaderboardRow({ row, identity, badg
               .slice(0, 2)
               .map((lens) => (
                 <span key={lens.key} className={styles.lensSublineItem} data-lens={lens.key}>
-                  {lens.label} <strong>{lens.points(row)}</strong>
+                  {personalBets ? lens.label : lens.label.replace(" + perso", "")} <strong>{lens.points(row)}</strong>
                 </span>
               ))}
           </span>
@@ -229,28 +225,24 @@ export const LeaderboardRow = memo(function LeaderboardRow({ row, identity, badg
 
       {expanded && (
         <div className={styles.detail}>
-          <div className={styles.subtotals}>
-            <div className={subtotalClass("matches", sortKey)}>
-              <span className={styles.subtotalLabel}>Matchs</span>
-              <span className={styles.subtotalValue}>{row.matchesPoints}</span>
+          {/* Le total sous forme d'addition : chaque terme puis leur somme,
+              à toutes les largeurs (le Combo de Noël n'a pas de colonne). */}
+          <dl className={styles.sum}>
+            {scoreTerms(row).map((term) => (
+              <div key={term.label} className={styles.sumLine}>
+                <dt>{term.label}</dt>
+                <dd>{term.points}</dd>
+              </div>
+            ))}
+            <div className={`${styles.sumLine} ${styles.sumTotal}`}>
+              <dt>Total</dt>
+              <dd>{row.totalPoints} pts</dd>
             </div>
-            <div className={subtotalClass("bracket", sortKey)}>
-              <span className={styles.subtotalLabel}>Bracket</span>
-              <span className={styles.subtotalValue}>{row.bracketPoints}</span>
-            </div>
-            <div className={subtotalClass("bets", sortKey)}>
-              <span className={styles.subtotalLabel}>Pronos</span>
-              <span className={styles.subtotalValue}>{row.betsPoints}</span>
-            </div>
-            <div className={subtotalClass("form", sortKey)}>
-              <span className={styles.subtotalLabel}>Forme (7 j)</span>
-              <span className={styles.subtotalValue}>{row.formPoints}</span>
-            </div>
-          </div>
+          </dl>
 
           {/* « dont Écarts » vit dans l'expansion, pas en 6e puce (§6). */}
           <p className={styles.detailLine}>dont {pluralExactMargins(row.exactMarginsCount)}</p>
-          {row.bonusPoints > 0 && <p className={styles.detailLine}>dont +{row.bonusPoints} pts de Combo de Noël</p>}
+          <p className={styles.detailLine}>Forme (7 j) : {row.formPoints} pts</p>
 
           {/* Ratio paris + difficulté moyenne (15/08/2026) : même raison que
               ci-dessus, aucun équivalent affiché dans la ligne repliée. */}

@@ -5,6 +5,10 @@ import { getPlayResults, DEFAULT_RESULTS_LIMIT } from "@/lib/queries/play";
 import { getMyLeagues } from "@/lib/queries/leagues";
 import { getNextKickoff } from "@/lib/queries/home";
 import { EmptyState } from "@/components/home/EmptyState";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { WeekBanner } from "@/components/play/WeekBanner";
+import { themeColors } from "@/lib/weeklyTheme/colors";
+import { getCurrentWeekTheme } from "@/lib/weeklyTheme/read";
 import { PlayTabs } from "@/components/play/PlayTabs";
 import { BracketEntry } from "@/components/play/BracketEntry";
 import { DateStrip } from "@/components/play/DateStrip";
@@ -47,16 +51,15 @@ export default async function PlayResultsPage({ searchParams }: { searchParams: 
 
   if (!data) {
     return (
-      <div className={`${styles.page} photo-page`}>
-        <div className={`${styles.header} glass-card`}>
-          <h1 className={styles.title}>Jouer</h1>
-        </div>
+      <div className={`${styles.page} photo-page`} data-tour-page="/play/results">
+        <ScreenHeader bleed title="Jouer" />
         <EmptyState title="Aucune compétition en cours" subtitle="La prochaine arrive bientôt." />
       </div>
     );
   }
 
   const otherUserIds = new Set<string>();
+  const week = await getCurrentWeekTheme(data.competitionId);
   for (const row of data.rows) {
     for (const other of row.others) otherUserIds.add(other.userId);
     for (const bet of row.otherBets) otherUserIds.add(bet.userId);
@@ -74,11 +77,16 @@ export default async function PlayResultsPage({ searchParams }: { searchParams: 
 
   return (
     <ShowcaseProvider showcases={showcases}>
-    <div className={`${styles.page} photo-page`}>
-      <div className={`${styles.header} glass-card`}>
-        <h1 className={styles.title}>Jouer</h1>
-        <BracketEntry />
-      </div>
+    <div className={`${styles.page} photo-page`} data-tour-page="/play/results">
+      <ScreenHeader
+        bleed
+        title="Jouer"
+        compactDetail={week?.name}
+        compactColors={week?.teams.map((team) => themeColors(team.abbreviation)?.solid ?? "transparent")}
+        action={<BracketEntry />}
+      >
+        {week && <WeekBanner theme={week} />}
+      </ScreenHeader>
       <PlayTabs active="RESULTS" />
 
       <LeagueScopeChips

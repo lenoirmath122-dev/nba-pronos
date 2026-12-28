@@ -1,44 +1,58 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { PROFILE_TABS } from "@/lib/nav/profileTabs";
 import styles from "./ProfileTabsNav.module.css";
 
-// Barre d'onglets de « Mon profil » (Lot 3a) : 4 colonnes égales qui tiennent
-// à 375 px, contrairement aux anciens onglets défilants de /stats (§1 bis du
-// chantier). Liens simples (`?tab=`), aucun état client.
-export const PROFILE_TABS = [
-  { key: "stats", label: "Stats" },
-  { key: "badges", label: "Badges" },
-  { key: "historique", label: "Historique" },
-  { key: "ligues", label: "Ligues" },
-] as const;
-
-export type ProfileTab = (typeof PROFILE_TABS)[number]["key"];
-
-export function parseProfileTab(value: string | undefined): ProfileTab {
-  return PROFILE_TABS.find((t) => t.key === value)?.key ?? "stats";
-}
-
+// Barre d'onglets de « Mon profil » (Lot 3a). Liens simples (`?tab=`). Les
+// libellés restent entiers : faute de place (320 px, texte agrandi) la barre
+// passe à la ligne, tous les onglets visibles.
 type TabsNavProps = {
   active: string;
-  /** Onglets affichés ; par défaut les 4 de « Mon profil ». */
+  /** Onglets affichés ; par défaut ceux de « Mon profil ». */
   tabs?: readonly { key: string; label: string }[];
   /** Début de l'URL d'un onglet, la clé s'ajoute au bout. */
   basePath?: string;
 };
 
 export function ProfileTabsNav({ active, tabs = PROFILE_TABS, basePath = "/profile?tab=" }: TabsNavProps) {
+  // Onglet touché, souligné sans attendre la nouvelle page.
+  const [pressed, setPressed] = useState<{ from: string; to: string } | null>(null);
+  // La page demandée est arrivée (ou on en est reparti) : l'appui est oublié,
+  // sinon il reviendrait au retour sur l'onglet d'où il venait.
+  const [seen, setSeen] = useState(active);
+  if (seen !== active) {
+    setSeen(active);
+    setPressed(null);
+  }
+  // Page masquée puis réaffichée (retour arrière) : même oubli.
+  useEffect(() => () => setPressed(null), []);
+  const shown = pressed?.from === active ? pressed.to : active;
+
+  const loading = pressed?.from === active && pressed.to !== active;
+
   return (
-    <nav className={styles.tabs} style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} aria-label="Sections du profil">
+    <>
+    <nav className={styles.tabs} aria-label="Sections du profil">
       {tabs.map((t) => (
         <Link
           key={t.key}
           href={`${basePath}${t.key}`}
           replace
-          className={t.key === active ? styles.tabActive : styles.tab}
+          scroll={false}
+          onClick={() => setPressed({ from: active, to: t.key })}
+          className={t.key === shown ? styles.tabActive : styles.tab}
           aria-current={t.key === active ? "page" : undefined}
         >
           {t.label}
         </Link>
       ))}
     </nav>
+    {/* Attente visible dès le toucher : la page arrive quelques instants après. */}
+    <p className={styles.loading} role="status">
+      {loading ? "Chargement…" : ""}
+    </p>
+    </>
   );
 }

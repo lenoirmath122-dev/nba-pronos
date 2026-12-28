@@ -17,7 +17,7 @@ const MARGIN_BONUS = MARGIN_BONUS_DISPLAY_TIERS[1]?.points ?? 0;
 
 export function DemoResultRow({ hidden }: { hidden: boolean }) {
   return (
-    <div className={demo.wrap} style={hidden ? { visibility: "hidden" } : undefined}>
+    <div className={demo.wrap} data-tour-demo="" style={hidden ? { visibility: "hidden" } : undefined}>
       <div className={`glass-card ${demo.card} ${styles.row}`} data-tour={TOUR_TARGETS.resultRow}>
         <p className={demo.tag}>Match d&apos;exemple</p>
         <div className={styles.header}>

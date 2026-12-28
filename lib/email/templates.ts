@@ -73,9 +73,9 @@ ${rows ? `<tr><td style="padding:0 24px 8px;font-family:Arial,Helvetica,sans-ser
 
 const DEFAULT_MANAGE_URL = "https://panierballon.fr/profile/notifications";
 
-const PUSH_TITLE = "Recevoir des notifications push à la place";
+const PUSH_TITLE = "Recevoir les notifications sur ton téléphone à la place";
 const PUSH_STEPS =
-  "Installe l'app : sur iPhone, ouvre panierballon.fr dans Safari, touche Partager puis « Sur l'écran d'accueil » ; sur Android, menu ⋮ puis « Installer l'application ». Ouvre-la, puis va dans Profil › Notifications › Notifications push.";
+  "Installe l'app : sur iPhone, ouvre panierballon.fr dans Safari, touche Partager puis « Sur l'écran d'accueil » ; sur Android, menu ⋮ puis « Installer l'application ». Ouvre-la, puis va dans Profil › Notifications et choisis « Activées » sous « Sur ton téléphone ».";
 const PUSH_NOTE = "Les e-mails de ce type s'arrêtent alors d'eux-mêmes.";
 
 type FooterOptions = {
@@ -360,28 +360,30 @@ export function chatMessageEmail(input: ChatMessageEmailInput): EmailContent {
 
 export type LaunchEmailInput = {
   pseudo: string;
-  matchLabel: string;
-  kickoff: string;
+  /** Titre et texte saisis dans l'admin : du texte simple, échappé par layout(). */
+  title: string;
+  body: string;
   playUrl: string;
   unsubscribeUrl: string;
   manageUrl?: string;
 };
 
-/** Lancement de la Christmas Cup (envoi unique du 17/12/2026), joueurs sans push. */
+/** Message de lancement d'une compétition, joueurs sans push. */
 export function launchEmail(input: LaunchEmailInput): EmailContent {
-  const subject = "La Christmas Cup commence ce soir 🎄🏀";
   const paragraphs = [
-    `Salut ${input.pseudo}, la Christmas Cup commence ce soir et il est encore temps de faire tes pronos !`,
-    `Premier match : ${input.matchLabel}, coup d'envoi à ${input.kickoff} cette nuit. Les pronos ferment au coup d'envoi.`,
-    "Ensuite, un match par soir jusqu'au 23, puis 5 matchs le jour de Noël.",
+    `Salut ${input.pseudo},`,
+    ...input.body
+      .split(/\n+/)
+      .map((p) => p.trim())
+      .filter(Boolean),
   ];
   const buttonLabel = "Faire mes pronos";
   const footerOptions = { unsubscribeUrl: input.unsubscribeUrl, manageUrl: input.manageUrl };
   return {
-    subject,
+    subject: input.title,
     html: layout({
-      preheader: `${input.matchLabel} cette nuit : il est encore temps de faire tes pronos.`,
-      title: "C'est parti pour la Christmas Cup",
+      preheader: input.body,
+      title: input.title,
       paragraphs,
       buttonLabel,
       buttonUrl: input.playUrl,

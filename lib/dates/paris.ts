@@ -4,6 +4,8 @@
 // pour éviter une 3e implémentation divergente — module NEUTRE (aucun
 // next/headers), safe pour tout module serveur.
 
+import type { PublicationRule } from "../competitions/settings";
+
 const DAY_TIMEZONE = "Europe/Paris";
 
 /** L'offset est calculé à midi UTC de ce jour, ce qui évite l'ambiguïté
@@ -60,22 +62,13 @@ export function parisTimeLabel(iso: string): string {
 }
 
 // --- Match du jour (DAILY_MATCH) : le match du jour NY D est publié à 10h Paris
-// le jour D-(DAILY_WINDOW_DAYS-1), sans jamais passer avant
-// DAILY_FIRST_PUBLISH_DAY. Automne 2026 : fenêtre glissante de 7 jours (7
-// matchs visibles en permanence, décision du 07/10/2026). Christmas Cup
-// (17 -> 25/12/2026, décision du 14/12/2026) : les 9 journées du 17 au 25
-// sortent TOUTES ensemble ; publication avancée au 14/12 à 10h Paris (décision
-// du 14/12/2026 : afficher les matchs tout de suite), d'où une fenêtre de 12
-// jours (14 -> 25).
+// le jour D-(windowDays-1), sans jamais passer avant firstPublishDay. Les deux
+// valeurs sont des réglages de la compétition (lib/competitions/settings.ts).
 // Le jour de référence est `series.slot_index` (YYYYMMDD, jour NY figé au
 // tirage), pas `scheduled_at` qui peut bouger. Ici pour rester sans import
-// relatif : importable tel quel par scripts/*.mjs.
+// d'exécution : importable tel quel par scripts/*.mjs.
 
 export const DAILY_PUBLISH_HOUR_PARIS = 10;
-/** Nombre de jours de match visibles en même temps (jour J compris). */
-export const DAILY_WINDOW_DAYS = 12;
-/** Premier jour de publication : les jours qui tomberaient avant sortent ce jour-là. */
-export const DAILY_FIRST_PUBLISH_DAY = "2026-12-14";
 
 function shiftDay(day: string, n: number): string {
   const d = new Date(`${day}T12:00:00.000Z`);
@@ -95,23 +88,23 @@ export function slotToNyDay(slot: number): string {
 }
 
 /** Jour (date Paris, YYYY-MM-DD) où le match du jour NY donné devient visible :
- *  (DAILY_WINDOW_DAYS - 1) jours avant, mais pas avant DAILY_FIRST_PUBLISH_DAY. Les jours qui
+ *  (windowDays - 1) jours avant, mais pas avant firstPublishDay. Les jours qui
  *  précèdent la compétition (tests avec `override`) restent publiés le jour même. */
-export function dailyPublishDay(nyDay: string): string {
-  if (nyDay <= DAILY_FIRST_PUBLISH_DAY) return nyDay;
-  const day = shiftDay(nyDay, -(DAILY_WINDOW_DAYS - 1));
-  return day < DAILY_FIRST_PUBLISH_DAY ? DAILY_FIRST_PUBLISH_DAY : day;
+export function dailyPublishDay(nyDay: string, rule: PublicationRule): string {
+  if (nyDay <= rule.firstPublishDay) return nyDay;
+  const day = shiftDay(nyDay, -(rule.windowDays - 1));
+  return day < rule.firstPublishDay ? rule.firstPublishDay : day;
 }
 
 /** Instant UTC (ISO) de publication d'un jour NY : 10:00, heure murale de
  *  Paris, le jour de `dailyPublishDay` (donc 08:00Z ou 09:00Z selon la saison). */
-export function dailyPublishAt(nyDay: string): string {
-  return parisLocalToUtcIso(`${dailyPublishDay(nyDay)}T${String(DAILY_PUBLISH_HOUR_PARIS).padStart(2, "0")}:00`);
+export function dailyPublishAt(nyDay: string, rule: PublicationRule): string {
+  return parisLocalToUtcIso(`${dailyPublishDay(nyDay, rule)}T${String(DAILY_PUBLISH_HOUR_PARIS).padStart(2, "0")}:00`);
 }
 
 /** Vrai si le match tiré pour ce jour NY est visible des joueurs à `nowMs`. */
-export function isDailyDayPublished(nyDay: string, nowMs: number): boolean {
-  return nowMs >= Date.parse(dailyPublishAt(nyDay));
+export function isDailyDayPublished(nyDay: string, nowMs: number, rule: PublicationRule): boolean {
+  return nowMs >= Date.parse(dailyPublishAt(nyDay, rule));
 }
 
 function parisOffsetMinutesAt(atMs: number): number {

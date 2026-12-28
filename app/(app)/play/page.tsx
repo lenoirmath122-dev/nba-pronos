@@ -5,6 +5,10 @@ import type { Metadata } from "next";
 import { HOME_TITLE, pageMetadata } from "@/lib/seo";
 import { competitionTagline, getPlayUpcoming } from "@/lib/queries/play";
 import { EmptyState } from "@/components/home/EmptyState";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { WeekBanner } from "@/components/play/WeekBanner";
+import { themeColors } from "@/lib/weeklyTheme/colors";
+import { getCurrentWeekTheme } from "@/lib/weeklyTheme/read";
 import { PlayTabs } from "@/components/play/PlayTabs";
 import { BracketEntry } from "@/components/play/BracketEntry";
 import { RuleHelpButton } from "@/components/regles/RuleHelpButton";
@@ -15,6 +19,9 @@ import { BeyondWindowSection } from "@/components/play/BeyondWindowSection";
 import { maxBetPoints as maxBetPointsFor } from "@/components/play/betSlot";
 import { LiveTicker } from "@/components/play/LiveTicker";
 import { formatPronoRecap } from "@/lib/labels/pronos";
+import { PendingActionReplay } from "@/components/auth/PendingActionReplay";
+import { tooLateMessage } from "@/lib/auth/pendingAction";
+import { getServerClient } from "@/lib/supabase/server";
 import { TOUR_TARGETS } from "@/lib/tour/steps";
 import styles from "./page.module.css";
 
@@ -36,20 +43,36 @@ export const metadata: Metadata = {
   twitter: { ...base.twitter, title: HOME_TITLE },
 };
 
-export default async function PlayUpcomingPage() {
+export default async function PlayUpcomingPage({ searchParams }: { searchParams?: Promise<{ tard?: string }> } = {}) {
   const data = await getPlayUpcoming();
+  const tard = (await searchParams)?.tard;
+  const lateMessage = tooLateMessage(tard);
+  const supabase = await getServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const lateNotice = (
+    <>
+      {user && <PendingActionReplay lateOnly />}
+      {lateMessage && (
+        <p className={`${styles.lateNotice} glass-card`} role="alert">
+          {lateMessage} {tard === "bracket" && <Link href="/bracket">Voir le bracket</Link>}
+        </p>
+      )}
+    </>
+  );
 
   if (!data) {
     return (
-      <div className={`${styles.page} photo-page`}>
-        <div className={`${styles.header} glass-card`}>
-          <h1 className={styles.title}>Jouer</h1>
-        </div>
+      <div className={`${styles.page} photo-page`} data-tour-page="/play" data-tour-matches={0}>
+        <ScreenHeader bleed title="Jouer" />
+        {lateNotice}
         <EmptyState title="Aucune compétition en cours" subtitle="La prochaine arrive bientôt." />
       </div>
     );
   }
 
+  const week = await getCurrentWeekTheme(data.competitionId);
   const maxBetPoints = maxBetPointsFor(data.competitionType);
   const otherUserIds = new Set<string>();
   for (const match of [...data.days, ...data.daysBeyondWindow].flatMap((day) => day.matches)) {
@@ -66,7 +89,6 @@ export default async function PlayUpcomingPage() {
     .filter((match) => match.viewStatus === "READY")
     .map((match) => ({
       matchId: match.matchId,
-      label: `${match.homeTeam.abbreviation} – ${match.awayTeam.abbreviation}`,
       // "READY" garantit vainqueur et écart déjà enregistrés.
       recap:
         match.myWinnerTeamId === match.homeTeam.id
@@ -76,23 +98,29 @@ export default async function PlayUpcomingPage() {
 
   return (
     <ShowcaseProvider showcases={showcases}>
-    <div className={`${styles.page} photo-page`}>
-      <div className={`${styles.header} glass-card`}>
-        <div className={styles.heading}>
-          <div className={styles.titleRow}>
-            <h1 className={styles.title}>Jouer</h1>
-            <RuleHelpButton
-              title="Barème par match"
-              label="Comment sont notés les pronos"
-              tourTarget={TOUR_TARGETS.matchBareme}
-            >
-              <MatchBaremeGrid />
-            </RuleHelpButton>
-          </div>
-          <p className={styles.tagline}>{competitionTagline(data.competitionName, data.competitionSchedule)}</p>
-        </div>
-        <BracketEntry />
-      </div>
+    {/* data-tour-page : la page est rendue, le guide peut conclure qu'une cible
+        manque vraiment ; data-tour-matches : y a-t-il des matchs à venir ? */}
+    <div
+      className={`${styles.page} photo-page`}
+      data-tour-page="/play"
+      data-tour-matches={[...data.days, ...data.daysBeyondWindow].reduce((sum, day) => sum + day.matches.length, 0)}
+    >
+      <ScreenHeader
+        bleed
+        title="Jouer"
+        help={
+          <RuleHelpButton title="Barème par match" label="Comment sont notés les pronos" tourTarget={TOUR_TARGETS.matchBareme}>
+            <MatchBaremeGrid daily={data.competitionType === "DAILY_MATCH"} />
+          </RuleHelpButton>
+        }
+        subtitle={competitionTagline(data.competitionName, data.competitionSchedule)}
+        compactDetail={week?.name}
+        compactColors={week?.teams.map((team) => themeColors(team.abbreviation)?.solid ?? "transparent")}
+        action={<BracketEntry />}
+      >
+        {week && <WeekBanner theme={week} />}
+      </ScreenHeader>
+      {lateNotice}
       <PlayTabs active="UPCOMING" />
 
       {isEmpty ? (
@@ -103,7 +131,7 @@ export default async function PlayUpcomingPage() {
         />
       ) : (
         <>
-          {data.readyCount > 0 && <ValidateAllBanner readyMatches={readyMatches} />}
+          <ValidateAllBanner readyMatches={readyMatches} />
 
           {data.days.map((day) => (
             <MatchDayGroup key={day.key} day={day} maxBetPoints={maxBetPoints} />
@@ -113,7 +141,7 @@ export default async function PlayUpcomingPage() {
         </>
       )}
 
-      <LiveTicker liveScores={data.liveScores} days={data.days} />
+      <LiveTicker liveScores={data.liveScores} days={data.days} cupStartsAt={data.cupStartsAt} />
     </div>
     </ShowcaseProvider>
   );

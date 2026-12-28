@@ -28,6 +28,7 @@
 }
 
 .header {
+  flex-wrap: wrap;
   position: sticky;
   top: 0;
   z-index: 1;
@@ -41,6 +42,9 @@
 }
 
 .title {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
@@ -48,6 +52,7 @@
 }
 
 .close {
+  margin-left: auto;
   flex-shrink: 0;
   min-height: var(--tap-target-min);
   padding: 0 var(--space-3);

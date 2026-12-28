@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getHomeData } from "@/lib/queries/home";
 import { addDays } from "@/lib/recaps/period";
+import { CompactBar } from "@/components/ui/CompactBar";
+import { ordinal, pointsLabel } from "@/lib/recaps/text";
 import { HomeHeader } from "@/components/home/HomeHeader";
 import { RecapBlock } from "@/components/home/RecapBlock";
 import { EmptyState } from "@/components/home/EmptyState";
@@ -9,6 +11,8 @@ import { PushPrompt } from "@/components/home/PushPrompt";
 import { NightCard } from "@/components/news/NightCard";
 import { ReopenJournalButton } from "@/components/nightJournal/ReopenJournalButton";
 import { ChatPreview } from "@/components/news/ChatPreview";
+import { WeekLine } from "@/components/ui/WeekLine";
+import { getCurrentWeekTheme } from "@/lib/weeklyTheme/read";
 import styles from "./page.module.css";
 
 // Écran Actualité (ex-Accueil, 13/11/2026, maquette validée avec
@@ -43,6 +47,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     );
   }
 
+  const week = await getCurrentWeekTheme(competitionId);
   const [currentNight, ...pastNights] = nights;
   const lastNight = nights[nights.length - 1];
   const nextDate = lastNight ? addDays(lastNight.recapDate, -1) : null;
@@ -51,6 +56,11 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     <div className={`${styles.page} photo-page photo-page-dim`}>
       <h1 className={styles.srOnly}>Actualité</h1>
       <MarkFeedSeen latestAt={latestFeedAt} />
+      {week && <WeekLine teams={week.teams.map((team) => team.abbreviation)} />}
+      <CompactBar
+        title="Actualité"
+        detail={header.rank === null ? undefined : `${ordinal(header.rank)} · ${pointsLabel(header.totalPoints)}`}
+      />
       <HomeHeader header={header} />
       <ReopenJournalButton />
       {/* Activation des notifications (p3-13) — ne rend rien une fois

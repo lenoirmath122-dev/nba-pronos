@@ -1,10 +1,13 @@
+import { PersonalBetsProvider } from "@/components/competitions/PersonalBets";
+import { personalBetsEnabled } from "@/lib/competitions/personalBets";
 import { getServerClient } from "@/lib/supabase/server";
 import { getLeaderboard, type SortDirection, type SortKey } from "@/lib/queries/leaderboard";
 import { getRowShowcases } from "@/lib/queries/badges";
 import { PlayerIdentity } from "@/components/player/PlayerIdentity";
 import { PlayerBadges } from "@/components/player/PlayerBadges";
 import { getWeeklyLeaderboard } from "@/lib/queries/weeklyLeaderboard";
-import { getMyLeagues } from "@/lib/queries/leagues";
+import { getMyLeagues, toInvitableLeagues } from "@/lib/queries/leagues";
+import { InviteFriend } from "@/components/invite/InviteFriend";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { LAST_SCOPE_COOKIE } from "@/lib/leaderboard/lastScope";
@@ -13,6 +16,8 @@ import { applyLensRank, LENS_POINTS } from "@/lib/leaderboard/lensRank";
 import { readWeeklyRankingFlag } from "@/lib/weekly/flag";
 import { formatDayLabel } from "@/lib/weekly/currentWeek";
 import { ScreenShell } from "@/components/nav/ScreenShell";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { getCurrentWeekTheme } from "@/lib/weeklyTheme/read";
 import { LeagueScopeChips } from "@/components/leaderboard/LeagueScopeChips";
 import { LeaderboardTable } from "@/components/leaderboard/LeaderboardTable";
 import { LeaderboardViewTabs } from "@/components/leaderboard/LeaderboardViewTabs";
@@ -71,6 +76,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
   const sortDirection = parseSortDirection(ordre);
 
   const supabase = await getServerClient();
+  const personalBets = await personalBetsEnabled();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -89,6 +95,15 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
   ]);
   const weeklyActive = activeCompetition ? await readWeeklyRankingFlag(supabase, activeCompetition.id) : false;
   const view = parseView(vue, tri, ordre, weeklyActive);
+  // Semaine habillée : son nom complète le sous-titre du bandeau.
+  const week = activeCompetition ? await getCurrentWeekTheme(activeCompetition.id) : null;
+  const weekSuffix = week ? ` · ${week.name}` : "";
+  // « Inviter un ami » : joueurs connectés seulement.
+  const invite = user ? (
+    <div className={styles.invite}>
+      <InviteFriend leagues={await toInvitableLeagues(myLeagues)} />
+    </div>
+  ) : null;
 
   // Sans ligue dans l'URL, on rouvre la dernière ligue consultée (cookie).
   // Sans ligue ou sans cookie : Général, comme avant.
@@ -123,21 +138,20 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
     return (
       <ScreenShell authenticated={user !== null} guestTabs>
         <div className={`${styles.page} photo-page photo-page-dim`}>
-          <div className={`${styles.header} glass-card`}>
-            <div className={styles.titleRow}>
-              <p className={styles.title}>Classement</p>
+          <ScreenHeader
+            title="Classement"
+            titleAs="p"
+            help={
               <RuleHelpButton title="Ordre de départage" label="Comment sont départagées les égalités">
                 <RankingTiebreakList />
               </RuleHelpButton>
-            </div>
-            <p className={styles.competitionName}>
-              {activeCompetition.name}
-              {weekly.scopeLeagueName ? ` — ${weekly.scopeLeagueName}` : ""}
-            </p>
-          </div>
+            }
+            subtitle={`${weekly.scopeLeagueName ? `${activeCompetition.name} — ${weekly.scopeLeagueName}` : activeCompetition.name}${weekSuffix}`}
+          />
 
           <LeaderboardViewTabs active="semaine" leagueId={weekly.scopeLeagueId} />
           <LeagueScopeChips myLeagues={myLeagues} activeLeagueId={weekly.scopeLeagueId} sortKey="total" vue="semaine" />
+          {invite}
 
           <p className={styles.period}>
             Depuis {formatDayLabel(weekly.weekStart)} 9 h · {weekly.countdown}
@@ -211,31 +225,28 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
       <div className={`${styles.page} photo-page photo-page-dim`}>
         {data.competitionId === null ? (
           <>
-            <div className={`${styles.header} glass-card`}>
-              <p className={styles.title}>Classement</p>
-            </div>
+            <ScreenHeader title="Classement" titleAs="p" />
             {/* Sélecteur affiché même sans compétition active (demandé par
                 l'utilisateur, 30/07/2026) : confirme que les ligues existent
                 déjà, avant même la prochaine compétition. Rien à filtrer tant
                 qu'il n'y a pas de classement — le tableau (et ses en-têtes
                 triables) reste, lui, absent. */}
             <LeagueScopeChips myLeagues={myLeagues} activeLeagueId={data.scopeLeagueId} sortKey={sortKey} sortDirection={sortDirection} />
+            {invite}
             <EmptyState title="Aucune compétition en cours" subtitle="La prochaine arrive bientôt." />
           </>
         ) : (
           <>
-            <div className={`${styles.header} glass-card`}>
-              <div className={styles.titleRow}>
-                <p className={styles.title}>Classement</p>
+            <ScreenHeader
+              title="Classement"
+              titleAs="p"
+              help={
                 <RuleHelpButton title="Ordre de départage" label="Comment sont départagées les égalités">
                   <RankingTiebreakList />
                 </RuleHelpButton>
-              </div>
-              <p className={styles.competitionName}>
-                {data.competitionName}
-                {data.scopeLeagueName ? ` — ${data.scopeLeagueName}` : ""}
-              </p>
-            </div>
+              }
+              subtitle={`${data.scopeLeagueName ? `${data.competitionName} — ${data.scopeLeagueName}` : data.competitionName}${weekSuffix}`}
+            />
 
             {weeklyActive && <LeaderboardViewTabs active="general" leagueId={data.scopeLeagueId} />}
 
@@ -246,6 +257,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
               sortDirection={sortDirection}
               vue={tabsVue}
             />
+            {invite}
 
             {data.rows.length === 0 ? (
               <EmptyState
@@ -253,14 +265,16 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
                 subtitle="Le classement s'affichera dès les premiers pronos."
               />
             ) : (
-              <LeaderboardTable
-                rows={rankedRows}
-                showcases={showcases}
-                sortKey={sortKey}
-                sortDirection={data.sortDirection}
-                leagueId={data.scopeLeagueId}
-                vue={tabsVue}
-              />
+              <PersonalBetsProvider enabled={personalBets}>
+                <LeaderboardTable
+                  rows={rankedRows}
+                  showcases={showcases}
+                  sortKey={sortKey}
+                  sortDirection={data.sortDirection}
+                  leagueId={data.scopeLeagueId}
+                  vue={tabsVue}
+                />
+              </PersonalBetsProvider>
             )}
           </>
         )}

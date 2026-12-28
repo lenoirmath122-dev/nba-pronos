@@ -61,6 +61,9 @@ function seenThisSession(p: NightJournalPayload): boolean {
 export function NightJournalWatcher({ enabled, source = rpcSource }: { enabled: boolean; source?: NightJournalSource }) {
   const [pending, setPending] = useState<NightJournalPayload | null>(null);
   const openedFromRef = useRef<JournalSource | "history" | null>(null);
+  // Demandé par le joueur (lien de notification, « Revoir ») : n'attend ni le
+  // guide ni le guide d'arrivée.
+  const [requested, setRequested] = useState(false);
   // Lu une seule fois : si l'effet se relance avant la fin du délai, le lien n'est pas perdu.
   const deepLinkRef = useRef<JournalSource | null | undefined>(undefined);
   const setPhase = useSetNightJournalPhase();
@@ -93,6 +96,7 @@ export function NightJournalWatcher({ enabled, source = rpcSource }: { enabled: 
         loaded
           ? () => {
               openedFromRef.current = "history";
+              setRequested(true);
               setPending(loaded);
             }
           : null,
@@ -100,6 +104,7 @@ export function NightJournalWatcher({ enabled, source = rpcSource }: { enabled: 
       if (result && deepLinkRef.current) {
         openedFromRef.current = deepLinkRef.current;
         deepLinkRef.current = null;
+        setRequested(true);
         setPending(result);
       } else if (result && result.view.autoShow && !seenThisSession(result)) setPending(result);
       else setPhase("none");
@@ -112,7 +117,7 @@ export function NightJournalWatcher({ enabled, source = rpcSource }: { enabled: 
   }, [enabled, setPhase]);
 
   // Les dialogues qui passent avant (pari validé, guide, visite) le gardent « en attente ».
-  const visible = pending !== null && !validatedDialogOpen && !onboardingOpen && !tourOpen;
+  const visible = pending !== null && !validatedDialogOpen && (requested || (!onboardingOpen && !tourOpen));
   useEffect(() => {
     if (visible) setPhase("showing");
   }, [visible, setPhase]);
@@ -128,6 +133,7 @@ export function NightJournalWatcher({ enabled, source = rpcSource }: { enabled: 
       openedFromRef.current = null;
     }
     setPending(null);
+    setRequested(false);
     setPhase("closed");
   }, [pending, setPhase]);
 

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// Absorbée par l'onglet Historique de « Mon profil » (Lot 3a).
+// Ancienne page des compétitions terminées : ce contenu est dans « Palmarès ».
 export default function HistoryPage() {
-  redirect("/profile?tab=historique");
+  redirect("/profile?tab=palmares");
 }

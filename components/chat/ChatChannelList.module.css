@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-4) var(--space-4) var(--space-3);
 }
 
 .row {
@@ -27,6 +27,9 @@
 
 .rowLink {
   flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   min-height: 4rem;
   display: flex;
   align-items: center;
@@ -135,4 +138,15 @@
   color: #fff;
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
+}
+
+.teamLabel {
+  display: flex;
+  flex-direction: column;
+}
+
+.teamLabel small {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: normal;
 }

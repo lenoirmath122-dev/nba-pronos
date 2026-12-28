@@ -2,14 +2,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerClient } from "@/lib/supabase/server";
 import { pageMetadata } from "@/lib/seo";
+import { getInvitedLeagueName } from "@/lib/queries/invitedLeague";
 import styles from "@/components/auth/AuthScreen.module.css";
 
 // Lien d'invitation d'une ligue (/rejoindre/<code>), partagé depuis la
 // pop-up « Créer une ligue » du Chat. Connecté : on rejoint la ligue (RPC
 // join_league, mêmes garde-fous que le formulaire du profil) et on ouvre son
-// canal de chat. Visiteur : on affiche le code et on l'envoie créer son
-// compte ; il le collera dans Profil > Ligues (pas de reprise automatique
-// après inscription).
+// canal de chat. Visiteur : on affiche le nom de la ligue (et rien d'autre) et
+// on l'envoie créer son compte ; le code est repris à la 1re connexion
+// (lib/auth/pendingLeague.ts).
 
 export const metadata = pageMetadata({ title: "Rejoindre une ligue", path: "/rejoindre", noindex: true });
 
@@ -33,17 +34,32 @@ export default async function JoinLeaguePage({ params }: { params: Promise<{ cod
     );
   }
 
+  const leagueName = await getInvitedLeagueName(code);
+
   return (
     <main className={`${styles.page} photo-page force-photo`}>
-      <h1>On t&apos;invite dans une ligue</h1>
-      <p>
-        Code de la ligue : <strong>{code}</strong>
-      </p>
-      <p>Crée ton compte (ou connecte-toi) : tu rejoindras la ligue automatiquement.</p>
-      <p>
-        <a href={`/rejoindre/${encodeURIComponent(code)}/commencer`}>Créer mon compte</a> ·{" "}
-        <a href={`/rejoindre/${encodeURIComponent(code)}/commencer?vers=login`}>Me connecter</a>
-      </p>
+      <div className={`${styles.card} glass-card`}>
+        <h1 className={styles.cardTitle}>
+          {leagueName ? <>Tu es invité dans « {leagueName} »</> : "On t'invite dans une ligue"}
+        </h1>
+        <p className={styles.hint}>Pronostique les matchs NBA avec tes amis. C&apos;est gratuit.</p>
+        <a className={styles.submit} style={LINK_BUTTON} href={`/rejoindre/${encodeURIComponent(code)}/commencer`}>
+          Créer mon compte et rejoindre
+        </a>
+        <a
+          className={styles.secondary}
+          style={LINK_BUTTON}
+          href={`/rejoindre/${encodeURIComponent(code)}/commencer?vers=login`}
+        >
+          J&apos;ai déjà un compte
+        </a>
+        <p className={styles.hint}>
+          Code de la ligue : <strong>{code}</strong>
+        </p>
+      </div>
     </main>
   );
 }
+
+// Les styles de bouton d'AuthScreen visent des <button> : centrage pour un lien.
+const LINK_BUTTON = { display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none" } as const;

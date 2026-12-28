@@ -9,7 +9,7 @@ const signInWithOtp = vi.fn();
 const rateLimitMock = vi.fn();
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "localhost:3000" }) }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), unstable_cache: (fn: unknown) => fn }));
 vi.mock("@/lib/supabase/server", () => ({ getServerClient: async () => ({ auth: { signInWithOtp } }) }));
 vi.mock("@/lib/supabase/service", () => ({ getServiceClient: vi.fn() }));
 vi.mock("@/lib/auth/anonRateLimit", () => ({ checkAnonRateLimit: () => rateLimitMock() }));

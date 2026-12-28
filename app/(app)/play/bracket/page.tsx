@@ -11,9 +11,9 @@ import styles from "./page.module.css";
 // BracketFillView.tsx (enveloppe client de l'arbre — seul rendu depuis le
 // 04/10/2026, p3-4).
 
-// Visiteur sans compte (28/11/2026, CHANTIER_BRACKET_INVITE.md) : seul le
-// bracket NBA Cup se remplit en invité (choix dans le navigateur, compte
-// demandé à la validation) ; ailleurs, retour sur /play comme avant.
+// Visiteur sans compte (CHANTIER_BRACKET_INVITE.md) : le bracket se remplit en
+// invité, en NBA Cup comme en playoffs (choix dans le navigateur, compte
+// demandé à la validation). Sans structure à remplir : retour sur /play.
 
 export default async function BracketFillPage({
   searchParams,
@@ -21,7 +21,7 @@ export default async function BracketFillPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const [data, params] = await Promise.all([getBracketFillData(), searchParams]);
-  if (data.isGuest && (data.competitionType !== "NBA_CUP" || !data.guest)) redirect("/play");
+  if (data.isGuest && !data.guest) redirect("/play");
 
   if (data.competitionId === null) {
     return (

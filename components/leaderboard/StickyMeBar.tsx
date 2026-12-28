@@ -1,5 +1,6 @@
 "use client";
 
+import { formatRank } from "@/lib/format/rank";
 import { useEffect, useState, type ReactNode } from "react";
 import styles from "./StickyMeBar.module.css";
 
@@ -42,7 +43,7 @@ export function StickyMeBar({ rank, identity, badges, totalPoints }: StickyMeBar
     // au-dessus pour rester cliquable.
     <div className={styles.bar}>
       <a href="#me-row" className={styles.jump} aria-label={`Aller à ma ligne, ${rank}e`}>
-        <span className={styles.rank}>#{rank}</span>
+        <span className={styles.rank}>{formatRank(rank)}</span>
       </a>
       <span className={styles.identity}>{identity}</span>
       {badges}

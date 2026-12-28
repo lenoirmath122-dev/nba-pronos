@@ -16,7 +16,7 @@ const COLUMN = {
 const LABEL = {
   results: "les e-mails de résultats et le récap hebdo",
   reminders: "les rappels de pronos",
-  chat: "les récaps du chat par e-mail",
+  chat: "les e-mails du chat (récaps et réponses de l'équipe)",
   news: "les e-mails d'annonces",
 } as const;
 

@@ -3,7 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { validateBracket } from "@/lib/actions/bracket-fill";
-import type { BracketFillData, BracketFillSeries } from "@/lib/queries/bracket-fill";
+import type { BracketFillData, BracketFillSeries, BetSeriesFormat } from "@/lib/queries/bracket-fill";
 import { buildMirroredPosterColumns, type PosterColumn } from "@/components/bracket/posterColumns";
 import { TreeConnectors } from "@/components/bracket/TreeConnectors";
 import { RuleHelpButton } from "@/components/regles/RuleHelpButton";
@@ -42,9 +42,11 @@ type FillPosterViewProps = {
    *  CHANTIER_BRACKET_INVITE.md) : choix gardés dans le navigateur ; « Valider »
    *  ouvre la modale de compte au lieu de valider, pas de remise à zéro. */
   guest?: {
-    onPick: (seriesId: string, winnerTeamId: string) => void;
+    onPick: (seriesId: string, winnerTeamId: string, scoreFormat: BetSeriesFormat | null) => void;
     onValidate: () => void;
   };
+  /** Reprise en cours : arbre et validation bloqués, pour qu'un tap ne soit pas écrasé. */
+  busy?: boolean;
   /** Bandeau au-dessus du bouton Valider (reprise après inscription). */
   notice?: ReactNode;
 };
@@ -64,7 +66,7 @@ function findNextIncomplete(columns: PosterColumn<BracketFillSeries>[]): string 
   return null;
 }
 
-export function FillPosterView({ data, onExit, guest, notice }: FillPosterViewProps) {
+export function FillPosterView({ data, onExit, guest, notice, busy = false }: FillPosterViewProps) {
   const [error, setError] = useState<string | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -139,7 +141,7 @@ export function FillPosterView({ data, onExit, guest, notice }: FillPosterViewPr
         </div>
       </div>
 
-      <div className={styles.roundsB}>
+      <div className={styles.roundsB} inert={busy}>
         <div ref={containerRef} className={styles.roundsBInner}>
           {columns.map((column) => (
             <div key={column.key} className={styles.treeColumn}>
@@ -179,7 +181,7 @@ export function FillPosterView({ data, onExit, guest, notice }: FillPosterViewPr
 
       {notice}
 
-      <div className={styles.validateRow}>
+      <div className={styles.validateRow} inert={busy}>
         {guest ? (
           <>
             <p className={styles.guestHint}>

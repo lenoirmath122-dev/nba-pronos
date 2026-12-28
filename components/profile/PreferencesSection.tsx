@@ -8,9 +8,10 @@ type PreferencesSectionProps = {
   favoriteTeamId: string | null;
   bio: string;
   error?: string;
+  saved?: boolean;
 };
 
-export function PreferencesSection({ teams, favoriteTeamId, bio, error }: PreferencesSectionProps) {
+export function PreferencesSection({ teams, favoriteTeamId, bio, error, saved }: PreferencesSectionProps) {
   return (
     <section className={`${styles.section} glass-card`}>
       {error && (
@@ -25,7 +26,7 @@ export function PreferencesSection({ teams, favoriteTeamId, bio, error }: Prefer
         </label>
 
         <label className={styles.field}>
-          <span className={styles.fieldLabel}>Bio</span>
+          <span className={styles.fieldLabel}>Présentation</span>
           <textarea
             name="bio"
             defaultValue={bio}
@@ -39,6 +40,11 @@ export function PreferencesSection({ teams, favoriteTeamId, bio, error }: Prefer
         <button type="submit" className={styles.primaryButton}>
           Enregistrer
         </button>
+        {saved && (
+          <p className={styles.success} role="status">
+            Enregistré
+          </p>
+        )}
       </form>
     </section>
   );

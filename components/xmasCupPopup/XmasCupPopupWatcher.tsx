@@ -134,9 +134,9 @@ export function XmasCupPopupWatcher() {
   );
 
   const isUser = pending?.audience === "user";
-  // Visiteur : la popup passe AVANT la visite guidée (qui se met en pause tant
-  // qu'un dialogue est ouvert, GuidedTour.tsx). Connecté : elle l'attend.
-  if (!pending || validatedDialogOpen || onboardingOpen || journalBusy || (isUser && tourOpen)) return null;
+  // Visiteur comme connecté : la visite guidée d'abord, l'annonce à la visite
+  // suivante (une fenêtre à la fois, chantier après la Christmas Cup, lot 3).
+  if (!pending || validatedDialogOpen || onboardingOpen || journalBusy || tourOpen) return null;
 
   return (
     <ModalDialog title="Christmas Cup" hideTitle onClose={() => close("session")}>

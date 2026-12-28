@@ -172,4 +172,25 @@ describe("sendChatMessageEmail", () => {
     await expect(sendChatMessageEmail(CHAT, NOW, { client, send, address: async () => "p@b.fr" })).rejects.toThrow("boom");
     expect(calls.at(-1)?.op).toBe("delete");
   });
+
+  it("réponse de l'équipe : suit email_chat_enabled, désinscription « chat »", async () => {
+    const reply = { ...CHAT, teamReply: true };
+    // Résultats et rappels coupés, chat gardé : l'e-mail part.
+    const on = fakeClient(chatHandler({ user: U("p", { email_results_enabled: false, email_chat_enabled: true }) }));
+    const send = vi.fn().mockResolvedValue("m1");
+    expect(await sendChatMessageEmail(reply, NOW, { client: on.client, send, address: async () => "p@b.fr" })).toBe(true);
+    expect(send.mock.calls[0][1]).toEqual({ userId: "p", scope: "chat" });
+
+    const off = fakeClient(chatHandler({ user: U("p", { email_chat_enabled: false }) }));
+    const silent = vi.fn();
+    expect(await sendChatMessageEmail(reply, NOW, { client: off.client, send: silent, address: async () => "p@b.fr" })).toBe(false);
+    expect(silent).not.toHaveBeenCalled();
+  });
+
+  it("réponse de l'équipe : au plus un e-mail par 24 h", async () => {
+    const { client } = fakeClient(chatHandler({ user: U("p", { email_chat_enabled: true }), recent: true }));
+    const send = vi.fn();
+    expect(await sendChatMessageEmail({ ...CHAT, teamReply: true }, NOW, { client, send, address: async () => "p@b.fr" })).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+  });
 });

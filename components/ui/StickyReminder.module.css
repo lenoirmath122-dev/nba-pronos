@@ -1,0 +1,73 @@
+/* Le rail couvre le parent sans prendre de place ; la bande y reste collée. */
+.rail {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.bar {
+  z-index: 3;
+}
+
+/* Sous le titre : la nuit chassée par la suivante glisse derrière lui. */
+.night {
+  z-index: 2;
+  inset-inline: calc(var(--space-4) * -1);
+}
+
+.strip {
+  position: sticky;
+  top: 0;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: min(var(--space-3), 3.5vw);
+  padding-inline: min(var(--space-4), 5vw);
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  /* Opaque dans tous les thèmes : le contenu défile dessous. */
+  background: var(--color-surface-raised);
+  border-bottom: 1px solid var(--color-border-subtle);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+.strip[data-shown] {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.bar > .strip {
+  height: calc(var(--reminder-bar-height) + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.night > .strip {
+  top: calc(var(--reminder-bar-height) + env(safe-area-inset-top, 0px));
+  height: var(--reminder-night-height);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .strip {
+    transition: opacity 150ms ease, visibility 150ms;
+  }
+}
+
+/* Pendant la visite guidée, la cible occupe le haut de l'écran. */
+html:has([data-tour-ui]) .rail {
+  display: none;
+}
+
+/* Lien vers un match, « Tout valider », clavier : la cible s'arrête sous les
+   rappels au lieu de passer dessous. */
+html:not(:has([data-tour-ui])):has(.bar) {
+  scroll-padding-top: calc(var(--reminder-bar-height) + var(--space-2) + env(safe-area-inset-top, 0px));
+}
+
+html:not(:has([data-tour-ui])):has(.night) {
+  scroll-padding-top: calc(
+    var(--reminder-bar-height) + var(--reminder-night-height) + var(--space-2) + env(safe-area-inset-top, 0px)
+  );
+}

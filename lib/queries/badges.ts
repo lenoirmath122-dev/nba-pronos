@@ -1,8 +1,10 @@
+import { cache } from "react";
 import { getServerClient } from "@/lib/supabase/server";
 import {
   resolveTier,
   nextThreshold,
   TIERED_BADGE_THRESHOLDS,
+  veteranThresholds,
   LADDER_BADGE_THRESHOLD,
   type BadgeId,
   type BadgeTier,
@@ -25,7 +27,7 @@ import { resolveShowcase } from "@/lib/badges/showcase";
 // Fidèle, cf. lib/badges/thresholds.ts).
 
 export type BadgeDisplay =
-  | { kind: "tiered"; id: TieredBadgeId; label: string; description: string; value: number; tier: BadgeTier | null; nextThreshold: number | null; pinned: boolean }
+  | { kind: "tiered"; id: TieredBadgeId; label: string; description: string; value: number; tier: BadgeTier | null; nextThreshold: number | null; thresholds?: readonly number[]; pinned: boolean }
   | { kind: "binary"; id: "COMPLETISTE" | "SOCIABLE"; label: string; description: string; unlocked: boolean; pinned: boolean }
   | { kind: "ladderStep"; id: LadderBadgeId; label: string; description: string; level: 1 | 2 | 3 | 4 | 5; value: number; unlocked: boolean; threshold: number; pinned: boolean };
 
@@ -82,7 +84,13 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
  *  agrégats seuls) et `users` a `users_select using (true)` -- déjà lisibles
  *  pour n'importe quel user_id, même contrainte que `getPlayerProfile()`
  *  (lib/queries/player-profile.ts). */
-export async function getProfileBadges(targetUserId?: string): Promise<ProfileBadgesData> {
+export function getProfileBadges(targetUserId?: string): Promise<ProfileBadgesData> {
+  return readProfileBadges(targetUserId);
+}
+
+// Lu une seule fois par requête, donc par joueur : l'en-tête et l'onglet du
+// profil demandent la même chose (jamais partagé entre deux joueurs).
+const readProfileBadges = cache(async (targetUserId: string | undefined): Promise<ProfileBadgesData> => {
   const supabase = await getServerClient();
 
   let userId = targetUserId;
@@ -105,7 +113,7 @@ export async function getProfileBadges(targetUserId?: string): Promise<ProfileBa
   ]);
 
   return buildProfileBadges(userId, badgeRow, profileRow, streakRows ?? []);
-}
+});
 
 type ProfileRow = { created_at: string; pinned_badge_ids: string[] } | null;
 
@@ -194,7 +202,7 @@ function buildProfileBadges(
 
   for (const id of Object.keys(tieredValues) as TieredBadgeId[]) {
     const value = tieredValues[id];
-    const thresholds = TIERED_BADGE_THRESHOLDS[id];
+    const thresholds = id === "VETERAN" ? veteranThresholds(profileRow?.created_at) : TIERED_BADGE_THRESHOLDS[id];
     badgeById.set(id, {
       kind: "tiered",
       id,
@@ -203,6 +211,7 @@ function buildProfileBadges(
       value,
       tier: resolveTier(value, thresholds),
       nextThreshold: nextThreshold(value, thresholds),
+      thresholds,
       pinned: isPinned(id),
     });
   }

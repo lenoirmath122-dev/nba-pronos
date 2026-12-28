@@ -1,5 +1,7 @@
 "use client";
 
+import { usePersonalBets } from "@/components/competitions/PersonalBets";
+
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Backdrop } from "@/components/ui/Backdrop";
@@ -85,6 +87,7 @@ async function resolve(): Promise<Resolved | null> {
 }
 
 export function OnboardingGuide() {
+  const personalBets = usePersonalBets();
   const [resolved, setResolved] = useState<Resolved | null>(null);
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [pending, setPending] = useState(false);
@@ -189,7 +192,7 @@ export function OnboardingGuide() {
         </p>
         <p className={styles.lead}>
           {allDone
-            ? "Tu seras prévenu avant la fin des pronos et des pronos perso."
+            ? `Tu seras prévenu avant la fin des pronos${personalBets ? " et des pronos perso" : ""}.`
             : "Deux réglages à faire une fois pour ne rien rater."}
         </p>
 
@@ -204,7 +207,10 @@ export function OnboardingGuide() {
           {state.notif === "enable" && (
             <>
               <p className={styles.text}>
-                Rappels avant la fin des pronos et des pronos perso, résultats de tes pronos perso : c&apos;est le seul moyen de
+                {personalBets
+                  ? "Rappels avant la fin des pronos et des pronos perso, résultats de tes pronos perso"
+                  : "Rappels avant la fin des pronos"}{" "}
+                : c&apos;est le seul moyen de
                 ne pas passer à côté.
               </p>
               <button type="button" className={styles.primary} disabled={pending} onClick={() => void enableNotifications()}>

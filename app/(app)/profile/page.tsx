@@ -5,27 +5,36 @@ import { getServerClient } from "@/lib/supabase/server";
 import { getProfileData } from "@/lib/queries/profile";
 import { getProfileBadges, getRowShowcases } from "@/lib/queries/badges";
 import { getCompetitionHistory } from "@/lib/queries/history";
-import { getMyLeagues } from "@/lib/queries/leagues";
+import { getMyLeagues, toInvitableLeagues } from "@/lib/queries/leagues";
+import { InviteFriend } from "@/components/invite/InviteFriend";
 import { getProfileMenuSummary } from "@/lib/actions/profileMenu";
 import { SubPageShell } from "@/components/ui/SubPageShell";
 import { isBadgeUnlocked } from "@/lib/badges/display";
 import { ShowcaseEditor } from "@/components/profile/ShowcaseEditor";
 import { ProfileHeader } from "@/components/profile/ProfileHeader";
-import { ProfileTabsNav, parseProfileTab } from "@/components/profile/ProfileTabsNav";
+import { ProfileTabsNav } from "@/components/profile/ProfileTabsNav";
+import { parseProfileTab } from "@/lib/nav/profileTabs";
 import { StatsPanel, parseStatsSection } from "@/components/profile/StatsPanel";
 import { BadgesTab } from "@/components/badges/BadgesTab";
 import { HistorySection } from "@/components/profile/HistorySection";
+import { MyPronosHistory } from "@/components/profile/MyPronosHistory";
+import { WeeklyPalmares } from "@/components/profile/WeeklyPalmares";
+import { getMyPronos } from "@/lib/queries/myPronos";
+import { getWeeklyPalmares } from "@/lib/queries/weeklyPalmares";
+import { parseShownCount } from "@/lib/history/myPronos";
+import { formatRank, formatRankOf } from "@/lib/format/rank";
 import { LeaguesSection } from "@/components/profile/LeaguesSection";
 import profileStyles from "@/components/profile/profileShared.module.css";
 
 // « Mon profil » (Lot 3a du chantier Profil & badges) : en-tête commun puis 4
-// onglets Stats · Badges · Historique · Ligues, `?tab=`. Remplace /stats,
+// onglets Stats · Badges · Historique · Palmarès · Ligues, `?tab=`. Remplace /stats,
 // /profile/historique et /profile/ligues, qui redirigent ici. Les anciennes
 // URLs `?tab=compte` / `?tab=admin` gardent leur redirection.
 type ProfileSearchParams = {
   tab?: string;
   section?: string;
   ligue?: string;
+  n?: string;
   profileError?: string;
   leagueError?: string;
   leagueJoined?: string;
@@ -38,35 +47,44 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   if (sp.tab === "admin") redirect("/admin");
   // ?tab=compte#settings-xxx : le hash n'arrive pas au serveur, redirection côté client.
   if (sp.tab === "compte") return <LegacyAccountRedirect />;
+  // Ancienne adresse du palmarès hebdo (sous-onglet des Stats).
+  if (sp.section === "palmares" && sp.tab !== "palmares") redirect("/profile?tab=palmares");
 
   const supabase = await getServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const profile = await getProfileData();
-  if (!profile) redirect(PROFILE_MENU_URL);
-
   const tab = parseProfileTab(sp.tab);
+  const shown = parseShownCount(sp.n);
 
-  // En-tête : rang, meilleur rang et nombre de badges comme dans le panneau.
-  const [summary, showcases, badges] = await Promise.all([
+  // Toutes les lectures partent ensemble (onglets lents, 23/12) : une seule
+  // pour l'onglet affiché ; les ligues servent aussi à « Inviter un ami »,
+  // présent partout. En-tête : mêmes chiffres que le panneau Profil.
+  const leaguesRead = getMyLeagues();
+  const [profile, summary, showcases, badges, pronos, history, weekly, myLeagues, invitableLeagues] = await Promise.all([
+    getProfileData(),
     getProfileMenuSummary().catch(() => null),
     getRowShowcases([user.id], 3).catch(() => new Map()),
     getProfileBadges().catch(() => null),
+    tab === "historique" ? getMyPronos(shown) : null,
+    tab === "palmares" ? getCompetitionHistory() : null,
+    tab === "palmares" ? getWeeklyPalmares(supabase, user.id) : null,
+    leaguesRead,
+    leaguesRead.then(toInvitableLeagues),
   ]);
+  if (!profile) redirect(PROFILE_MENU_URL);
+  const leagues = tab === "ligues" ? myLeagues : null;
   const unlockedBadges = badges ? badges.categories.flatMap((category) => category.badges).filter(isBadgeUnlocked) : [];
   const chips = [
-    ...(summary?.rank != null ? [{ label: `#${summary.rank} · ${summary.points ?? 0} pts`, accent: true }] : []),
+    ...(summary?.rank != null
+      ? [{ label: `${formatRankOf(summary.rank, summary.rankTotal)} au général · ${summary.points ?? 0} pts`, accent: true }]
+      : []),
     ...(summary?.badgeCount != null && summary.badgeTotal != null
       ? [{ label: `${summary.badgeCount} badge${summary.badgeCount > 1 ? "s" : ""} débloqué${summary.badgeCount > 1 ? "s" : ""} sur ${summary.badgeTotal}` }]
       : []),
-    ...(summary?.bestRank != null ? [{ label: `Meilleur rang #${summary.bestRank}` }] : []),
+    ...(summary?.bestRank != null ? [{ label: `Meilleur rang : ${formatRank(summary.bestRank)}` }] : []),
   ];
-
-  // Une seule lecture par onglet affiché.
-  const history = tab === "historique" ? await getCompetitionHistory() : null;
-  const leagues = tab === "ligues" ? await getMyLeagues() : null;
 
   return (
     <SubPageShell title="Mon profil">
@@ -80,13 +98,14 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         showcase={showcases.get(user.id) ?? []}
         showcaseSlot={
           badges && (
-            <ShowcaseEditor pinned={badges.pinnedBadges} unlocked={unlockedBadges} returnTo={`/profile?tab=${tab}`} />
+            <ShowcaseEditor pinned={badges.pinnedBadges} unlocked={unlockedBadges} />
           )
         }
         chips={chips}
         editHref="/profile/modifier"
         badgesHref="/profile?tab=badges"
       />
+      <InviteFriend leagues={invitableLeagues} />
       <ProfileTabsNav active={tab} />
 
       {sp.profileError && (
@@ -95,13 +114,32 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         </p>
       )}
 
-      {tab === "stats" && <StatsPanel userId={user.id} section={parseStatsSection(sp.section)} ligue={sp.ligue} />}
+      {tab === "stats" && <StatsPanel section={parseStatsSection(sp.section)} ligue={sp.ligue} />}
       {tab === "badges" && badges && (
         <section className={`${profileStyles.section} glass-card`} aria-label="Badges">
           <BadgesTab data={badges} />
         </section>
       )}
-      {history && <HistorySection history={history} />}
+      {pronos && (
+        <MyPronosHistory
+          pronos={pronos.pronos}
+          competitionBonuses={pronos.competitionBonuses}
+          hasMore={pronos.hasMore}
+          shown={shown}
+        />
+      )}
+      {weekly && (
+        <section className={`${profileStyles.section} glass-card`} aria-label="Palmarès hebdo">
+          <h2 className={profileStyles.sectionTitle}>Palmarès hebdo</h2>
+          <WeeklyPalmares data={weekly} variant="self" />
+        </section>
+      )}
+      {history && (
+        <>
+          <h2 className={profileStyles.sectionTitle}>Compétitions terminées</h2>
+          <HistorySection history={history} />
+        </>
+      )}
       {leagues && (
         <LeaguesSection
           leagues={leagues}

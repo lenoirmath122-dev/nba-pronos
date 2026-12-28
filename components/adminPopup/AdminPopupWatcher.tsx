@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import { useIsValidatedDialogOpen } from "@/components/ui/ValidatedDialog";
 import {
+  useIsAnnouncementPopupOpen,
   useIsGuidedTourOpen,
   useIsNbaCupPopupOpen,
   useIsNightJournalBusy,
@@ -19,7 +20,7 @@ import styles from "./AdminPopup.module.css";
 // Annonce libre rédigée dans l'admin (CHANTIER_POPUP_ANNONCE_ADMIN). Même cycle
 // que WeeklyPopupWatcher : lecture 800 ms après le montage puis au retour au
 // premier plan. Ordre : « Pari validé », guide d'arrivée, Journal, NBA/Xmas
-// Cup, ANNONCE, popup hebdo, récap, badges. « Vu » par appareil (localStorage).
+// Cup, annonce de compétition, ANNONCE, popup hebdo, récap, badges. « Vu » par appareil (localStorage).
 
 const INITIAL_DELAY_MS = 800;
 const RECHECK_INTERVAL_MS = 5 * 60 * 1000;
@@ -48,6 +49,7 @@ export function AdminPopupWatcher() {
   const journalBusy = useIsNightJournalBusy();
   const nbaCupOpen = useIsNbaCupPopupOpen();
   const xmasCupOpen = useIsXmasCupPopupOpen();
+  const announcementOpen = useIsAnnouncementPopupOpen();
   const setProviderOpen = useSetAdminPopupOpen();
   const openRef = useRef(false);
   const lastCheckRef = useRef(0);
@@ -109,7 +111,10 @@ export function AdminPopupWatcher() {
     setProviderOpen(false);
   }, [pending, setProviderOpen]);
 
-  if (!pending || validatedDialogOpen || onboardingOpen || tourOpen || journalBusy || nbaCupOpen || xmasCupOpen) {
+  if (
+    !pending || validatedDialogOpen || onboardingOpen || tourOpen || journalBusy || nbaCupOpen || xmasCupOpen ||
+    announcementOpen
+  ) {
     return null;
   }
 

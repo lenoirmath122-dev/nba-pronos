@@ -3,6 +3,7 @@ import { ROUND_LABELS } from "@/lib/labels/rounds";
 import type { TeamRef } from "@/lib/queries/matches";
 import type { CompetitionType } from "@/lib/competitions/types";
 import { dailyPublishAt, isDailyDayPublished, slotToNyDay } from "@/lib/dates/paris";
+import { resolveCompetitionSettings, type CompetitionSettingsRow } from "@/lib/competitions/settings";
 
 // Lecture de l'écran Saisie des résultats (SPEC_ECRAN_ADMIN_RESULTATS_V0_1
 // §1/§2). Session admin (getServerClient) — series_select/matches_select
@@ -77,9 +78,9 @@ export async function getAdminResultsData(): Promise<AdminResultsData> {
 
   const { data: competition } = await supabase
     .from("competitions")
-    .select("id, type")
+    .select("*") // colonnes de réglages tolérées absentes (lib/competitions/readSettings.ts)
     .eq("status", "ACTIVE")
-    .maybeSingle<CompetitionRow>();
+    .maybeSingle<CompetitionRow & CompetitionSettingsRow>();
   if (!competition) return { competitionId: null, rounds: [] };
 
   const { data: seriesData } = await supabase
@@ -132,6 +133,7 @@ export async function getAdminResultsData(): Promise<AdminResultsData> {
     matchesBySeriesId.set(m.series_id, list);
   }
 
+  const { publication } = resolveCompetitionSettings(competition);
   const nodes: AdminSeriesNode[] = seriesRows.map((s) => ({
     id: s.id,
     round: s.round,
@@ -143,8 +145,8 @@ export async function getAdminResultsData(): Promise<AdminResultsData> {
     officialWinner: s.official_winner_team_id ? (teamsById.get(s.official_winner_team_id) ?? null) : null,
     matches: matchesBySeriesId.get(s.id) ?? [],
     hiddenUntil:
-      s.round === "DAILY" && !isDailyDayPublished(slotToNyDay(s.slot_index), Date.now())
-        ? dailyPublishAt(slotToNyDay(s.slot_index))
+      s.round === "DAILY" && !isDailyDayPublished(slotToNyDay(s.slot_index), Date.now(), publication)
+        ? dailyPublishAt(slotToNyDay(s.slot_index), publication)
         : null,
   }));
 

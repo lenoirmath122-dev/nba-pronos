@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { AdminPopupWatcher } from "./AdminPopupWatcher";
 import {
   WeeklyPopupProvider,
+  useSetAnnouncementPopupOpen,
   useIsWeeklyPopupOpen,
   useSetNbaCupPopupOpen,
   useSetOnboardingGuideOpen,
@@ -18,29 +19,32 @@ import { getMyWeeklyPopup } from "@/lib/actions/weekly-popup";
 vi.mock("@/lib/actions/my-admin-popup", () => ({ getMyAdminPopup: vi.fn() }));
 vi.mock("@/lib/actions/weekly-popup", () => ({ getMyWeeklyPopup: vi.fn(), markWeeklyPopupSeen: vi.fn() }));
 vi.mock("@/components/weeklyPopup/WeeklyPopupCard", () => ({ WeeklyPopupCard: () => null }));
-vi.mock("@/lib/tour/state", () => ({ isTourPending: () => false, subscribeTourStorage: () => () => {} }));
+vi.mock("@/lib/tour/state", () => ({ isTourPending: () => false, isTourHoldingPopups: () => false, subscribeTourStorage: () => () => {} }));
 
 const read = vi.mocked(getMyAdminPopup);
 const popup = { id: "a1", title: "Joyeux Noël", body: "Bonne soirée", url: null };
 
 /** Libère le reste de la file ; « occupée » reflète ce que voient récap et badges. */
-function Queue({ cupBusy = false, weekly = false }: { cupBusy?: boolean; weekly?: boolean }) {
+type QueueProps = { cupBusy?: boolean; weekly?: boolean; announcementBusy?: boolean };
+function Queue({ cupBusy = false, weekly = false, announcementBusy = false }: QueueProps) {
   const setGuide = useSetOnboardingGuideOpen();
   const setNba = useSetNbaCupPopupOpen();
   const setXmas = useSetXmasCupPopupOpen();
+  const setAnnouncement = useSetAnnouncementPopupOpen();
   const setWeekly = useSetWeeklyPopupOpen();
   useEffect(() => {
     setGuide(false);
     setNba(cupBusy);
     setXmas(false);
+    setAnnouncement(announcementBusy);
     if (!weekly) setWeekly(false);
-  }, [cupBusy, weekly, setGuide, setNba, setXmas, setWeekly]);
+  }, [cupBusy, weekly, announcementBusy, setGuide, setNba, setXmas, setAnnouncement, setWeekly]);
   return <p data-testid="queue">{useIsWeeklyPopupOpen() ? "occupée" : "libre"}</p>;
 }
 
-const tree = (cupBusy = false) => (
+const tree = (cupBusy = false, announcementBusy = false) => (
   <WeeklyPopupProvider>
-    <Queue cupBusy={cupBusy} />
+    <Queue cupBusy={cupBusy} announcementBusy={announcementBusy} />
     <AdminPopupWatcher />
   </WeeklyPopupProvider>
 );
@@ -89,6 +93,15 @@ describe("AdminPopupWatcher", () => {
     await tick();
     expect(screen.queryByRole("dialog")).toBeNull();
     view.rerender(tree(false));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("attend la popup d'annonce d'une compétition", async () => {
+    read.mockResolvedValue(popup);
+    const view = render(tree(false, true));
+    await tick();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    view.rerender(tree(false, false));
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 

@@ -6,7 +6,7 @@ import styles from "./SubPageShell.module.css";
 // en-tête (retour + titre), puis le contenu.
 export function SubPageShell({ title, tone, children }: { title: string; tone?: "danger"; children: ReactNode }) {
   return (
-    <div className={`${styles.page} photo-page`}>
+    <div className={`${styles.page} photo-page profile-surface`}>
       <SubPageHeader title={title} tone={tone} />
       {children}
     </div>

@@ -78,7 +78,7 @@
 
 
 .colPoints {
-  flex: 0 0 4.5rem;
+  flex: 0 0 min(4.5rem, 22vw);
   text-align: right;
   font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;

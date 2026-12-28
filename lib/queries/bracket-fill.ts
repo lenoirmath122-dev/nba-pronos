@@ -88,7 +88,7 @@ export type BracketFillData = {
   totalCount: number; // 15 (Playoffs) ou 7 (NBA Cup)
   /** Visiteur sans session (chantier bracket invité, 28/11/2026). */
   isGuest: boolean;
-  /** Mode invité (NBA Cup seulement) : structure brute pour recalculer la
+  /** Mode invité : structure brute pour recalculer la
    *  cascade côté client à partir des choix gardés dans le navigateur
    *  (lib/bracketFill/guestDraft.ts). null pour un connecté. */
   guest: GuestBracketStructure | null;
@@ -155,9 +155,8 @@ export async function getBracketFillData(): Promise<BracketFillData> {
 
   const competition = await getActiveCompetition(supabase);
   if (!competition) return emptyData(isGuest);
-  // Invité : seulement le bracket NBA Cup (choix gardés dans le navigateur,
-  // compte demandé à la validation). Playoffs : inchangé, page réservée.
-  if (isGuest && competition.type !== "NBA_CUP") return emptyData(true);
+  // Invité : choix gardés dans le navigateur, compte demandé à la validation
+  // (NBA Cup et playoffs). Match du jour : pas de bracket (hasBracket, appelants).
 
   const deadline = competition.bracket_deadline;
   const isDeadlinePassed = deadline !== null && Date.parse(deadline) <= Date.now();

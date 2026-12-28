@@ -1,5 +1,10 @@
+import { readCompetitionAnnouncements } from "@/lib/announcements/read";
+import { dailyRulesText } from "@/lib/competitions/dailyRulesText";
+import type { CompetitionSettingsRow } from "@/lib/competitions/settings";
+import { personalBetsEnabled } from "@/lib/competitions/personalBets";
 import { getServerClient } from "@/lib/supabase/server";
 import { ScreenShell } from "@/components/nav/ScreenShell";
+import { BackButton } from "@/components/ui/BackButton";
 import { BracketBaremeContent } from "@/components/regles/BracketBaremeContent";
 import { MatchBaremeGrid } from "@/components/regles/MatchBaremeGrid";
 import { BetDifficulteGrid } from "@/components/regles/BetDifficulteGrid";
@@ -9,7 +14,7 @@ import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { ReplayTourButton } from "@/components/tour/ReplayTourButton";
 import { XMAS_COMBO_SLOT_INDEX, XMAS_COMBO_TIERS, formatMultiplier } from "@/lib/scoring/xmasCombo";
-import { isNbaCupPrizeVisible } from "@/lib/competitions/nbaCupPrize";
+import { isNbaCupGameOpen, isNbaCupPrizeVisible } from "@/lib/competitions/nbaCupPrize";
 
 // Règles — route physique UNIQUE, hors des route groups (public)/(app),
 // même patron que /leaderboard et /bracket (T6a §3.2/§8.1) : visiteur ou
@@ -36,9 +41,10 @@ export default async function ReglesPage() {
     // competitions_select est ouverte aux visiteurs (RLS using true) : la
     // section « Match du jour » ne s'affiche que quand cette compétition est
     // active (cadrage §8.1), les autres sections décrivent le jeu en général.
-    supabase.from("competitions").select("id, type").eq("status", "ACTIVE").maybeSingle<{ id: string; type: string }>(),
+    supabase.from("competitions").select("*").eq("status", "ACTIVE").maybeSingle<CompetitionSettingsRow & { id: string; type: string; name: string }>(),
   ]);
   const isDailyMatch = activeCompetition?.type === "DAILY_MATCH";
+  const personalBets = await personalBetsEnabled();
   // Combo de Noël : expliqué seulement si la compétition active a la journée du
   // 25/12 (Christmas Cup) ; series est en lecture ouverte comme competitions.
   let hasXmasCombo = false;
@@ -53,22 +59,48 @@ export default async function ReglesPage() {
     hasXmasCombo = Boolean(xmasSeries);
   }
 
+  // Présentation saisie dans l'admin (compétitions créées avec le parcours).
+  const announcements = activeCompetition ? await readCompetitionAnnouncements(activeCompetition.id) : null;
+  const presentation =
+    announcements?.status === "ok" ? (announcements.content?.presentation.trim() ?? "") : "";
+
+  let dailyText: [string, string] | null = null;
+  if (isDailyMatch && activeCompetition && !hasXmasCombo) {
+    const count = (table: "series" | "matches") =>
+      supabase.from(table).select("id", { count: "exact", head: true }).eq("competition_id", activeCompetition.id);
+    const [series, matches] = await Promise.all([count("series"), count("matches")]);
+    dailyText = dailyRulesText(activeCompetition, (matches.count ?? 0) > (series.count ?? 0));
+  }
+
   return (
     <ScreenShell authenticated={user !== null}>
       <div className={`${styles.page} photo-page`}>
         <div className={`${styles.header} glass-card`}>
+          <BackButton />
           <p className={styles.title}>Règles du jeu</p>
           <p className={styles.intro}>
             {isDailyMatch
-              ? "Matchs NBA entre amis : pronostics et pronos perso, réunis dans un seul classement."
+              ? personalBets
+                ? "Matchs NBA entre amis : pronostics et pronos perso, réunis dans un seul classement."
+                : "Matchs NBA entre amis : pronostique chaque soir et grimpe au classement."
               : "Playoffs NBA entre amis : 3 façons de marquer des points, réunies dans un seul classement."}
           </p>
+          <p className={styles.intro}>Jeu gratuit, sans achat et sans argent à miser.</p>
           <ReplayTourButton className={styles.replay} />
         </div>
 
+        {presentation && activeCompetition && (
+          <section id="presentation" className={`${styles.section} glass-card`} aria-label={activeCompetition.name}>
+            <h2 className={styles.sectionTitle}>{activeCompetition.name}</h2>
+            <p className={styles.body} style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
+              {presentation}
+            </p>
+          </section>
+        )}
+
         {/* Lots NBA Cup : masqués dès qu'une compétition Match du jour est
             active (Christmas Cup), pour ne pas laisser croire qu'elle a des lots. */}
-        {!isDailyMatch && isNbaCupPrizeVisible() && (
+        {!isDailyMatch && isNbaCupGameOpen() && (
           <section id="nba-cup-lots" className={`${styles.section} glass-card`} aria-label="NBA Cup : deux cartes cadeaux à gagner">
             <h2 className={styles.sectionTitle}>NBA Cup : deux cartes cadeaux à gagner</h2>
             <p className={styles.body}>
@@ -80,6 +112,15 @@ export default async function ReglesPage() {
               points sur les pronos de matchs, du premier quart de finale à la finale.
             </p>
             <p className={styles.body}>Gratuit, sans achat, dès 15 ans, en France, Belgique ou Suisse.</p>
+            <Link href="/reglement-nba-cup" className={styles.prizeLink}>
+              Lire le règlement du jeu
+            </Link>
+          </section>
+        )}
+
+        {!isDailyMatch && !isNbaCupGameOpen() && isNbaCupPrizeVisible() && (
+          <section id="nba-cup-lots" className={`${styles.section} glass-card`} aria-label="NBA Cup : jeu terminé">
+            <h2 className={styles.sectionTitle}>NBA Cup : le jeu des cartes cadeaux est terminé</h2>
             <Link href="/reglement-nba-cup" className={styles.prizeLink}>
               Lire le règlement du jeu
             </Link>
@@ -104,20 +145,11 @@ export default async function ReglesPage() {
                 </p>
               </>
             ) : (
-              <>
-                <p className={styles.body}>
-                  Chaque jour de saison régulière, un vrai match NBA est tiré au hasard : c&apos;est le seul
-                  sur lequel tu joues ce jour-là. Les points s&apos;additionnent dans un classement cumulé
-                  jusqu&apos;à la fin de la compétition.
+              dailyText?.map((paragraph) => (
+                <p key={paragraph} className={styles.body}>
+                  {paragraph}
                 </p>
-                <p className={styles.body}>
-                  Tu vois toujours les matchs des 7 prochains jours : chaque matin à 10h, heure de Paris, le
-                  match de la semaine suivante apparaît. Rien ne t&apos;oblige à venir tous les jours : tu
-                  peux pronostiquer plusieurs matchs d&apos;un coup, quand ça t&apos;arrange, tant que leur
-                  coup d&apos;envoi n&apos;est pas passé. Si tu as activé les notifications push, tu es
-                  prévenu dans le même message que ton récap du matin.
-                </p>
-              </>
+              ))
             )}
             <p className={styles.body}>
               Les matchs NBA sont rattachés à leur jour à New York, mais joués à l&apos;heure de Paris.
@@ -126,8 +158,8 @@ export default async function ReglesPage() {
             </p>
             <p className={styles.body}>
               Le pronostic (vainqueur et écart) fonctionne comme d&apos;habitude et se verrouille au coup
-              d&apos;envoi. Il n&apos;y a ni bracket ni prono perso sur une série. Tu peux proposer un seul prono
-              perso par match, au barème réduit (voir Pronos personnalisés).
+              d&apos;envoi. Il n&apos;y a pas de bracket.
+              {personalBets && " Pas de prono perso sur une série : tu peux en proposer un seul par match, au barème réduit (voir Pronos personnalisés)."}
             </p>
           </section>
         )}
@@ -150,7 +182,7 @@ export default async function ReglesPage() {
             <p className={styles.body}>
               Le bonus vaut (multiplicateur − 1) × les points de tes pronos du 25/12 (vainqueur et écart),
               arrondi à l&apos;entier. Exemple : 4 bons vainqueurs et 60 points sur la journée, c&apos;est
-              x1,5 donc +30 points. Les pronos perso ne sont pas multipliés. Le combo est calculé quand
+              x1,5 donc +30 points.{personalBets && " Les pronos perso ne sont pas multipliés."} Le combo est calculé quand
               les cinq matchs sont terminés et apparaît sous le nom « Combo de Noël » dans tes résultats
               et au classement.
             </p>
@@ -181,19 +213,26 @@ export default async function ReglesPage() {
             à l&apos;heure exacte du coup d&apos;envoi.
           </p>
           <p className={styles.body}>
+            Un pronostic validé est définitif : tu ne peux plus le modifier. Sans validation, un brouillon
+            complet (vainqueur et écart) compte quand même au coup d&apos;envoi.
+          </p>
+          <p className={styles.body}>
             Tant que tu n&apos;as pas validé ton pronostic pour un match, tu ne vois pas ceux déjà validés par
             les autres joueurs — valider le tien débloque leur vue, pour éviter de s&apos;inspirer des choix
             des autres avant de s&apos;engager. Une fois le match verrouillé, tous les pronostics deviennent
             publics.
           </p>
           <p className={styles.body}>
-            Une fois le match verrouillé, tu peux demander à un admin de corriger ton pronostic
-            (score erroné, mauvaise saisie...) directement depuis « Mes pronos » ou « Résultats ».
+            Après le coup d&apos;envoi, tu peux demander à un admin de corriger ton pronostic depuis
+            « Résultats », uniquement pour une erreur technique de l&apos;application (prono mal enregistré,
+            score erroné), jamais pour changer d&apos;avis. L&apos;admin garde la décision.
           </p>
           <p className={styles.baremeLabel}>Barème par match</p>
-          <MatchBaremeGrid />
+          <MatchBaremeGrid daily={isDailyMatch} />
         </section>
 
+        {personalBets && (
+        <>
         <section className={`${styles.section} glass-card`} aria-label="Pronos personnalisés">
           <h2 className={styles.sectionTitle}>Pronos personnalisés</h2>
           <p className={styles.body}>
@@ -298,15 +337,20 @@ export default async function ReglesPage() {
             temps.
           </p>
         </section>
+        </>
+        )}
 
         <section className={`${styles.section} glass-card`} aria-label="Classement">
           <h2 className={styles.sectionTitle}>Classement</h2>
           <p className={styles.body}>
-            {isDailyMatch
-              ? hasXmasCombo
-                ? "Un seul classement additionne les points de matchs, de pronos personnalisés et le Combo de Noël."
-                : "Un seul classement additionne les points de matchs et de pronos personnalisés."
-              : "Un seul classement additionne les points de matchs, de bracket et de pronos personnalisés."}{" "}
+            Un seul classement additionne{" "}
+            {[
+              "les points de matchs",
+              ...(isDailyMatch ? [] : ["de bracket"]),
+              ...(personalBets ? ["de pronos personnalisés"] : []),
+              ...(hasXmasCombo ? ["le Combo de Noël"] : []),
+            ].join(", ")}
+            .{" "}
             En cas
             d&apos;égalité, l&apos;ordre de départage est :
           </p>
@@ -319,7 +363,7 @@ export default async function ReglesPage() {
             En plus du classement, des badges permanents récompensent la régularité et les exploits (une
             série de bons pronos, un triple-double deviné...). Valables à vie, toutes compétitions
             confondues, la plupart sans comparaison entre joueurs — un accomplissement personnel,
-            consultable dans Profil &gt; Stats. Seul « Podiumista » fait exception : il compte tes jours
+            consultable dans Profil &gt; Badges. Seul « Podiumista » fait exception : il compte tes jours
             passés dans le top 3 du classement, donc par rapport aux autres.
           </p>
         </section>

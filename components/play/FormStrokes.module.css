@@ -2,10 +2,13 @@
   display: inline-flex;
   justify-content: center;
   gap: 3px;
+  max-width: 100%;
 }
 
 .stroke {
   display: block;
+  flex: 0 1 16px;
+  min-width: 0;
   width: 16px;
   height: 4px;
   border-radius: 2px;

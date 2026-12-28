@@ -4,6 +4,7 @@ import { getActiveCompetition, getUserScoreRows } from "@/lib/cache/commonData";
 import { assignRanks } from "@/lib/scoring/ranking";
 import { resolveLeagueScope } from "@/lib/queries/leagues";
 import { parisDateKey } from "@/lib/dates/paris";
+import { sortByValueThenRank } from "@/lib/leaderboard/sort";
 
 // Lecture de l'écran Classement (composants serveur uniquement),
 // SPEC_ECRAN_CLASSEMENT_BRACKET §15.1. Un seul module, appelé avec
@@ -313,13 +314,9 @@ export async function getLeaderboard(
   });
 
   // La colonne active pilote l'ORDRE des lignes, jamais le rang (déjà figé
-  // ci-dessus, §5). sortDirection (14/08/2026) inverse le comparateur EN
-  // BLOC, départage compris — cliquer 2x sur un en-tête déjà actif inverse
-  // proprement, sans réinventer un 2e critère de départage pour "asc".
-  const directionSign = sortDirection === "asc" ? -1 : 1;
-  const sortedRows = [...rows].sort(
-    (a, b) => directionSign * (SORT_ACCESSOR[sortKey](b) - SORT_ACCESSOR[sortKey](a) || b.totalPoints - a.totalPoints)
-  );
+  // ci-dessus, §5). À valeur égale, le rang croissant départage, quel que soit
+  // le sens du tri.
+  const sortedRows = sortByValueThenRank(rows, SORT_ACCESSOR[sortKey], sortDirection);
 
   const currentUserRow = user ? (rows.find((row) => row.userId === user.id) ?? null) : null;
 

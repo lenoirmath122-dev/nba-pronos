@@ -9,7 +9,8 @@ import { chatMessageEmail, notifHelpEmail } from "./templates";
 // E-mails « active tes notifications » pour les joueurs sans push.
 //  - WELCOME : le lendemain matin de l'inscription (10h Paris, passage
 //    `morning` de /api/emails), une seule fois dans la vie du compte ;
-//  - CHAT : à la réception d'un message privé, au plus un par 24 h.
+//  - CHAT : à la réception d'un message privé, au plus un par 24 h. La réponse
+//    de l'équipe à un joueur suit `email_chat_enabled` (désinscription « chat »).
 // Journal à part (`notif_help_email_log`) : `email_log` impose un e-mail par
 // jour. Même schéma que `deliver` (run.ts) : la ligne est RÉSERVÉE avant
 // l'envoi, supprimée si l'envoi échoue. Exclus : les comptes qui ont coupé
@@ -150,6 +151,8 @@ export type ChatEmailInput = {
   preview: string;
   /** Pour le lien vers le fil privé. */
   peerId: string;
+  /** Réponse de l'équipe au joueur : préférence et désinscription « chat ». */
+  teamReply?: boolean;
 };
 
 /** Mail « X t'a écrit » : l'appelant a déjà vérifié que le destinataire n'a aucun
@@ -159,12 +162,13 @@ export async function sendChatMessageEmail(input: ChatEmailInput, nowMs: number 
   const { client, send, address } = resolve(deps);
   const { data: userData } = await client
     .from("users")
-    .select(USER_COLUMNS)
+    .select(`${USER_COLUMNS}, email_chat_enabled`)
     .eq("id", input.recipientId)
     .eq("status", "ACTIVE")
     .maybeSingle();
-  const user = userData as UserRow | null;
-  if (!user || !hasAnyMailEnabled(user)) return false;
+  const user = userData as (UserRow & { email_chat_enabled: boolean }) | null;
+  if (!user || !(input.teamReply ? user.email_chat_enabled : hasAnyMailEnabled(user))) return false;
+  const scope = input.teamReply ? "chat" : scopeOf(user);
 
   const sinceIso = new Date(nowMs - CHAT_MIN_GAP_MS).toISOString();
   const { data: recent } = await client
@@ -190,9 +194,9 @@ export async function sendChatMessageEmail(input: ChatEmailInput, nowMs: number 
       authorPseudo: input.authorPseudo,
       preview: input.preview,
       chatUrl: `${siteUrl()}/chat?canal=dm-${input.peerId}`,
-      unsubscribeUrl: unsubscribeUrl(user.id, scopeOf(user)),
+      unsubscribeUrl: unsubscribeUrl(user.id, scope),
     });
-    const providerId = await send({ to, ...content }, { userId: user.id, scope: scopeOf(user) });
+    const providerId = await send({ to, ...content }, { userId: user.id, scope });
     await client.from("notif_help_email_log").update({ provider_id: providerId }).eq("user_id", user.id).eq("kind", "CHAT").eq("sent_at", sentAt);
     return true;
   } catch (error) {

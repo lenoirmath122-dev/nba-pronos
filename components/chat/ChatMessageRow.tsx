@@ -40,7 +40,9 @@ const LONG_PRESS_MOVE_PX = 10;
 const MAX_REACTORS_SHOWN = 3;
 
 function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  // Fuseau fixé : sans lui le serveur (UTC) et le navigateur affichent deux
+  // heures différentes (erreur React #418).
+  return new Date(iso).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
 }
 
 type ChatMessageRowProps = {

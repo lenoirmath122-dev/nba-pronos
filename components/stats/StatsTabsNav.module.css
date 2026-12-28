@@ -3,12 +3,7 @@
   display: flex;
   gap: var(--space-2);
   padding: 0 0 var(--space-3);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.tabs::-webkit-scrollbar {
-  display: none;
+  flex-wrap: wrap;
 }
 
 .tab,
@@ -38,6 +33,10 @@
 .tabActive:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+.tab:active {
+  background: var(--color-accent-soft);
 }
 
 .tabActive {

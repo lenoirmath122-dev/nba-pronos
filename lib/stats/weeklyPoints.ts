@@ -3,12 +3,13 @@ import { addDays, isoWeekday } from "@/lib/recaps/period";
 // Évolution des points par semaine (Stats > Évolution de « Mon profil »).
 // Module pur : la lecture des snapshots est dans lib/queries/pointsEvolution.ts.
 //
-// Une « semaine » = lundi à dimanche (clé = date du lundi). Le total de fin de
-// semaine d'un joueur est son dernier snapshot de la semaine ; la semaine en
-// cours utilise les totaux en direct (user_scores). Points de la semaine = total
-// de fin de semaine moins celui de la semaine précédente (0 avant la première).
-// Le rang est calculé dans la portée choisie (général ou ligue) sur les seuls
-// points : ex-aequo = rang partagé, comme dans le classement.
+// Une « semaine » = celle du classement hebdo et du Palmarès (clé = date du
+// lundi qui l'ouvre) : elle se ferme sur l'instantané du lundi suivant. La
+// semaine en cours utilise les totaux en direct (user_scores). Points de la
+// semaine = total de fin de semaine moins celui de la semaine précédente (0
+// avant la première). Le rang est calculé dans la portée choisie (général ou
+// ligue) sur les seuls points : ex-aequo = rang partagé, comme dans le
+// classement.
 
 export type WeekTotals = { weekStart: string; totals: Map<string, number> };
 
@@ -26,6 +27,35 @@ export type WeeklyPointsRow = {
 /** Lundi (clé AAAA-MM-JJ) de la semaine qui contient `dateKey`. */
 export function mondayOf(dateKey: string): string {
   return addDays(dateKey, -(isoWeekday(dateKey) - 1));
+}
+
+/** Pour chaque semaine à montrer, la date de l'instantané qui la ferme ; null =
+ *  totaux en direct. Mêmes choix que le classement hebdo : la date retenue au
+ *  figement de la semaine, sinon le premier instantané à partir du lundi.
+ *  `dates` : jours des instantanés du joueur, en ordre croissant. */
+export function weekSnapshotDates(input: {
+  dates: string[];
+  /** week_end_date -> end_snapshot_date des semaines figées. */
+  frozenEnds: Map<string, string>;
+  /** Lundi qui ouvre la semaine en cours (`weekEndFor(now)`). */
+  currentWeekStart: string;
+}): { weekStart: string; date: string | null }[] {
+  const { dates, frozenEnds, currentWeekStart } = input;
+  const weeks: { weekStart: string; date: string | null }[] = [];
+  let pending = false;
+  const first = dates.length > 0 ? mondayOf(addDays(dates[0], -1)) : currentWeekStart;
+  for (let weekStart = first; weekStart < currentWeekStart; weekStart = addDays(weekStart, 7)) {
+    const weekEnd = addDays(weekStart, 7);
+    const date = frozenEnds.get(weekEnd) ?? dates.find((d) => d >= weekEnd && d < addDays(weekEnd, 7));
+    if (date) weeks.push({ weekStart, date });
+    else if (weekEnd === currentWeekStart) {
+      // Instantané du lundi pas encore pris : la semaine finie reste en direct.
+      weeks.push({ weekStart, date: null });
+      pending = true;
+    }
+  }
+  if (!pending) weeks.push({ weekStart: currentWeekStart, date: null });
+  return weeks;
 }
 
 function rankOf(userId: string, totals: Map<string, number>): number | null {

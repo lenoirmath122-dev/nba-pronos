@@ -68,6 +68,22 @@ export function resumeUrl(action: PendingAction): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
+/** Heure limite de l'action (`payload.closesAt`, en ms), posée au moment du
+ *  choix : passée, on ne ramène pas le joueur comme si de rien n'était.
+ *  Simple affichage : le serveur refuse de toute façon après la limite. */
+export function isTooLate(action: PendingAction, nowMs: number): boolean {
+  const closesAt = action.payload?.closesAt;
+  return typeof closesAt === "number" && nowMs >= closesAt;
+}
+
+/** Message de `/play?tard=<type>` ; null = paramètre absent ou inconnu. */
+export function tooLateMessage(type: unknown): string | null {
+  if (type === "predict") return "Trop tard pour ce match : ton choix n’a pas été enregistré.";
+  if (type === "bet") return "Trop tard pour ce match : ton pari n’a pas été enregistré.";
+  if (type === "bracket") return "Trop tard : le bracket est fermé, tes choix n’ont pas été enregistrés.";
+  return null;
+}
+
 export const CHAT_DRAFT_MAX = 2000;
 
 export function parseChatDraft(raw: string | null): string {

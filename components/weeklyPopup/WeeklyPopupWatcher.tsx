@@ -6,7 +6,7 @@ import { ModalDialog } from "@/components/ui/ModalDialog";
 import { useIsValidatedDialogOpen } from "@/components/ui/ValidatedDialog";
 import { getMyWeeklyPopup, markWeeklyPopupSeen, type MyWeeklyPopup } from "@/lib/actions/weekly-popup";
 import { WeeklyPopupCard } from "./WeeklyPopupCard";
-import { useIsAdminPopupOpen, useIsGuidedTourOpen, useIsNbaCupPopupOpen, useIsNightJournalBusy, useIsXmasCupPopupOpen, useSetWeeklyPopupOpen } from "./WeeklyPopupProvider";
+import { useIsAdminPopupOpen, useIsAnnouncementPopupOpen, useIsGuidedTourOpen, useIsNbaCupPopupOpen, useIsNightJournalBusy, useIsXmasCupPopupOpen, useSetWeeklyPopupOpen } from "./WeeklyPopupProvider";
 import styles from "./WeeklyPopupCard.module.css";
 
 // Popup hebdomadaire du classement (lot 5, PR 5) : texte humoristique publié le
@@ -58,6 +58,7 @@ export function WeeklyPopupWatcher() {
   // Passe après la popup NBA Cup (chantier du 28/11/2026).
   const nbaCupOpen = useIsNbaCupPopupOpen();
   const xmasCupOpen = useIsXmasCupPopupOpen();
+  const announcementOpen = useIsAnnouncementPopupOpen();
   const tourOpen = useIsGuidedTourOpen();
   const journalBusy = useIsNightJournalBusy();
   const adminPopupOpen = useIsAdminPopupOpen();
@@ -117,7 +118,7 @@ export function WeeklyPopupWatcher() {
     setProviderOpen(false);
   }, [pending, setProviderOpen]);
 
-  if (!pending || validatedDialogOpen || nbaCupOpen || xmasCupOpen || tourOpen || journalBusy || adminPopupOpen) return null;
+  if (!pending || validatedDialogOpen || nbaCupOpen || xmasCupOpen || announcementOpen || tourOpen || journalBusy || adminPopupOpen) return null;
 
   return (
     <ModalDialog title={pending.popup.titre} onClose={finish}>

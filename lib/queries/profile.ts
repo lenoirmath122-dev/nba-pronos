@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { getServerClient } from "@/lib/supabase/server";
 import { getAllTeams } from "@/lib/queries/teams";
 import type { TeamRef } from "@/lib/queries/matches";
@@ -47,7 +48,13 @@ export type TeamOption = {
   name: string;
 };
 
-export async function getProfileData(): Promise<ProfileData | null> {
+export function getProfileData(): Promise<ProfileData | null> {
+  return readProfileData();
+}
+
+// Lu une seule fois par requête, donc par joueur : l'en-tête et l'onglet du
+// profil demandent la même chose (jamais partagé entre deux joueurs).
+const readProfileData = cache(async (): Promise<ProfileData | null> => {
   const supabase = await getServerClient();
 
   const {
@@ -105,7 +112,7 @@ export async function getProfileData(): Promise<ProfileData | null> {
     emailNewsEnabled: data.email_news_enabled,
     pushActive: data.notification_preference === "PUSH" && (subscriptionCount ?? 0) > 0,
   };
-}
+});
 
 async function fetchTeam(teamId: string): Promise<TeamRef | null> {
   const teams = await getAllTeams();

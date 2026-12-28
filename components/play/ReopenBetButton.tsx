@@ -39,7 +39,7 @@ export function ReopenBetButton({ betId, onReopened, onError }: Props) {
         type="button"
         className={`${broadcast.button} ${zone.action}`}
         onClick={() => setShowConfirm(true)}
-        aria-label="Modifier mon prono"
+        aria-label="Modifier mon bonus"
       >
         Modifier
       </button>
@@ -54,11 +54,12 @@ export function ReopenBetButton({ betId, onReopened, onError }: Props) {
             onClose={() => setShowConfirm(false)}
           >
             <p id="reopen-bet-title" className={dialog.dialogTitle}>
-              Modifier ce prono ?
+              Modifier ton bonus ?
             </p>
             <p className={dialog.dialogBody}>
-              Tu ne pourras modifier ce prono qu&rsquo;une seule fois. Il repasse en brouillon : pense à le
-              resoumettre avant le coup d&rsquo;envoi, sinon tu n&rsquo;auras pas de prono sur ce match.
+              Tu ne pourras modifier ton bonus qu&rsquo;une seule fois. Il repasse en brouillon : pense à le
+              renvoyer avant le coup d&rsquo;envoi, sinon tu n&rsquo;auras pas de bonus sur ce match. Ton
+              vainqueur et ton écart ne changent pas.
             </p>
             <div className={dialog.dialogActions}>
               <button

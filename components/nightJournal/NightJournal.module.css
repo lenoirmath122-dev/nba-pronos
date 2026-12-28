@@ -125,6 +125,7 @@
 
 .nameplate {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4) var(--space-2);
@@ -136,7 +137,7 @@
 }
 
 .nameText {
-  flex: 1;
+  flex: 1 1 9rem;
   min-width: 0;
 }
 
@@ -158,6 +159,26 @@
 }
 .edition::first-letter {
   text-transform: uppercase;
+}
+
+.week {
+  padding: 0 var(--space-4) var(--space-2);
+}
+
+.weekName {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.weekLine {
+  display: flex;
+  height: 3px;
+}
+
+.weekLine span {
+  flex: 1;
 }
 
 .close {

@@ -1,5 +1,6 @@
 import { getServerClient } from "@/lib/supabase/server";
 import { ScreenShell } from "@/components/nav/ScreenShell";
+import { BackButton } from "@/components/ui/BackButton";
 import styles from "./page.module.css";
 import { pageMetadata } from "@/lib/seo";
 
@@ -25,6 +26,7 @@ export default async function MentionsLegalesPage() {
     <ScreenShell authenticated={user !== null}>
       <div className={`${styles.page} photo-page`}>
         <div className={`${styles.header} glass-card`}>
+          <BackButton />
           <p className={styles.title}>Mentions légales</p>
           <p className={styles.intro}>Identification de l&apos;éditeur du service Panier Ballon (nba-pronos).</p>
         </div>
@@ -83,8 +85,10 @@ export default async function MentionsLegalesPage() {
           <h2 className={styles.sectionTitle}>Nature du service</h2>
           <p className={styles.body}>
             Panier Ballon est un service gratuit de pronostics NBA à points fictifs, réservé pour l&apos;instant
-            à un cercle fermé d&apos;utilisateurs invités (bêta privée, France). Aucune mise financière réelle,
-            aucun paiement, aucun lot à valeur monétaire n&apos;est proposé à ce jour.
+            à un cercle fermé d&apos;utilisateurs invités (bêta privée, France). Aucune mise financière réelle
+            ni aucun paiement n&apos;est demandé, et les points n&apos;ont aucune valeur économique. Des opérations
+            ponctuelles peuvent permettre de gagner des lots (par exemple des cartes cadeaux) : chacune est
+            gratuite, sans obligation d&apos;achat, et régie par son propre règlement.
           </p>
         </section>
 

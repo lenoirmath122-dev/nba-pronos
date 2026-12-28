@@ -11,7 +11,7 @@ const ROUTE_BY_ANCHOR: Record<string, string> = {
   "settings-donnees": "/profile/donnees",
   "settings-rappels": "/profile/notifications",
   "settings-theme": "/profile/theme",
-  "settings-prefs": "/profile/preferences",
+  "settings-prefs": "/profile/modifier",
   "settings-aide": "/profile/aide",
   "settings-legal": "/profile/legal",
   "settings-danger": "/profile/danger",

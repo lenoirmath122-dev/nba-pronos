@@ -1,5 +1,6 @@
 "use client";
 
+import { usePersonalBets } from "@/components/competitions/PersonalBets";
 import { useEffect, useId, useState, useTransition } from "react";
 import type { PlayAssociatedBet } from "@/lib/queries/play";
 import { submitBet } from "@/lib/actions/bets";
@@ -32,6 +33,8 @@ type Props = {
   bet: PlayAssociatedBet | null;
   /** null = pari possible. Sinon, raison affichée dans le champ désactivé. */
   closedMessage: string | null;
+  /** Coup d’envoi (ISO) : gardé avec l’action d’un visiteur pour dire « trop tard » au retour. */
+  closesAt?: string;
   /** Carte verrouillée (Résultats) : libellé du méta « verrouillé » seul. */
   locked?: boolean;
   /** Nom court d'une des deux équipes, pour le placeholder. */
@@ -81,6 +84,7 @@ export function MatchBetZone({
   seriesId,
   bet,
   closedMessage,
+  closesAt,
   locked = false,
   placeholderTeam,
   maxPoints,
@@ -109,6 +113,7 @@ export function MatchBetZone({
   const showValidated = useValidatedDialog();
   const { markDirty, clearDirty } = useUnsavedGuard(`bet:${matchId}`);
   const fieldId = useId();
+  const personalBets = usePersonalBets();
 
   const isOpen = closedMessage === null && (reopened || (!serverSubmitted && !local));
   const empty = description.trim().length === 0;
@@ -122,7 +127,7 @@ export function MatchBetZone({
 
   function handleSubmit(confirmPlayerNotInMatch = false, confirmVagueBet = false) {
     if (!authenticated) {
-      requireAuth({ type: "bet", payload: { matchId } });
+      requireAuth({ type: "bet", payload: closesAt ? { matchId, closesAt: Date.parse(closesAt) } : { matchId } });
       return;
     }
     setError(null);
@@ -191,12 +196,15 @@ export function MatchBetZone({
     </button>
   );
 
+  // Pronos perso coupés : rien à proposer (un prono existant reste affiché).
+  if (!personalBets && !bet && !local) return null;
+
   if (isOpen) {
     return (
       <div className={styles.zone}>
         <div className={styles.head}>
           <label htmlFor={fieldId} className={styles.label}>
-            2 · Bonus facultatif : ton prono perso
+            3 · Bonus facultatif : ton prono perso
           </label>
           <span className={styles.meta}>jusqu&rsquo;à {maxPoints} pts</span>
         </div>
@@ -308,7 +316,7 @@ export function MatchBetZone({
     return (
       <div className={styles.zone}>
         <div className={styles.head}>
-          <span className={styles.label}>Mon prono</span>
+          <span className={styles.label}>Mon bonus</span>
           <span className={styles.metaCaps}>
             <span className={statusClass}>{status.label}</span>
             {metaParts.length > 0 && <> · {metaParts.join(" · ")}</>}
@@ -325,8 +333,10 @@ export function MatchBetZone({
         )}
         {stillModifiable && (
           <p className={styles.hint}>
-            Vainqueurs des autres visibles dès ton prono de match validé ; leurs pronos perso au coup d&rsquo;envoi, ou
-            après ta modification.
+            {/* Pas encore validé : aucun bouton « Modifier » à l'écran. */}
+            {reopenBetId === null
+              ? "Niveau en calcul : tu pourras modifier ton bonus, une seule fois, quand il sera fixé. Vainqueurs des autres visibles dès ton prono de match validé."
+              : "Vainqueurs des autres visibles dès ton prono de match validé ; leurs pronos perso au coup d’envoi, ou après ta modification."}
           </p>
         )}
         {(!stillModifiable || (reopenBetId && closedMessage === null)) && (
@@ -346,7 +356,7 @@ export function MatchBetZone({
   return (
     <div className={styles.zone}>
       <div className={styles.head}>
-        <span className={`${styles.label} ${styles.labelClosed}`}>Mon prono</span>
+        <span className={`${styles.label} ${styles.labelClosed}`}>Mon bonus</span>
         <span className={styles.metaCaps}>pronos fermés</span>
       </div>
       <div className={`${styles.ticket} ${styles.ticketPending}`}>

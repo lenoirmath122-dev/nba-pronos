@@ -19,10 +19,10 @@ describe("pied de page commun", () => {
   it("explique pourquoi, permet de gérer et de couper, et donne la procédure push", () => {
     for (const part of [reminder.html, reminder.text]) {
       expect(part).toContain("Tu reçois cet e-mail parce que tu participes à Panier Ballon");
-      expect(part).toContain("Recevoir des notifications push à la place");
+      expect(part).toContain("Recevoir les notifications sur ton téléphone à la place");
       expect(part).toContain("Sur l'écran d'accueil");
       expect(part).toContain("Installer l'application");
-      expect(part).toContain("Notifications push");
+      expect(part).toContain("Sur ton téléphone");
       expect(part).toContain("s'arrêtent alors d'eux-mêmes");
     }
     expect(reminder.html).toContain('href="https://panierballon.fr/profile/notifications"');
@@ -47,7 +47,7 @@ describe("pied de page commun", () => {
       unsubscribeUrl: "https://x/u",
     });
     expect(mail.subject).toBe("Tu as marqué 3 pts cette nuit 🏀");
-    expect(mail.html).toContain("Recevoir des notifications push à la place");
+    expect(mail.html).toContain("Recevoir les notifications sur ton téléphone à la place");
     expect(mail.html).toContain("https://panierballon.fr/profile/notifications");
   });
 });

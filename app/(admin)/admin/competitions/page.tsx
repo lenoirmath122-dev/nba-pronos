@@ -7,6 +7,8 @@ import { FreezeWeekButton } from "@/components/admin/FreezeWeekButton";
 import { SendWeeklyRecapButton } from "@/components/admin/SendWeeklyRecapButton";
 import { setWeeklyRankingFormAction } from "@/lib/actions/admin-competitions";
 import { setWeeklyPopupFormAction } from "@/lib/actions/admin-weekly-popup";
+import { createDraft, duplicateCompetition, duplicateDraft } from "@/lib/actions/admin-drafts";
+import { listDrafts, listPastCompetitions } from "@/lib/queries/admin-drafts";
 import styles from "./page.module.css";
 import type { CompetitionType } from "@/lib/competitions/types";
 
@@ -17,7 +19,7 @@ import type { CompetitionType } from "@/lib/competitions/types";
 export const maxDuration = 300;
 
 // Gestion des compétitions (SPEC_ECRAN_ADMIN_COMPETITIONS_V0_1, VALIDÉ) —
-// lots 1/3 (création) et 3/3 (clôture/archivage, §9). Lien vers
+// lots 1/3 (création, remplacée par les brouillons) et 3/3 (clôture, §9). Lien vers
 // /admin/competitions/results (lot 2/3, SPEC_ECRAN_ADMIN_RESULTATS_V0_1).
 // Composant serveur ; les boutons à dialogue de confirmation
 // (CloseCompetitionButton, RecalculateButton) sont les feuilles "use client".
@@ -25,7 +27,11 @@ export const maxDuration = 300;
 const TYPE_LABEL: Record<CompetitionType, string> = { PLAYOFFS: "Playoffs", NBA_CUP: "NBA Cup", DAILY_MATCH: "Match du jour" };
 
 export default async function AdminCompetitionsPage() {
-  const competition = await getActiveCompetitionSummary();
+  const [competition, drafts, past] = await Promise.all([
+    getActiveCompetitionSummary(),
+    listDrafts(),
+    listPastCompetitions(),
+  ]);
 
   return (
     <div className={styles.page}>
@@ -34,9 +40,6 @@ export default async function AdminCompetitionsPage() {
       {!competition ? (
         <>
           <p className={styles.empty}>Aucune compétition en cours.</p>
-          <Link href="/admin/competitions/new" className={styles.createLink}>
-            Créer une nouvelle compétition
-          </Link>
           <RecalculateButton disabled />
         </>
       ) : (
@@ -116,12 +119,54 @@ export default async function AdminCompetitionsPage() {
               )}
             </div>
           )}
+          <Link href="/admin/competitions/modifier" className={styles.createLink}>
+            Modifier la compétition
+          </Link>
+          <Link href="/admin/competitions/semaines" className={styles.createLink}>
+            Préparer les semaines
+          </Link>
           <Link href="/admin/competitions/results" className={styles.createLink}>
             Saisir les résultats
           </Link>
           <RecalculateButton disabled={false} />
           {competition.type === "DAILY_MATCH" && <XmasComboButton />}
           <CloseCompetitionButton competitionId={competition.id} />
+        </div>
+      )}
+
+      {drafts !== null && (
+        <div className={styles.card}>
+          <p className={styles.name}>Préparer une compétition</p>
+          {drafts.map((draft) => (
+            <div key={draft.id} className={styles.weekly}>
+              <Link href={`/admin/competitions/brouillons/${draft.id}`} className={styles.weeklyToggle}>
+                {draft.name || "Sans nom"} · {TYPE_LABEL[draft.type]}
+              </Link>
+              <form action={duplicateDraft}>
+                <input type="hidden" name="id" value={draft.id} />
+                <button type="submit" className={styles.weeklyToggle}>
+                  Dupliquer
+                </button>
+              </form>
+            </div>
+          ))}
+          {(Object.keys(TYPE_LABEL) as CompetitionType[]).map((type) => (
+            <form key={type} action={createDraft}>
+              <input type="hidden" name="type" value={type} />
+              <button type="submit" className={styles.createLink}>
+                Nouveau brouillon « {TYPE_LABEL[type]} »
+              </button>
+            </form>
+          ))}
+          {past.length > 0 && <span className={styles.weeklyTitle}>Compétitions passées</span>}
+          {past.map((item) => (
+            <form key={item.id} action={duplicateCompetition}>
+              <input type="hidden" name="id" value={item.id} />
+              <button type="submit" className={styles.weeklyToggle}>
+                Dupliquer « {item.name} »
+              </button>
+            </form>
+          ))}
         </div>
       )}
     </div>

@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   funnelActionType,
+  isTooLate,
+  tooLateMessage,
   isSafeReturnUrl,
   parseChatDraft,
   parsePendingAction,
@@ -65,5 +67,20 @@ describe("bracket invité", () => {
     expect(resumeUrl(action)).toBe("/play/bracket?reprise=bracket");
     expect(funnelActionType("bracket")).toBe("predict");
     expect(funnelActionType("chat")).toBe("chat");
+  });
+});
+
+describe("heure limite", () => {
+  const action = (closesAt?: number): PendingAction => ({ ...base, type: "predict", payload: closesAt ? { closesAt } : {} });
+  it("trop tard à partir de l'heure limite, pas avant", () => {
+    expect(isTooLate(action(NOW), NOW)).toBe(true);
+    expect(isTooLate(action(NOW + 1), NOW)).toBe(false);
+    expect(isTooLate(action(), NOW)).toBe(false);
+  });
+  it("message seulement pour un choix connu", () => {
+    expect(tooLateMessage("predict")).toBe("Trop tard pour ce match : ton choix n’a pas été enregistré.");
+    expect(tooLateMessage("bracket")).toContain("bracket est fermé");
+    expect(tooLateMessage("chat")).toBeNull();
+    expect(tooLateMessage(undefined)).toBeNull();
   });
 });

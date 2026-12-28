@@ -17,12 +17,6 @@ type TickerItem =
   | { kind: "deadline"; key: string; matchup: string; when: string }
   | { kind: "promo"; key: string; tag: string; text: string };
 
-// Compte à rebours NBA Cup (demande du 21/11/2026) : tant que la date n'est
-// pas passée, le bandeau n'affiche QUE ce message ; ensuite il revient seul
-// aux scores en direct + prochain match. Date donnée « de mémoire » par
-// l'utilisateur (phases finales) : à corriger ici si elle bouge.
-const NBA_CUP_CHALLENGE_DATE = "2026-12-04"; // jour calendaire, heure de Paris
-
 const PARIS_DAY_FORMATTER = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Paris",
   year: "numeric",
@@ -31,9 +25,9 @@ const PARIS_DAY_FORMATTER = new Intl.DateTimeFormat("en-CA", {
 });
 
 /** Jours calendaires (heure de Paris) avant le challenge ; négatif une fois passé. */
-function daysUntilCupChallenge(now: Date): number {
+function daysUntilCupChallenge(now: Date, startsAt: string): number {
   const today = Date.parse(`${PARIS_DAY_FORMATTER.format(now)}T00:00:00Z`);
-  const target = Date.parse(`${NBA_CUP_CHALLENGE_DATE}T00:00:00Z`);
+  const target = Date.parse(`${PARIS_DAY_FORMATTER.format(new Date(startsAt))}T00:00:00Z`);
   return Math.round((target - today) / 86_400_000);
 }
 
@@ -54,10 +48,12 @@ const TIME_FORMATTER = new Intl.DateTimeFormat("fr-FR", {
 type LiveTickerProps = {
   liveScores: LiveScore[];
   days: MatchDay[];
+  /** Échéance du bracket d'une NBA Cup active ; null hors NBA Cup. */
+  cupStartsAt?: string | null;
 };
 
-export function LiveTicker({ liveScores, days }: LiveTickerProps) {
-  const daysToCup = daysUntilCupChallenge(new Date());
+export function LiveTicker({ liveScores, days, cupStartsAt = null }: LiveTickerProps) {
+  const daysToCup = cupStartsAt ? daysUntilCupChallenge(new Date(), cupStartsAt) : -1;
   if (daysToCup >= 0) {
     return renderTicker([{ kind: "promo", key: "nba-cup", tag: "NBA Cup", text: cupCountdownText(daysToCup) }]);
   }
@@ -131,7 +127,7 @@ function renderTicker(items: TickerItem[]) {
     // Restitue uniquement du contenu déjà accessible ailleurs sur cette page
     // (Résultats pour les scores, MatchDayGroup pour le prochain match) —
     // décoratif, pas de 2e annonce pour les lecteurs d'écran.
-    <div className={styles.ticker} aria-hidden="true">
+    <div className={styles.ticker} aria-hidden="true" data-live-ticker="">
       <div className={styles.track}>
         <div className={styles.trackGroup}>{renderItems("a")}</div>
         <div className={`${styles.trackGroup} ${styles.trackGroupDuplicate}`}>{renderItems("b")}</div>

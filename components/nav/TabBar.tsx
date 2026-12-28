@@ -22,6 +22,7 @@ import {
   PROFILE_MENU_PARAM,
   PROFILE_MENU_PARAM_VALUE,
 } from "@/lib/nav/profileMenu";
+import { focusRequestedTitle } from "@/lib/nav/titleFocus";
 import { TOUR_TARGETS } from "@/lib/tour/steps";
 import styles from "./TabBar.module.css";
 
@@ -61,6 +62,9 @@ export function TabBar({ navBadges }: TabBarProps) {
   useEffect(() => {
     if (pathname !== initialPathname.current) markInternalNavigation();
   }, [pathname]);
+  // Après un lien du panneau Profil : focus sur le titre de la page ouverte.
+  const search = searchParams.toString();
+  useEffect(() => focusRequestedTitle(search ? `${pathname}?${search}` : pathname), [pathname, search]);
   // Onglet « Profil » : ouvre un panneau par-dessus l'écran en cours au lieu
   // de naviguer vers /profile. Ouvrir ajoute une entrée d'historique (même
   // URL) : le bouton retour du navigateur/Android ferme le panneau, et

@@ -46,6 +46,34 @@
   text-decoration: none;
 }
 
+/* Actions d'Aide et de Mes données : de vrais boutons, pas des liens. Sélecteur
+   doublé pour passer devant le style propre à ReplayTourButton. */
+.actionButton.actionButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  min-height: var(--tap-target-min);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-inset);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+  text-decoration: none;
+}
+
+.actionDanger.actionDanger {
+  color: var(--color-loss);
+}
+
+.actionButton:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
 .helpLink:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
@@ -74,9 +102,6 @@
   cursor: pointer;
 }
 
-.themeOption:disabled {
-  cursor: default;
-}
 
 .themeOption:focus-visible {
   outline: none;
@@ -112,9 +137,6 @@
   cursor: pointer;
 }
 
-.bgOption:disabled {
-  cursor: default;
-}
 
 .bgOption:focus-visible {
   outline: none;
@@ -205,6 +227,7 @@
 
 .leagueRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -214,6 +237,8 @@
 }
 
 .leagueInfo {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -260,11 +285,13 @@
 
 .leagueForm {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
 .leagueInput {
-  flex: 1;
+  flex: 1 1 10rem;
+  min-width: 0;
   min-height: var(--tap-target-min);
   padding: 0 var(--space-3);
   border-radius: var(--radius-md);
@@ -410,11 +437,13 @@
 
 .statGrid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(4.5rem, 100%), 1fr));
   gap: var(--space-2);
 }
 
 .statCard {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);

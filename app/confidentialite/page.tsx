@@ -1,6 +1,7 @@
 import { ConsentSettingsLink } from "@/components/consent/ConsentSettingsLink";
 import { getServerClient } from "@/lib/supabase/server";
 import { ScreenShell } from "@/components/nav/ScreenShell";
+import { BackButton } from "@/components/ui/BackButton";
 import styles from "./page.module.css";
 import { pageMetadata } from "@/lib/seo";
 
@@ -26,6 +27,7 @@ export default async function ConfidentialitePage() {
     <ScreenShell authenticated={user !== null}>
       <div className={`${styles.page} photo-page`}>
         <div className={`${styles.header} glass-card`}>
+          <BackButton />
           <p className={styles.title}>Politique de confidentialité</p>
           <p className={styles.intro}>Ce que Panier Ballon fait de vos données, et comment les contrôler.</p>
           <p className={styles.intro}>Mise à jour le 24/11/2026.</p>
@@ -249,8 +251,9 @@ export default async function ConfidentialitePage() {
             et de portabilité de vos données, ainsi que du droit de vous opposer à certains traitements.
           </p>
           <p className={styles.body}>
-            Depuis votre profil (onglet « Compte »), vous pouvez à tout moment télécharger une copie de vos
-            données personnelles ou supprimer définitivement votre compte, sans passer par une demande manuelle.
+            Depuis le menu « Profil » (en bas de l&apos;écran), vous pouvez à tout moment télécharger une copie de vos
+            données personnelles (« Mes données ») ou supprimer définitivement votre compte (« Supprimer mon
+            compte »), sans passer par une demande manuelle.
             Pour toute autre demande (rectification, opposition...), contactez
             panier.ballon.pronos@gmail.com.
           </p>

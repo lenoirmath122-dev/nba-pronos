@@ -41,6 +41,10 @@ export function CorrectionRequestForm({
         <p className={styles.rejected}>Requête refusée : {correctionRequest.adminReason}</p>
       )}
       {error && <p className={styles.error}>{error}</p>}
+      <p className={styles.note}>
+        Uniquement pour une erreur technique de l&rsquo;application (prono mal enregistré, score erroné), jamais pour
+        changer d&rsquo;avis.
+      </p>
 
       <form action={requestPredictionCorrectionFormAction} className={styles.form}>
         <input type="hidden" name="matchId" value={matchId} />

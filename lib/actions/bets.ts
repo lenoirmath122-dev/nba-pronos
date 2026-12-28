@@ -1,5 +1,6 @@
 "use server";
 
+import { isMatchHiddenByPublication } from "@/lib/queries/dailyVisibility";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { getServerClient } from "@/lib/supabase/server";
@@ -73,6 +74,10 @@ async function callSaveBet(input: SaveBetInput, submit: boolean): Promise<Action
 
   if (!DescriptionSchema.safeParse(input.description).success) {
     return { success: false, error: `${MAX_DESCRIPTION_LENGTH} caractères maximum.` };
+  }
+
+  if (await isMatchHiddenByPublication(supabase, input.seriesId)) {
+    return { success: false, error: "Ce match n'est pas encore ouvert aux pronos." };
   }
 
   const { data, error } = await supabase.rpc("save_bet", {

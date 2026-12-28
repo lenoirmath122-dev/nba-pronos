@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { usePersonalBets } from "@/components/competitions/PersonalBets";
 import type { SortDirection, SortKey } from "@/lib/queries/leaderboard";
 import { leaderboardHref, type LeaderboardView } from "@/lib/leaderboard/href";
 import styles from "./LeaderboardLensTabs.module.css";
@@ -29,6 +32,8 @@ type LeaderboardLensTabsProps = {
 
 export function LeaderboardLensTabs({ sortKey, sortDirection, leagueId, vue }: LeaderboardLensTabsProps) {
   const activeLens = LENSES.find((lens) => lens.key === sortKey);
+  const personalBets = usePersonalBets();
+  const caption = personalBets ? activeLens?.caption : activeLens?.caption.replace(" + pronos perso", "");
 
   return (
     <div className={styles.wrapper}>
@@ -55,7 +60,7 @@ export function LeaderboardLensTabs({ sortKey, sortDirection, leagueId, vue }: L
         })}
       </nav>
       <p className={styles.caption}>
-        {activeLens ? activeLens.caption : "Choisis un classement"} · touche une ligne pour le détail
+        {caption ?? "Choisis un classement"} · touche une ligne pour le détail
       </p>
     </div>
   );

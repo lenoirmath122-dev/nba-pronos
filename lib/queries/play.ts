@@ -1,9 +1,11 @@
 import { getServerClient } from "@/lib/supabase/server";
 import { hiddenSeriesIds } from "@/lib/queries/dailyVisibility";
-import { getActiveCompetition, getLiveScoreRows, getUpcomingMatches } from "@/lib/cache/commonData";
+import { getActiveCompetition, getCompetitionRows, getLiveScoreRows, getUpcomingMatches } from "@/lib/cache/commonData";
 import { getAllTeams } from "@/lib/queries/teams";
 import { ROUND_LABELS } from "@/lib/labels/rounds";
-import { DAILY_WINDOW_DAYS, parisDayBoundsUtc, parisDateKey } from "@/lib/dates/paris";
+import { parisDayBoundsUtc, parisDateKey } from "@/lib/dates/paris";
+import { dailyRankLabel, nightHint, nightTitle } from "@/lib/labels/matchNight";
+import { resolveCompetitionSettings } from "@/lib/competitions/settings";
 import { nyDateString } from "@/lib/dates/newyork";
 import { dailyKickoffLabel, type DailyKickoffLabel } from "@/lib/labels/dailyMatch";
 import { betDifficultyPoints } from "@/lib/scoring/engine";
@@ -193,7 +195,9 @@ export type UpcomingMatchRow = {
   bet: PlayAssociatedBet | null;
 };
 
-export type MatchDay = { key: string; label: string; matches: UpcomingMatchRow[] };
+/** Une nuit de matchs : `label` « Nuit du sam. 26 au dim. 27 », `hint` la petite
+ *  ligne au-dessus (« Ce soir · Jour 4 »). `key` = jour NY. */
+export type MatchDay = { key: string; label: string; hint: string; matches: UpcomingMatchRow[] };
 
 /** Match VERROUILLÉ (scheduled_at <= now()) — lecture seule, jamais de
  *  saisie de prono ni de pari (§3.3 : la deadline des deux coïncide). */
@@ -251,6 +255,8 @@ export type PlayUpcomingData = {
   liveScores: LiveScore[];
   readyCount: number;
   quotas: QuotaSummary[];
+  /** Échéance du bracket d'une NBA Cup (compte à rebours du bandeau) ; null sinon. */
+  cupStartsAt?: string | null;
 };
 
 export type PlayResultsData = {
@@ -399,11 +405,15 @@ export async function getPlayUpcoming(): Promise<PlayUpcomingData | null> {
   if (!competition) return null;
 
   const nowMs = Date.now();
-  // Match du jour : fenêtre de DAILY_WINDOW_DAYS jours (9 pour la Christmas
-  // Cup : du 17 au 25/12), tous les matchs publiés sont
+  // Match du jour : fenêtre de publication de la compétition (12 jours pour la
+  // Christmas Cup), tous les matchs publiés sont
   // dépliés (et couverts par « Tout valider ») ; +1 jour pour couvrir un coup
   // d'envoi après minuit NY du dernier jour publié.
-  const windowDays = competition.type === "DAILY_MATCH" ? DAILY_WINDOW_DAYS + 1 : FORWARD_WINDOW_DAYS;
+  const windowDays =
+    competition.type === "DAILY_MATCH"
+      ? resolveCompetitionSettings((await getCompetitionRows(supabase)).find((c) => c.id === competition.id)).publication
+          .windowDays + 1
+      : FORWARD_WINDOW_DAYS;
   const windowEndMs = nowMs + windowDays * DAY_MS;
 
   // Mes pronos = `scheduled_at > now()` uniquement. Tout match commencé
@@ -429,6 +439,7 @@ export async function getPlayUpcoming(): Promise<PlayUpcomingData | null> {
     liveScores,
     readyCount,
     quotas,
+    cupStartsAt: competition.type === "NBA_CUP" ? competition.bracket_deadline : null,
   };
 }
 
@@ -649,13 +660,13 @@ async function fetchUpcomingWindow(
     });
   }
 
-  const nearCards = cards.filter((c) => Date.parse(c.scheduledAt) <= windowEndMs);
-  const farCards = cards.filter((c) => Date.parse(c.scheduledAt) > windowEndMs);
-  const days = groupByDay(nearCards, nowMs, isDailyMatch, matchDays);
+  const { near: days, far: daysBeyondWindow } = splitNights(
+    groupByNight(cards, nowMs, isDailyMatch ? matchDays : null),
+    windowEndMs
+  );
   // daysBeyondWindow volontairement exclu du décompte "prêt" : le bandeau
   // "Tout valider" ne doit agir que sur ce qui est déjà visible sans dépli.
-  const daysBeyondWindow = groupByDay(farCards, nowMs, isDailyMatch, matchDays);
-  const readyCount = nearCards.filter((c) => c.viewStatus === "READY").length;
+  const readyCount = days.flatMap((day) => day.matches).filter((c) => c.viewStatus === "READY").length;
   return { days, daysBeyondWindow, readyCount };
 }
 
@@ -770,29 +781,18 @@ export function competitionTagline(name: string, schedule: CompetitionSchedule |
   return `${name} · ${range} · ${matchCount} match${matchCount > 1 ? "s" : ""} · gratuit`;
 }
 
-/** Titre d'une journée de Match du jour : « Jour 4 · Match du 20/12 »,
- *  « Christmas Day · Match du 25/12 ». `key` = jour NY. */
-export function dailyDayLabel(key: string, matchDays: string[]): string {
-  const base = `Match du ${key.slice(8)}/${key.slice(5, 7)}`;
-  if (key.endsWith("-12-25")) return `Christmas Day · ${base}`;
-  const index = [...new Set(matchDays)].sort().indexOf(key);
-  return index < 0 ? base : `Jour ${index + 1} · ${base}`;
-}
-
-function groupByDay(cards: UpcomingMatchRow[], nowMs: number, byNyDay = false, matchDays: string[] = []): MatchDay[] {
-  const todayKey = parisDateKey(nowMs);
-  const tomorrowKey = parisDateKey(nowMs + DAY_MS);
-
+/** Regroupe par NUIT NBA (jour de New York) : 21 h et 1 h du même soir vont
+ *  ensemble, alors que leur date de Paris diffère. `matchDays` (Match du jour)
+ *  ajoute « Jour N ». */
+export function groupByNight(cards: UpcomingMatchRow[], nowMs: number, matchDays: string[] | null = null): MatchDay[] {
+  const todayKey = nyDateString(new Date(nowMs));
   const groups = new Map<string, MatchDay>();
   for (const card of cards) {
-    const cardMs = Date.parse(card.scheduledAt);
-    // Match du jour : un match du 20/10 NY se joue le 21/10 à Paris. Regrouper
-    // par jour de Paris l'afficherait sous « Demain » alors que la carte dit
-    // « Match du 20/10 » : on regroupe par jour NY, sous le même titre.
-    const key = byNyDay ? nyDateString(new Date(cardMs)) : parisDateKey(cardMs);
+    const key = nyDateString(new Date(card.scheduledAt));
     let group = groups.get(key);
     if (!group) {
-      group = { key, label: byNyDay ? dailyDayLabel(key, matchDays) : dayLabel(key, todayKey, tomorrowKey, cardMs), matches: [] };
+      const rank = matchDays && dailyRankLabel(key, matchDays);
+      group = { key, label: nightTitle(key), hint: [nightHint(key, todayKey), rank].filter(Boolean).join(" · "), matches: [] };
       groups.set(key, group);
     }
     group.matches.push(card);
@@ -802,18 +802,11 @@ function groupByDay(cards: UpcomingMatchRow[], nowMs: number, byNyDay = false, m
   return [...groups.values()];
 }
 
-function dayLabel(key: string, todayKey: string, tomorrowKey: string, ms: number): string {
-  if (key === todayKey) return "Ce soir";
-  if (key === tomorrowKey) return "Demain";
-  const weekday = new Intl.DateTimeFormat("fr-FR", { timeZone: DAY_TIMEZONE, weekday: "long" }).format(new Date(ms));
-  // Mois + année (28/08/2026, demandé par l'utilisateur) : "Dimanche 20" seul
-  // devient ambigu dès qu'un match est créé loin à l'avance (NBA Cup alpha,
-  // daysBeyondWindow) -- sans ça, rien ne distingue un dimanche 20 de ce
-  // mois-ci de celui d'un autre mois/année.
-  const dayNum = new Intl.DateTimeFormat("fr-FR", { timeZone: DAY_TIMEZONE, day: "numeric" }).format(new Date(ms));
-  const month = new Intl.DateTimeFormat("fr-FR", { timeZone: DAY_TIMEZONE, month: "short" }).format(new Date(ms));
-  const year = new Intl.DateTimeFormat("fr-FR", { timeZone: DAY_TIMEZONE, year: "numeric" }).format(new Date(ms));
-  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${dayNum} ${month} ${year}`;
+/** Coupe entre « à suivre » et « dans plus de 3 jours » : jamais au milieu
+ *  d'une nuit, qui va en entier du côté de son premier match. */
+export function splitNights(days: MatchDay[], windowEndMs: number): { near: MatchDay[]; far: MatchDay[] } {
+  const isNear = (day: MatchDay) => Date.parse(day.matches[0].scheduledAt) <= windowEndMs;
+  return { near: days.filter(isNear), far: days.filter((day) => !isNear(day)) };
 }
 
 // ============================================================================

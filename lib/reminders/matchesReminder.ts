@@ -1,6 +1,7 @@
 import { getServiceClient } from "@/lib/supabase/service";
 import { sendPushToSubscriptions, ttlUntil, type PushSubscriptionRow } from "@/lib/push/send";
 import { listOpenMatches, type OpenMatch } from "@/lib/reminders/openMatches";
+import { isPlayedPrediction } from "@/lib/play/playedPrediction";
 import { composeMatchesReminderMessage, type ReminderKind } from "@/lib/push/matchList";
 
 // Rappel "match du soir non pronostiqué" (backlog "Rappels ciblés", PRIORITÉ).
@@ -30,7 +31,10 @@ export async function runMatchesReminder(): Promise<{ notified: number; matchesC
   const matchIds = matches.map((m) => m.id);
 
   const [{ data: predictionsData }, { data: activeUsersData }, { data: teamsData }] = await Promise.all([
-    supabase.from("match_predictions").select("match_id, user_id").in("match_id", matchIds).neq("status", "DRAFT"),
+    supabase
+      .from("match_predictions")
+      .select("match_id, user_id, status, predicted_winner_team_id, predicted_margin")
+      .in("match_id", matchIds),
     supabase
       .from("users")
       .select("id, notification_preference")
@@ -40,7 +44,7 @@ export async function runMatchesReminder(): Promise<{ notified: number; matchesC
   ]);
 
   const committedByMatch = new Map<string, Set<string>>();
-  for (const row of predictionsData ?? []) {
+  for (const row of (predictionsData ?? []).filter(isPlayedPrediction)) {
     const set = committedByMatch.get(row.match_id) ?? new Set<string>();
     set.add(row.user_id);
     committedByMatch.set(row.match_id, set);

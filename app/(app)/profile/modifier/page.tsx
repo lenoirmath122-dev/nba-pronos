@@ -15,7 +15,7 @@ import styles from "@/components/profile/profileShared.module.css";
 export default async function EditProfilePage({
   searchParams,
 }: {
-  searchParams: Promise<{ profileError?: string; pseudoError?: string; pseudoSent?: string }>;
+  searchParams: Promise<{ profileError?: string; pseudoError?: string; pseudoSent?: string; saved?: string }>;
 }) {
   const sp = await searchParams;
   const profile = await getProfileData();
@@ -36,9 +36,10 @@ export default async function EditProfilePage({
         />
       </section>
       <PseudoSection pseudo={profile.pseudo} request={request} error={sp.pseudoError} sent={sp.pseudoSent === "1"} />
-      <PreferencesSection teams={teams} favoriteTeamId={profile.favoriteTeamId} bio={profile.bio} error={sp.profileError} />
+      <PreferencesSection teams={teams} favoriteTeamId={profile.favoriteTeamId} bio={profile.bio} error={sp.profileError} saved={sp.saved === "1"} />
       <p className={styles.hint}>
-        Mot de passe, notifications, thème : <Link href="/profile/identifiants">Identifiants</Link>.
+        Ailleurs : <Link href="/profile/identifiants">mot de passe</Link>,{" "}
+        <Link href="/profile/notifications">notifications</Link>, <Link href="/profile/theme">thème</Link>.
       </p>
     </SubPageShell>
   );

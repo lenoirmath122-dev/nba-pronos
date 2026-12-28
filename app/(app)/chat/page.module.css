@@ -7,13 +7,6 @@
   min-height: calc(100dvh - var(--tap-target-min) - var(--space-4));
 }
 
-.header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-4) var(--space-4) var(--space-3);
-}
-
 .back {
   display: flex;
   align-items: center;
@@ -37,13 +30,4 @@
 .back:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
-}
-
-.title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
 }

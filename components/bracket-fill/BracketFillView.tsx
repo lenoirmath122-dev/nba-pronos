@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BracketFillData, GuestBracketStructure } from "@/lib/queries/bracket-fill";
 import { applyGuestPick, prunePicks, withGuestPicks } from "@/lib/bracketFill/guestDraft";
@@ -11,7 +11,7 @@ import { useBracketDraft } from "./useBracketDraft";
 
 type BracketFillViewProps = {
   data: BracketFillData;
-  /** Retour d'inscription (`?reprise=bracket`) : enregistrer le brouillon invité. */
+  /** Retour de « Valider » (`?reprise=bracket`) : enregistrer le brouillon invité sans demander. */
   reprise: boolean;
 };
 
@@ -22,11 +22,12 @@ type BracketFillViewProps = {
 // bascule usePosterToggle ont été retirés : « Quitter » ramène désormais à
 // l'onglet Jouer, d'où part l'entrée Bracket (BracketEntry.tsx).
 //
-// Bracket NBA Cup en invité (28/11/2026, CHANTIER_BRACKET_INVITE.md) : sans
+// Bracket en invité (CHANTIER_BRACKET_INVITE.md, NBA Cup puis playoffs) : sans
 // compte, les choix vivent dans le navigateur et « Valider » ouvre la modale
 // de compte ; au retour, GuestBracketReplay les enregistre (sans valider).
 export function BracketFillView({ data, reprise }: BracketFillViewProps) {
   const router = useRouter();
+  const [replaying, setReplaying] = useState(false);
   const onExit = () => router.push("/play");
   if (data.guest && data.competitionId) {
     return (
@@ -37,7 +38,17 @@ export function BracketFillView({ data, reprise }: BracketFillViewProps) {
     <FillPosterView
       data={data}
       onExit={onExit}
-      notice={reprise && data.competitionId ? <GuestBracketReplay data={data} competitionId={data.competitionId} /> : null}
+      busy={replaying}
+      notice={
+        data.competitionId ? (
+          <GuestBracketReplay
+            data={data}
+            competitionId={data.competitionId}
+            requested={reprise}
+            onBusyChange={setReplaying}
+          />
+        ) : null
+      }
     />
   );
 }
@@ -54,22 +65,29 @@ function GuestBracketFill({
   onExit: () => void;
 }) {
   const requireAuth = useRequireAuth();
-  const { picks: rawPicks, write } = useBracketDraft(competitionId);
+  const { picks: rawPicks, scores, write } = useBracketDraft(competitionId);
   // Un brouillon peut dater d'avant un changement de structure : on retire ce qui n'est plus possible.
   const picks = useMemo(
     () => prunePicks(structure.series, rawPicks, data.competitionType),
     [structure.series, rawPicks, data.competitionType]
   );
-  const view = useMemo(() => withGuestPicks(data, structure, picks), [data, structure, picks]);
+  const view = useMemo(() => withGuestPicks(data, structure, picks, scores), [data, structure, picks, scores]);
 
   return (
     <FillPosterView
       data={view}
       onExit={onExit}
       guest={{
-        onPick: (seriesId, winnerTeamId) =>
-          write(applyGuestPick(structure.series, picks, seriesId, winnerTeamId, data.competitionType)),
-        onValidate: () => requireAuth({ type: "bracket", returnUrl: "/play/bracket" }),
+        onPick: (seriesId, winnerTeamId, scoreFormat) =>
+          write(
+            applyGuestPick(structure.series, picks, seriesId, winnerTeamId, data.competitionType),
+            scoreFormat ? { ...scores, [seriesId]: scoreFormat } : scores
+          ),
+        onValidate: () => requireAuth({
+            type: "bracket",
+            returnUrl: "/play/bracket",
+            payload: data.deadline ? { closesAt: Date.parse(data.deadline) } : undefined,
+          }),
       }}
     />
   );

@@ -1,3 +1,5 @@
+import { PersonalBetsProvider } from "@/components/competitions/PersonalBets";
+import { personalBetsEnabled } from "@/lib/competitions/personalBets";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { touchLastSeen } from "@/lib/admin/lastSeen";
@@ -20,12 +22,14 @@ import { AdminPopupWatcher } from "@/components/adminPopup/AdminPopupWatcher";
 import { WeeklyPopupProvider } from "@/components/weeklyPopup/WeeklyPopupProvider";
 import { WeeklyPopupWatcher } from "@/components/weeklyPopup/WeeklyPopupWatcher";
 import { NbaCupPopupWatcher } from "@/components/nbaCupPopup/NbaCupPopupWatcher";
+import { AnnouncementPopupWatcher } from "@/components/announcements/AnnouncementPopupWatcher";
 import { XmasCupPopupWatcher } from "@/components/xmasCupPopup/XmasCupPopupWatcher";
 import { ActivityRecapWatcher } from "@/components/recap/ActivityRecapWatcher";
 import { NightJournalWatcher } from "@/components/nightJournal/NightJournalWatcher";
 import { isNightJournalEnabled } from "@/lib/nightJournal/flag";
 import { ThemeSync } from "@/components/theme/ThemeSync";
 import { PlayTour } from "@/components/tour/PlayTour";
+import { getActiveCompetition } from "@/lib/cache/commonData";
 import type { BackgroundTheme, ThemePreference } from "@/lib/theme/cookie";
 import styles from "./layout.module.css";
 
@@ -44,6 +48,12 @@ export default async function AppLayout({
     data: { user },
   } = await supabase.auth.getUser();
 
+  // Pour le guide : étape bracket (NBA Cup) et points maximum du prono perso.
+  // Lecture en cache (lib/cache/commonData.ts).
+  const competitionType = (await getActiveCompetition(supabase).catch(() => null))?.type ?? null;
+
+  const personalBets = await personalBetsEnabled();
+
   if (!user) {
     return (
       <div className={styles.shell}>
@@ -52,14 +62,17 @@ export default async function AppLayout({
           <UnsavedGuardProvider>
             <ToastProvider>
               <ValidatedDialogProvider>
+                <PersonalBetsProvider enabled={personalBets}>
                 <main className={styles.content}>{children}</main>
                 <GuestTabBar />
                 {/* Seule popup de l'invité : « Remplis ton bracket NBA Cup ». */}
                 <NbaCupPopupWatcher />
                 {/* Christmas Cup (chantier du 14/12/2026), visiteurs compris. */}
                 <XmasCupPopupWatcher />
+                <AnnouncementPopupWatcher />
                 {/* Visite guidée de /play (components/tour), aussi pour l'invité. */}
-                <PlayTour isGuest />
+                <PlayTour isGuest competitionType={competitionType} />
+              </PersonalBetsProvider>
               </ValidatedDialogProvider>
             </ToastProvider>
           </UnsavedGuardProvider>
@@ -106,6 +119,7 @@ export default async function AppLayout({
       <UnsavedGuardProvider>
         <ToastProvider>
           <ValidatedDialogProvider>
+                <PersonalBetsProvider enabled={personalBets}>
             <main className={styles.content}>{children}</main>
             <TabBar navBadges={navBadges} />
             {/* Marque l'abonnement push de cet appareil comme encore vivant. */}
@@ -128,6 +142,7 @@ export default async function AppLayout({
               <NbaCupPopupWatcher />
               {/* « Christmas Cup » (chantier du 14/12/2026). */}
               <XmasCupPopupWatcher />
+              <AnnouncementPopupWatcher />
               {/* Annonce rédigée dans /admin/notifications. */}
               <AdminPopupWatcher />
               <WeeklyPopupWatcher />
@@ -138,11 +153,11 @@ export default async function AppLayout({
             {/* Guide d'arrivée : notifications + raccourci écran d'accueil. */}
             <OnboardingGuide />
             </WeeklyPopupProvider>
-            {/* Visite guidée de /play (components/tour). Se met en pause tant
-                qu'une autre popup modale est ouverte ; l'ordre fin avec les
-                popups ci-dessus vient au lot 4. */}
-            <PlayTour isGuest={false} />
-          </ValidatedDialogProvider>
+            {/* Visite guidée de /play (components/tour). Passe après le bandeau
+                cookies ; les popups ci-dessus attendent la visite suivante. */}
+            <PlayTour isGuest={false} competitionType={competitionType} />
+          </PersonalBetsProvider>
+              </ValidatedDialogProvider>
         </ToastProvider>
       </UnsavedGuardProvider>
       </AuthGateProvider>

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useSyncExternalStore } from "react";
-import { isTourPending, subscribeTourStorage } from "@/lib/tour/state";
+import { isTourHoldingPopups, subscribeTourStorage } from "@/lib/tour/state";
 
 // État « la popup hebdo occupe l'écran » (lot 5, PR 5), lu par
 // NewBadgesWatcher pour passer APRÈS elle (ordre : « Pari validé », popup
@@ -26,6 +26,9 @@ const SetNbaCupOpenContext = createContext<(open: boolean) => void>(() => {});
 // Popup Christmas Cup (chantier du 14/12/2026) : même place que la NBA Cup
 // (les deux ne s'affichent jamais ensemble : types de compétition différents).
 const XmasCupOpenContext = createContext(false);
+// Popup d'annonce d'une compétition créée dans l'admin : même place encore.
+const AnnouncementOpenContext = createContext(false);
+const SetAnnouncementOpenContext = createContext<(open: boolean) => void>(() => {});
 const SetXmasCupOpenContext = createContext<(open: boolean) => void>(() => {});
 // Annonce libre de l'admin (chantier du 24/12/2026) : après les popups Cup,
 // avant la popup hebdo, le récap et les badges. Mêmes conventions.
@@ -52,9 +55,12 @@ export function WeeklyPopupProvider({ children, journalEnabled = false }: { chil
   const [recapOpen, setRecapOpen] = useState(true);
   const [nbaCupOpen, setNbaCupOpen] = useState(true);
   const [xmasCupOpen, setXmasCupOpen] = useState(true);
+  const [announcementOpen, setAnnouncementOpen] = useState(true);
   const [onboardingOpen, setOnboardingOpen] = useState(true);
   const [adminPopupOpen, setAdminPopupOpen] = useState(true);
   return (
+    <SetAnnouncementOpenContext.Provider value={setAnnouncementOpen}>
+    <AnnouncementOpenContext.Provider value={announcementOpen}>
     <SetAdminPopupOpenContext.Provider value={setAdminPopupOpen}>
     <AdminPopupOpenContext.Provider value={adminPopupOpen}>
     <SetJournalPhaseContext.Provider value={setJournalPhase}>
@@ -67,7 +73,7 @@ export function WeeklyPopupProvider({ children, journalEnabled = false }: { chil
           <NbaCupOpenContext.Provider value={nbaCupOpen}>
             <SetOpenContext.Provider value={setOpen}>
               {/* Récap et badges lisent ce drapeau : ils attendent donc aussi les popups Cup et l'annonce. */}
-              <OpenContext.Provider value={open || nbaCupOpen || xmasCupOpen || journalBusy || adminPopupOpen}>
+              <OpenContext.Provider value={open || nbaCupOpen || xmasCupOpen || announcementOpen || journalBusy || adminPopupOpen}>
                 <SetRecapOpenContext.Provider value={setRecapOpen}>
                   <RecapOpenContext.Provider value={recapOpen}>{children}</RecapOpenContext.Provider>
                 </SetRecapOpenContext.Provider>
@@ -83,6 +89,8 @@ export function WeeklyPopupProvider({ children, journalEnabled = false }: { chil
     </SetJournalPhaseContext.Provider>
     </AdminPopupOpenContext.Provider>
     </SetAdminPopupOpenContext.Provider>
+    </AnnouncementOpenContext.Provider>
+    </SetAnnouncementOpenContext.Provider>
   );
 }
 
@@ -120,6 +128,15 @@ export function useSetXmasCupPopupOpen(): (open: boolean) => void {
   return useContext(SetXmasCupOpenContext);
 }
 
+/** Popup d'annonce à l'écran (ou pas encore résolue) : la popup hebdo attend. */
+export function useIsAnnouncementPopupOpen(): boolean {
+  return useContext(AnnouncementOpenContext);
+}
+
+export function useSetAnnouncementPopupOpen(): (open: boolean) => void {
+  return useContext(SetAnnouncementOpenContext);
+}
+
 /** Guide d'arrivée à l'écran (ou pas encore résolu) : la popup NBA Cup attend. */
 export function useIsOnboardingGuideOpen(): boolean {
   return useContext(OnboardingOpenContext);
@@ -131,13 +148,14 @@ export function useSetOnboardingGuideOpen(): (open: boolean) => void {
 
 /**
  * Visite guidée de /play (components/tour) pas encore finie ni passée : elle
- * passe AVANT tout le reste (guide d'arrivée, NBA Cup, hebdo, récap, badges).
+ * passe AVANT tout le reste (guide d'arrivée, NBA Cup, hebdo, récap, badges),
+ * et tout le reste attend la visite suivante (une fenêtre à la fois).
  * Lu dans le stockage de l'appareil, pas dans un contexte : marche aussi hors
  * provider (invités). Vrai côté serveur et à l'hydratation, comme les autres
  * états « occupé », pour qu'aucune popup ne s'affiche puis disparaisse.
  */
 export function useIsGuidedTourOpen(): boolean {
-  return useSyncExternalStore(subscribeTourStorage, isTourPending, () => true);
+  return useSyncExternalStore(subscribeTourStorage, isTourHoldingPopups, () => true);
 }
 
 /** Annonce de l'admin à l'écran (ou pas encore résolue) : la popup hebdo attend. */
