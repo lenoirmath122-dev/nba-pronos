@@ -251,6 +251,12 @@ export default async function ReglesPage() {
               : "Le prono « série » se verrouille au 1ᵉʳ match de la série, chaque prono « match » au coup d'envoi du match visé."}
           </p>
           <p className={styles.body}>
+            La probabilité affichée à la validation est provisoire. Elle est recalculée au coup d&apos;envoi avec les
+            dernières stats connues : c&apos;est ce calcul qui fixe la difficulté et les points, et deux pronos
+            identiques sur un même match valent alors le même nombre de points. Si un admin a fixé la difficulté,
+            elle ne bouge plus.
+          </p>
+          <p className={styles.body}>
             Si un joueur visé par ton prono ne joue pas le match (blessure, repos, choix du coach), le prono
             est perdu. Vérifie le rapport de blessures avant de valider ton prono.
           </p>
@@ -264,6 +270,10 @@ export default async function ReglesPage() {
             Ton prono est analysé automatiquement par une IA qui le transforme en probabilité. Plus il vise un
             joueur, une équipe et un seuil chiffré précis, mieux il est reconnu — et plus vite il est validé,
             sans attendre un admin.
+          </p>
+          <p className={styles.body}>
+            « 25 points », « +25 points » et « au moins 25 points » veulent dire 25 ou plus. « Plus de 25 points »
+            veut dire 26 ou plus. Pour un nombre précis, écris « exactement 25 points ».
           </p>
           <p className={styles.baremeLabel}>Ce qui fonctionne bien</p>
           <ul className={styles.list}>

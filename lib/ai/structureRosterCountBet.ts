@@ -163,7 +163,7 @@ export async function structureRosterCountBet(
     const parsed = response.parsed_output;
     const rcb = parsed?.roster_count_bet;
     if (!parsed || !rcb) return parsed;
-    const stat_threshold = applyInclusiveThreshold(rcb.stat_threshold, rcb.stat_comparison, rcb.stat_inclusive, [rcb.stat]);
+    const stat_threshold = applyInclusiveThreshold(rcb.stat_threshold, rcb.stat_comparison, rcb.stat_inclusive, [rcb.stat], description);
     return { ...parsed, roster_count_bet: { ...rcb, stat_threshold } };
   } catch (err) {
     console.error("structureRosterCountBet : appel IA en échec", err);

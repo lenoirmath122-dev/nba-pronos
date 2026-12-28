@@ -29,6 +29,9 @@ export function BetWritingTips() {
           </span>
         </li>
       </ul>
+      <p className={styles.body}>
+        « 25 points » ou « +25 points » = 25 ou plus. « Plus de 25 points » = 26 ou plus.
+      </p>
       <p className={styles.note}>
         Pas calculable : une blessure, le score exact du match, une égalité stricte entre deux
         joueurs, ou une formulation sans stat ni événement précis.

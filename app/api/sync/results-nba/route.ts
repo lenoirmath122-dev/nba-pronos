@@ -6,6 +6,7 @@ import { isAuthorizedSyncRequest } from "@/lib/sync/auth";
 import { writeSyncLog } from "@/lib/sync/logging";
 import { syncResultsFromNba } from "@/lib/sync/resultsNba";
 import { nbaLivePayloadSchema } from "@/lib/nba/nbaLive";
+import { finalizeDueBetProbas } from "@/lib/ai/finalizeBetProbas";
 import { resolveAllCalculableBets } from "@/lib/ai/resolveCalculableBets";
 import { toClientError } from "@/lib/actions/errors";
 
@@ -63,6 +64,17 @@ export async function POST(request: Request): Promise<Response> {
           ? ` Écarts : ${result.dryRunDiffs.map((d) => `${d.gameId} ${d.from}>${d.to} [${d.fields.join(",")}]`).join("; ")}.`.slice(0, 1500)
           : "");
       await writeSyncLog(supabase, { syncType: "RESULTS", endpoint, success: true, summary, requestsRemaining: null });
+    }
+    // Coup d'envoi : les probas provisoires des paris de ces matchs deviennent définitives.
+    // Un échec est repris par /api/cron/bet-tipoff, puis avant la résolution.
+    if (result.startedNow.length > 0) {
+      after(async () => {
+        try {
+          await finalizeDueBetProbas();
+        } catch (error) {
+          console.error("sync/results-nba : recalcul du coup d'envoi échoué", error);
+        }
+      });
     }
     if (result.finishedNow.length > 0) {
       after(async () => {

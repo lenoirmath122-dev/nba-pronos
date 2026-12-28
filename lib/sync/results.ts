@@ -46,6 +46,8 @@ export type SyncResultsResult = {
   requestsRemaining: number | null;
   /** Ids internes des matchs passés à FINISHED pendant ce passage (déclenche la résolution des paris). */
   finishedNow: string[];
+  /** Matchs passés EN COURS à ce passage : fige les probas de leurs paris. */
+  startedNow: string[];
 };
 
 export type QuarterScores = { homeTeam: number[]; awayTeam: number[] };
@@ -114,7 +116,7 @@ export function highlightlyMayWrite(beforeStatus: string, nextStatus: string, nb
 }
 
 export type ApplyMatchResultOutcome =
-  | { outcome: "changed"; finishedNow: boolean }
+  | { outcome: "changed"; finishedNow: boolean; startedNow: boolean }
   | { outcome: "unchanged" }
   | { outcome: "regression" }
   | { outcome: "concurrent" }
@@ -150,7 +152,11 @@ export async function applyMatchResult(
   await recomputeMatch(before.id);
   const completed = await advanceWinnerIfDecided(before.series_id);
   await syncScheduleAfterAdvance(completed, "qualification");
-  return { outcome: "changed", finishedNow: before.status !== "FINISHED" && next.status === "FINISHED" };
+  return {
+    outcome: "changed",
+    finishedNow: before.status !== "FINISHED" && next.status === "FINISHED",
+    startedNow: before.status !== "IN_PROGRESS" && next.status === "IN_PROGRESS",
+  };
 }
 
 /** `referenceDate` : "aujourd'hui" en production — override dev/test, même
@@ -167,6 +173,7 @@ export async function syncResults(referenceDate: Date = new Date()): Promise<Syn
     unrecognizedStatuses: [],
     requestsRemaining: null,
     finishedNow: [],
+    startedNow: [],
   };
 
   // Veille NY incluse pendant les premières heures du jour NY : un match fini
@@ -299,6 +306,7 @@ async function processOneMatch(
     case "changed":
       result.changed++;
       if (applied.finishedNow) result.finishedNow.push(internalId);
+      if (applied.startedNow) result.startedNow.push(internalId);
       return;
     case "regression":
       result.skipped.push({ highlightlyMatchId: rawMatch.id, reason: `régression de statut refusée (${before.status} -> ${status})` });

@@ -76,7 +76,7 @@ function statusTag(bet: PlayAssociatedBet | null): {
 
 function pointsTag(bet: PlayAssociatedBet): string | null {
   if (bet.status === "WON") return bet.pointsAwarded === null ? null : `+${bet.pointsAwarded} pts`;
-  return possiblePointsLabel(bet.status, bet.pointsAtStake);
+  return possiblePointsLabel(bet.status, bet.pointsAtStake, bet.isProbaProvisional);
 }
 
 export function MatchBetZone({

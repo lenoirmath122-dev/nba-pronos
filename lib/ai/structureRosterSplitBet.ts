@@ -120,7 +120,7 @@ export async function structureRosterSplitBet(
     const rsb = parsed?.roster_split_bet;
     if (!parsed || !rsb) return parsed;
     const stats = rsb.kind === "STARTERS_SHARE" ? ["fg"] : [rsb.stat];
-    return { ...parsed, roster_split_bet: { ...rsb, threshold: applyInclusiveThreshold(rsb.threshold, rsb.comparison, rsb.inclusive, stats) as number } };
+    return { ...parsed, roster_split_bet: { ...rsb, threshold: applyInclusiveThreshold(rsb.threshold, rsb.comparison, rsb.inclusive, stats, description) as number } };
   } catch (err) {
     console.error("structureRosterSplitBet : appel IA en échec", err);
     return null;

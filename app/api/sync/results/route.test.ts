@@ -12,6 +12,7 @@ vi.mock("@/lib/sync/auth", () => ({ isAuthorizedSyncRequest: () => authorized })
 vi.mock("@/lib/sync/logging", () => ({ writeSyncLog: vi.fn() }));
 vi.mock("@/lib/supabase/service", () => ({ getServiceClient: () => ({}) }));
 vi.mock("@/lib/sync/results", () => ({ syncResults: (d: unknown) => syncResults(d) }));
+vi.mock("@/lib/ai/finalizeBetProbas", () => ({ finalizeDueBetProbas: vi.fn() }));
 vi.mock("@/lib/ai/resolveCalculableBets", () => ({ resolveAllCalculableBets: vi.fn() }));
 vi.mock("@/lib/cache/commonData", async (importActual) => ({
   ...(await importActual<typeof import("@/lib/cache/commonData")>()),
@@ -30,7 +31,7 @@ const okResult = {
   deferredToNba: 0,
   failedDates: [],
   unrecognizedStatuses: [],
-  finishedNow: [],
+  finishedNow: [], startedNow: [],
   requestsRemaining: null,
 };
 

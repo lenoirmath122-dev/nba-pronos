@@ -41,7 +41,7 @@ class _Client:
 @pytest.fixture(autouse=True)
 def _stubs(monkeypatch):
     monkeypatch.setattr(sc, "find_player", lambda client, name: (PLAYER, name))
-    monkeypatch.setattr(sc, "_player_current_team_id", lambda client, pid: HOME)
+    monkeypatch.setattr(sc, "_player_current_team_id", lambda client, pid, as_of_date=None: HOME)
 
 
 def _cond(comparison="OVER"):
@@ -80,6 +80,6 @@ def test_trop_peu_d_historique():
 
 
 def test_joueur_hors_du_match_donne_zero(monkeypatch):
-    monkeypatch.setattr(sc, "_player_current_team_id", lambda client, pid: 999)
+    monkeypatch.setattr(sc, "_player_current_team_id", lambda client, pid, as_of_date=None: 999)
     p, _ = _proba(_rows(15, 0))
     assert p == 0.0

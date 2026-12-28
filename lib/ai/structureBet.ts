@@ -8,7 +8,7 @@ import { MATCH_STAT_CODES, MATCH_STAT_LABELS_FR, NO_THRESHOLD_MATCH_STATS } from
 import { TEAM_STAT_CODES, TEAM_STAT_LABELS_FR, COMBO_WIN_STAT, COMBO_MARGIN_STAT, COMBO_STARTER_STAT } from "./teamStatCodes";
 import { COMPARISON_PLAYER_STAT_CODES, COMPARISON_TEAM_STAT_CODES } from "./comparisonCodes";
 import type { KnownRosters } from "./roster";
-import { resolveInclusiveComparison, THRESHOLD_COMPARISONS, THRESHOLD_COMPARISON_DESCRIPTION } from "./inclusiveThreshold";
+import { BARE_NUMBER_RULE, resolveInclusiveComparison, THRESHOLD_COMPARISONS, THRESHOLD_COMPARISON_DESCRIPTION } from "./inclusiveThreshold";
 import { recordAnthropicUsage } from "./usageTracking";
 
 // Union des 2 listes de codes valides dans un duel (joueur OU équipe,
@@ -195,12 +195,12 @@ export type BetStructuration = Omit<RawBetStructuration, "player" | "team_stat" 
 /** Convertit les seuils INCLUSIFS (« au moins N ») en seuils stricts attendus par les moteurs
  *  de proba et de résolution -- appliqué une fois pour toutes juste après l'appel IA, de sorte
  *  que le reste du code ne voit que des OVER/UNDER stricts (cf. inclusiveThreshold.ts). */
-export function normalizeBetStructuration(b: RawBetStructuration): BetStructuration {
+export function normalizeBetStructuration(b: RawBetStructuration, text?: string): BetStructuration {
   const fix = <T extends { threshold: number | null; comparison: (typeof THRESHOLD_COMPARISONS)[number] | null }>(
     o: T,
     stats: readonly string[],
   ) => {
-    const r = resolveInclusiveComparison(o.threshold, o.comparison, stats);
+    const r = resolveInclusiveComparison(o.threshold, o.comparison, stats, text);
     return { ...o, threshold: r.threshold, comparison: r.comparison };
   };
   return {
@@ -235,7 +235,7 @@ function buildStaticSystemText(): string {
     "\n\nSEUILS INCLUSIFS : pour \"au moins N\"/\"N+\"/\"N ou plus\" écris comparison=AT_LEAST, pour \"au plus N\"/\"N ou " +
     "moins\" comparison=AT_MOST, avec threshold=N tel que dans le texte (ex. \"Wembanyama marque au moins 25 points\" -> " +
     "threshold=25, comparison=AT_LEAST). Pour \"plus de N\"/\"moins de N\" : OVER/UNDER, threshold=N. Ne fais JAMAIS " +
-    "toi-même N-1 ou N+1, le code s'en charge." +
+    "toi-même N-1 ou N+1, le code s'en charge. " + BARE_NUMBER_RULE +
     "\n\n2. bet_subject=TEAM_STAT -- UNE équipe précise (ex. \"Boston aura 45+ rebonds\") + UNE des stats " +
     "suivantes :\n" +
     teamStatList +
@@ -408,7 +408,7 @@ export async function structureBet(
         `cache_creation=${response.usage.cache_creation_input_tokens ?? 0}`,
     );
     await recordAnthropicUsage("structureBet", model, response.usage);
-    return response.parsed_output ? normalizeBetStructuration(response.parsed_output) : null;
+    return response.parsed_output ? normalizeBetStructuration(response.parsed_output, description) : null;
   } catch (err) {
     console.error("structureBet : appel IA en échec", err);
     // Panne réseau/API/parsing : traité comme "non calculable cette fois",

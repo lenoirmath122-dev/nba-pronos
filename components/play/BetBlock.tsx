@@ -46,9 +46,13 @@ export function BetStatusPill({ status }: { status: PlayAssociatedBet["status"] 
  *  (ou aurait rapporté), absent jusqu'ici tant qu'il n'était pas gagné.
  *  null quand il n'y a rien à dire (gagné : les points réels suffisent ;
  *  refusé/neutralisé/brouillon : rien n'est en jeu). */
-export function possiblePointsLabel(status: PlayAssociatedBet["status"], points: number | null): string | null {
+export function possiblePointsLabel(
+  status: PlayAssociatedBet["status"],
+  points: number | null,
+  isProvisional = false,
+): string | null {
   if (points === null) return null;
-  if (status === "SUBMITTED" || status === "VALIDATED") return `${points} pts en jeu`;
+  if (status === "SUBMITTED" || status === "VALIDATED") return `${points} pts en jeu${isProvisional ? " (provisoire)" : ""}`;
   if (status === "LOST") return `valait ${points} pts`;
   return null;
 }
@@ -73,7 +77,7 @@ type BetBlockProps = {
 
 export function BetBlock({ bet, returnTo, forceOpenCorrection = false, correctionError, hideSummary = false }: BetBlockProps) {
   const isCancelled = bet.status === "CANCELLED";
-  const possiblePoints = possiblePointsLabel(bet.status, bet.pointsAtStake);
+  const possiblePoints = possiblePointsLabel(bet.status, bet.pointsAtStake, bet.isProbaProvisional);
 
   return (
     <div className={styles.card}>
@@ -97,6 +101,9 @@ export function BetBlock({ bet, returnTo, forceOpenCorrection = false, correctio
       {bet.isCalculable && bet.status !== "DRAFT" && bet.status !== "SUBMITTED" && bet.calculatedProba !== null && (
         <span className={styles.aiProba}>
           Proba calculée : {Math.round(bet.calculatedProba * 100)}% (palier {bet.suggestedDifficulty})
+          {bet.probaCalculatedAt && ` · calculée le ${bet.probaCalculatedAt}`}
+          {bet.status === "VALIDATED" &&
+            (bet.isProbaProvisional ? " · provisoire, recalculée au coup d'envoi" : " · définitive")}
         </span>
       )}
 

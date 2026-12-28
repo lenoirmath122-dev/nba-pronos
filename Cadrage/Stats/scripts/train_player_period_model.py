@@ -115,7 +115,7 @@ def fetch_all_period_box_scores(client) -> pd.DataFrame:
     rows: list[dict] = []
     start = 0
     while True:
-        chunk = client.table("stats_box_scores_by_period").select("*").range(start, start + PAGE_SIZE - 1).execute().data
+        chunk = client.table("stats_box_scores_by_period").select("*").order("game_id").order("player_id").order("period").range(start, start + PAGE_SIZE - 1).execute().data
         if not chunk:
             break
         rows.extend(chunk)

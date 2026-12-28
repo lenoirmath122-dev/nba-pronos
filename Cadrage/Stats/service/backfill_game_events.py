@@ -72,14 +72,14 @@ def _clock_to_seconds(clock) -> float | None:
     return int(m.group(1)) * 60 + float(m.group(2))
 
 
-def fetch_all(client, table: str, columns: str) -> list[dict]:
+def fetch_all(client, table: str, columns: str, key: str) -> list[dict]:
     """Pagine avec .range() -- meme piege PAGE_SIZE=1000 que fetch_all_rows()
     (supabase_context.py), duplique ici plutot qu'importe (script autonome,
     pas embarque dans l'image Cloud Run)."""
     rows: list[dict] = []
     start = 0
     while True:
-        page = client.table(table).select(columns).range(start, start + 999).execute().data
+        page = client.table(table).select(columns).order(key).range(start, start + 999).execute().data
         rows.extend(page)
         if len(page) < 1000:
             return rows
@@ -90,9 +90,9 @@ def main():
     client = get_supabase_client()
 
     print("Chargement stats_equipes/stats_matchs (pour resoudre l'equipe des temps morts)...")
-    equipes = fetch_all(client, "stats_equipes", "team_id, name")
+    equipes = fetch_all(client, "stats_equipes", "team_id, name", key="team_id")
     team_name_by_id = {e["team_id"]: (e["name"] or "").upper() for e in equipes}
-    matchs = fetch_all(client, "stats_matchs", "game_id, home_team_id, away_team_id")
+    matchs = fetch_all(client, "stats_matchs", "game_id, home_team_id, away_team_id", key="game_id")
     home_away_by_game = {m["game_id"]: (m["home_team_id"], m["away_team_id"]) for m in matchs}
     print(f"  {len(team_name_by_id)} equipes, {len(home_away_by_game)} matchs connus.\n")
 
