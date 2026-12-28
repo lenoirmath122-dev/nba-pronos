@@ -28,6 +28,12 @@ export function nightTitle(key: string): string {
   return `Nuit du ${shortDay(key, crossesMonth)} au ${shortDay(next, crossesMonth)}`;
 }
 
+/** « Nuit du 27 au 28 » : ligne collée en haut, où l'affiche prend la place des jours. */
+export function nightShortTitle(key: string): string {
+  const day = (k: string) => (k.endsWith("-01") ? "1er" : String(Number(k.slice(8))));
+  return `Nuit du ${day(key)} au ${day(nextDayKey(key))}`;
+}
+
 /** Petite ligne au-dessus du titre : « Ce soir », « Demain soir », sinon le mois
  *  (un « dim. 20 » seul est ambigu quand un match est créé loin à l'avance). */
 export function nightHint(key: string, todayKey: string): string {

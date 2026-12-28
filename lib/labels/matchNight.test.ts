@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dailyRankLabel, nightHint, nightTitle } from "./matchNight";
+import { dailyRankLabel, nightHint, nightShortTitle, nightTitle } from "./matchNight";
 
 describe("nightTitle", () => {
   it("nomme les deux jours de la nuit", () => {
@@ -8,6 +8,13 @@ describe("nightTitle", () => {
 
   it("écrit les mois quand la nuit en change", () => {
     expect(nightTitle("2026-12-31")).toBe("Nuit du jeu. 31 déc. au ven. 1er janv.");
+  });
+});
+
+describe("nightShortTitle", () => {
+  it("garde les deux dates, sans les jours ni les mois", () => {
+    expect(nightShortTitle("2026-12-28")).toBe("Nuit du 28 au 29");
+    expect(nightShortTitle("2026-12-31")).toBe("Nuit du 31 au 1er");
   });
 });
 

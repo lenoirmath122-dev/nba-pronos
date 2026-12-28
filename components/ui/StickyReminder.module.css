@@ -21,8 +21,8 @@
   isolation: isolate;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding-inline: var(--space-4);
+  gap: min(var(--space-3), 3.5vw);
+  padding-inline: min(var(--space-4), 5vw);
   overflow: hidden;
   visibility: hidden;
   opacity: 0;

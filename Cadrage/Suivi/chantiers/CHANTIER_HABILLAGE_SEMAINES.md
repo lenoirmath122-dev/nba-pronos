@@ -15,7 +15,7 @@
 - Bandeau commun sur Jouer, Classement et Chat ; rien d'ajouté sur Actualité et Profil.
 - Jouer : la semaine est DANS le bloc du titre, sous le nom de la compétition, toujours visible (pas de repli).
 - 1 à 3 équipes vedettes. Pas de photo : logo en blanc transparent sur la couleur principale. Prévoir la place d'une photo plus tard, sans la coder.
-- Couleurs de match sur les deux boutons d'équipe seulement. L'orange reste au bouton principal.
+- Couleurs de match sur les deux boutons d'équipe seulement (toute l'année depuis le 28/12, plus seulement les semaines à thème). L'orange reste au bouton principal.
 - Journal de la nuit : nom de la semaine et ligne de couleur.
 - Prono choisi non validé = brouillon enregistré tout seul ; « Valider » reste définitif.
 

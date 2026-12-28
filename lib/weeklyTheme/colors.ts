@@ -57,7 +57,7 @@ export function themeColors(abbreviation: string): ThemeColors | null {
   return { solid, edge };
 }
 
-/** Variables CSS d'un bouton d'équipe (aucun effet hors semaine publiée). */
+/** Variables CSS d'un bouton d'équipe. */
 export function teamColorVars(abbreviation: string): Record<string, string> | undefined {
   const colors = themeColors(abbreviation);
   return colors ? { "--team-solid": colors.solid, "--team-edge": colors.edge } : undefined;

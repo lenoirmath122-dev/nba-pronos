@@ -1,5 +1,6 @@
 "use client";
 
+import { teamColorVars } from "@/lib/weeklyTheme/colors";
 import { usePersonalBets } from "@/components/competitions/PersonalBets";
 import { TeamLogo } from "@/components/ui/TeamLogo";
 import { MarginStepper } from "@/components/play/MarginStepper";
@@ -65,6 +66,7 @@ export function DemoMatchCard({ revealPicked, hidden, pick, onPick, maxBetPoints
                     className={
                       shownWinner === team.id ? `${row.teamButton} ${row.teamButtonSelected}` : row.teamButton
                     }
+                    style={teamColorVars(team.abbreviation)}
                     aria-pressed={shownWinner === team.id}
                     aria-label={team.name}
                     onClick={() => {
