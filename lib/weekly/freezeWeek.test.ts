@@ -5,7 +5,7 @@ type Row = Record<string, unknown>;
 
 let competition: Result;
 let headers: Result;
-let snapshotDates: { after: Row[]; before: Row[] };
+let snapshotDates: { after: Row[]; before: Row[]; during?: Row[] };
 let rowsByDate: Record<string, Row[]>;
 let rpcResult: Result;
 let rpcCalls: Array<{ fn: string; args: Row }>;
@@ -28,8 +28,14 @@ function query(table: string) {
     filters.lte = true;
     return c;
   };
+  c.gt = () => {
+    filters.gt = true;
+    return c;
+  };
+  c.lt = () => c;
   const resolve = (): Result => {
     if (table === "weekly_rankings") return headers;
+    if (filters.gt) return { data: snapshotDates.during ?? [], error: null };
     if (filters.gte) return { data: snapshotDates.after, error: null };
     if (filters.lte) return { data: snapshotDates.before, error: null };
     return { data: rowsByDate[filters["eq:snapshot_date"] as string] ?? [], error: null };
@@ -136,13 +142,53 @@ describe("runWeeklyFreeze", () => {
     expect(result).toMatchObject({ frozen: true, weekEnd: "2026-10-26", endSnapshotDate: "2026-10-27", endLate: true });
   });
 
-  it("signale l'absence de snapshot de fin et la première semaine", async () => {
+  it("signale l'absence de snapshot de fin", async () => {
     snapshotDates.after = [];
     expect(await runWeeklyFreeze(MONDAY_26)).toMatchObject({ skipped: "snapshot de fin absent" });
-    snapshotDates = { after: [{ snapshot_date: "2026-10-26" }], before: [] };
-    expect(await runWeeklyFreeze(MONDAY_26)).toMatchObject({
-      skipped: "première semaine (pas de snapshot de référence)",
+    expect(rpcCalls).toHaveLength(0);
+  });
+
+  const NOT_STARTED = "première semaine : aucun point marqué avant ce lundi";
+
+  it("compétition du jeudi 31/12 au dimanche 10/01 : un champion par semaine", async () => {
+    // Avant le premier lundi : la semaine close le 28/12 n'est pas la sienne.
+    snapshotDates = { after: [{ snapshot_date: "2027-01-01" }], before: [], during: [] };
+    rowsByDate = { "2027-01-01": [snap("a", 5)] };
+    expect(await runWeeklyFreeze(Date.parse("2027-01-01T09:00:00Z"))).toMatchObject({ skipped: NOT_STARTED });
+    expect(rpcCalls).toHaveLength(0);
+
+    // Lundi 04/01 : quatre nuits, départ à 0.
+    snapshotDates = {
+      after: [{ snapshot_date: "2027-01-04" }],
+      before: [],
+      during: [{ snapshot_date: "2027-01-01" }],
+    };
+    rowsByDate["2027-01-04"] = [snap("a", 20), snap("b", 12)];
+    expect(await runWeeklyFreeze(Date.parse("2027-01-04T09:00:00Z"))).toMatchObject({ frozen: true, champions: 1 });
+    expect(rpcCalls[0].args).toMatchObject({
+      p_week_end_date: "2027-01-04",
+      p_champions: [expect.objectContaining({ user_id: "a", points: 20 })],
     });
+
+    // Lundi 11/01 : seuls les points de la deuxième semaine comptent.
+    headers = { data: [{ week_end_date: "2027-01-04", end_snapshot_date: "2027-01-04" }], error: null };
+    snapshotDates = {
+      after: [{ snapshot_date: "2027-01-11" }],
+      before: [{ snapshot_date: "2027-01-04" }],
+      during: [{ snapshot_date: "2027-01-05" }],
+    };
+    rowsByDate["2027-01-11"] = [snap("a", 25), snap("b", 24)];
+    expect(await runWeeklyFreeze(Date.parse("2027-01-11T09:00:00Z"))).toMatchObject({ frozen: true, champions: 1 });
+    expect(rpcCalls[1].args).toMatchObject({
+      p_week_end_date: "2027-01-11",
+      p_champions: [expect.objectContaining({ user_id: "b", points: 12 })],
+    });
+  });
+
+  it("lancée avant son premier match : la semaine vide n'est pas figée", async () => {
+    snapshotDates = { after: [{ snapshot_date: "2026-10-26" }], before: [] };
+    rowsByDate = { "2026-10-26": [snap("a", 0)] };
+    expect(await runWeeklyFreeze(MONDAY_26)).toMatchObject({ frozen: false, skipped: NOT_STARTED });
     expect(rpcCalls).toHaveLength(0);
   });
 

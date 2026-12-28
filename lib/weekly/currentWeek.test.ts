@@ -37,6 +37,15 @@ describe("resolveCurrentWeekStart", () => {
     expect(resolveCurrentWeekStart(base)).toEqual({ ok: true, start: null, late: false });
   });
 
+  it("compétition démarrée en cours de semaine : départ à 0, pas au premier snapshot", () => {
+    // Lancée le jeudi, premier snapshot le vendredi : la nuit de jeudi compte.
+    expect(resolveCurrentWeekStart({ ...base, earliestOnOrAfterStart: "2026-10-30" })).toEqual({
+      ok: true,
+      start: null,
+      late: false,
+    });
+  });
+
   it("des snapshots plus anciens seulement : pas de repli", () => {
     expect(resolveCurrentWeekStart({ ...base, anySnapshotBefore: true })).toEqual({
       ok: false,

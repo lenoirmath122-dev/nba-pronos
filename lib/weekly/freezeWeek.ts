@@ -33,7 +33,7 @@ export type WeeklyFreezeResult = {
     | "classement hebdo désactivé"
     | "déjà figé"
     | "snapshot de fin absent"
-    | "première semaine (pas de snapshot de référence)"
+    | "première semaine : aucun point marqué avant ce lundi"
     | "départ postérieur ou égal à la fin"
     | "départ trop ancien (à figer depuis l'admin)";
 };
@@ -76,7 +76,11 @@ export async function runWeeklyFreeze(
   const previousFreezeEndDate =
     headerRows.find((header) => header.week_end_date === previousWeekEnd)?.end_snapshot_date ?? null;
 
-  const [{ data: after, error: afterError }, { data: before, error: beforeError }] = await Promise.all([
+  const [
+    { data: after, error: afterError },
+    { data: before, error: beforeError },
+    { data: during, error: duringError },
+  ] = await Promise.all([
     supabase
       .from("leaderboard_snapshots")
       .select("snapshot_date")
@@ -91,15 +95,24 @@ export async function runWeeklyFreeze(
       .lte("snapshot_date", previousWeekEnd)
       .order("snapshot_date", { ascending: false })
       .limit(1),
+    supabase
+      .from("leaderboard_snapshots")
+      .select("snapshot_date")
+      .eq("competition_id", competition.id)
+      .gt("snapshot_date", previousWeekEnd)
+      .lt("snapshot_date", weekEnd)
+      .limit(1),
   ]);
   if (afterError) fail("Lecture du snapshot de fin", afterError);
   if (beforeError) fail("Lecture du snapshot de départ", beforeError);
+  if (duringError) fail("Lecture des snapshots de la semaine", duringError);
 
   const bounds = resolveWeekBounds({
     weekEnd,
     earliestOnOrAfterEnd: (after?.[0] as { snapshot_date: string } | undefined)?.snapshot_date ?? null,
     previousFreezeEndDate,
     latestOnOrBeforeStart: (before?.[0] as { snapshot_date: string } | undefined)?.snapshot_date ?? null,
+    anySnapshotDuringWeek: (during?.length ?? 0) > 0,
   });
   if (!bounds.ok) return { frozen: false, weekEnd, skipped: bounds.reason };
   // Départ plus ancien que le lundi n-1 (cron en panne, activation tardive) :
@@ -122,6 +135,11 @@ export async function runWeeklyFreeze(
 
   const { standings, tiebreakAvailable } = computeWeeklyStandings(startRows, endRows);
   const champions = pickWeeklyChampions(standings);
+  // Lancée avant son premier match (brouillon lancé le dimanche, par exemple) :
+  // figer cette semaine vide décalerait la numérotation des suivantes.
+  if (bounds.fromZero && champions.length === 0) {
+    return { frozen: false, weekEnd, skipped: "première semaine : aucun point marqué avant ce lundi" };
+  }
 
   const { data: created, error: rpcError } = await supabase.rpc("freeze_weekly_ranking", {
     p_competition_id: competition.id,

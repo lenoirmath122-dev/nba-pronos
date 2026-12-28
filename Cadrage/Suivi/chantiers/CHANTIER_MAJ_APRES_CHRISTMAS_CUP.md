@@ -156,6 +156,10 @@ Panel : https://claude.ai/artifact/WSFMQLbyoqUre9im1QXkig (copie locale de la pa
 - Migration du chat renumérotée `20261224095000` (doublon avec `20261224090000_admin_popups`, venue de `main`). Reste à appliquer en production, avant le code : `20261224095000`, `20261224100000`, `20261224110000`, `20261225090000`, `20261225091000`, `20261226090000`.
 - `VETERAN_LEGACY_BEFORE` au 31/12 : couvre une mise en ligne le 29 ou le 30/12, à revoir si elle est plus tardive.
 - Compétition suivante (décision du 28/12) : du jeudi 31/12 au dimanche 10/01, à créer dans l'admin après la mise en ligne et la clôture de la Christmas Cup.
+  Classement hebdo coché : un champion par semaine (figé les lundis 04/01 et 11/01 à
+  10 h) et un champion au général. La première semaine partielle est désormais figée en
+  partant de 0. **Ne pas clôturer avant le lundi 11/01 10 h** : le figement exige une
+  compétition ACTIVE, le champion de la 2e semaine serait perdu.
 - Deux ajouts demandés le 27/12, sans migration :
   - Notif au joueur quand l'admin valide, refuse ou recote son prono perso (`lib/push/notifyBetDecision.ts`). Push seulement, pas d'e-mail ; recote et relance de l'IA : avant le coup d'envoi seulement.
   - Jouer : une ligne par nuit NBA (jour de New York), à glisser au doigt ou aux flèches, y compris sur téléphone ; affiches toujours sur une seule ligne, qui glisse aussi (`MatchDayGroup`). Pas de passage automatique au match suivant.

@@ -39,27 +39,46 @@ export type WeekBoundsInput = {
   previousFreezeEndDate: string | null;
   /** Dernier snapshot daté <= weekEnd − 7. */
   latestOnOrBeforeStart: string | null;
+  /** Y a-t-il un snapshot strictement entre weekEnd − 7 et weekEnd ? */
+  anySnapshotDuringWeek: boolean;
 };
 
 export type WeekBounds =
-  | { ok: true; start: string; end: string; endLate: boolean; baselineLate: boolean }
+  | { ok: true; start: string; end: string; endLate: boolean; baselineLate: boolean; fromZero: boolean }
   | {
       ok: false;
       reason:
         | "snapshot de fin absent"
-        | "première semaine (pas de snapshot de référence)"
+        | "première semaine : aucun point marqué avant ce lundi"
         | "départ postérieur ou égal à la fin";
     };
 
 /** Choisit les deux snapshots de la semaine, sans requête. La semaine
  *  précédente figée fait foi pour le départ : aucun point perdu ni compté
- *  deux fois quand un snapshot a été pris en retard. */
+ *  deux fois quand un snapshot a été pris en retard.
+ *
+ *  Première semaine, même entamée en cours de route : aucun snapshot au lundi
+ *  n-1, tout le monde part de 0 (`fromZero`). Seulement si la compétition
+ *  tournait avant weekEnd : sinon un lancement le jeudi figerait la semaine
+ *  close avant lui avec le premier snapshot venu. */
 export function resolveWeekBounds(input: WeekBoundsInput): WeekBounds {
-  const { weekEnd, earliestOnOrAfterEnd, previousFreezeEndDate, latestOnOrBeforeStart } = input;
+  const { weekEnd, earliestOnOrAfterEnd, previousFreezeEndDate, latestOnOrBeforeStart, anySnapshotDuringWeek } = input;
   if (!earliestOnOrAfterEnd) return { ok: false, reason: "snapshot de fin absent" };
 
   const start = previousFreezeEndDate ?? latestOnOrBeforeStart;
-  if (!start) return { ok: false, reason: "première semaine (pas de snapshot de référence)" };
+  if (!start) {
+    if (!anySnapshotDuringWeek && earliestOnOrAfterEnd !== weekEnd) {
+      return { ok: false, reason: "première semaine : aucun point marqué avant ce lundi" };
+    }
+    return {
+      ok: true,
+      start: addDays(weekEnd, -7),
+      end: earliestOnOrAfterEnd,
+      endLate: earliestOnOrAfterEnd !== weekEnd,
+      baselineLate: false,
+      fromZero: true,
+    };
+  }
   // Ex. un snapshot forcé avant 10 h un lundi, daté du lundi suivant.
   if (start >= earliestOnOrAfterEnd) return { ok: false, reason: "départ postérieur ou égal à la fin" };
 
@@ -69,6 +88,7 @@ export function resolveWeekBounds(input: WeekBoundsInput): WeekBounds {
     end: earliestOnOrAfterEnd,
     endLate: earliestOnOrAfterEnd !== weekEnd,
     baselineLate: previousFreezeEndDate === null && start !== addDays(weekEnd, -7),
+    fromZero: false,
   };
 }
 
