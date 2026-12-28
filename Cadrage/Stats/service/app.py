@@ -137,6 +137,20 @@ class PredictRequest(BaseModel):
     exterieur: bool = False
     repos: int = 2
     as_of_date: str | None = None  # date NBA du match : seuls les matchs anterieurs comptent
+    # Les 2 equipes du match : adversaire et lieu en sont deduits, et la chance que le
+    # joueur joue est comptee (absent = perdu). Sans elles, proba "s'il joue".
+    equipe_domicile: str | None = None
+    equipe_exterieur: str | None = None
+    # Sens du pari, renvoye dans la reponse. Absent : P(stat > seuil), comme avant.
+    comparison: str | None = None  # "OVER" | "UNDER"
+
+    @model_validator(mode="after")
+    def _match_complet(self):
+        if (self.equipe_domicile is None) != (self.equipe_exterieur is None):
+            raise ValueError("fournir les deux equipes du match, ou aucune")
+        if self.comparison not in (None, "OVER", "UNDER"):
+            raise ValueError(f"comparison inconnue : {self.comparison}")
+        return self
 
     @model_validator(mode="after")
     def _un_seul_identifiant_joueur(self):
@@ -184,15 +198,24 @@ def predict(req: PredictRequest):
             raise HTTPException(400, str(e)) from e
 
     try:
-        result = supabase_context.compute_proba(
-            sb, player_id, req.stat, req.seuil,
-            opponent_id=opponent_id, is_home=0 if req.exterieur else 1, rest_days=req.repos, as_of_date=req.as_of_date,
-        )
+        if req.equipe_domicile:
+            home_id, _ = supabase_context.find_team(sb, req.equipe_domicile)
+            away_id, _ = supabase_context.find_team(sb, req.equipe_exterieur)
+            result = supabase_context.compute_match_proba(
+                sb, player_id, req.stat, req.seuil, home_id, away_id,
+                rest_days=req.repos, as_of_date=req.as_of_date, comparison=req.comparison or "OVER",
+            )
+        else:
+            result = supabase_context.compute_proba(
+                sb, player_id, req.stat, req.seuil, opponent_id=opponent_id, is_home=0 if req.exterieur else 1,
+                rest_days=req.repos, as_of_date=req.as_of_date, comparison=req.comparison or "OVER",
+            )
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
 
     return {
         "joueur": player_name,
+        "comparison": req.comparison,
         "joueur_id": player_id,
         "adversaire": opponent_name,
         "stat": req.stat,

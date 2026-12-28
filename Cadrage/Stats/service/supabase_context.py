@@ -14,6 +14,8 @@ import math
 import re
 import sys
 from collections import Counter
+from datetime import date, timedelta
+from itertools import product
 from pathlib import Path
 
 import numpy as np
@@ -24,7 +26,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 from model_cache import load_model  # noqa: E402
 from scipy.integrate import quad  # noqa: E402
-from scipy.stats import betabinom, binom, norm, poisson  # noqa: E402
+from scipy.stats import betabinom, binom, norm  # noqa: E402
 
 from tester_modele import (  # noqa: E402
     CLASSIFIER_STATS,
@@ -40,6 +42,19 @@ from tester_modele import (  # noqa: E402
     run_pct,
     run_regression,
     strip_accents,
+)
+from lois_stats import (  # noqa: E402
+    FENETRE_PRESENCE,
+    PLANCHER_JOUEUR_NOMME,
+    STATS_CONTINUES,
+    SURDISPERSION,
+    borne,
+    chance_de_jouer,
+    ecart_type,
+    ecart_type_equipe,
+    proba_comptage,
+    proba_normale,
+    variance_comptage,
 )
 from build_features import CORE_MINUTES_SHARE, TEAM_COUNTING_STATS  # noqa: E402
 from train_home_win_model import BASE_FEATURE_COLS, FEATURE_COLS  # noqa: E402
@@ -186,15 +201,17 @@ def build_context(client, player_id: int, opponent_id, is_home: int, rest_days: 
                  "ftm, fta, fgm, fga, fg3a, oreb, tov, pf, ts_pct, usg_pct, games_played_season_avant")), as_of_date)
         .eq("player_id", player_id)
         .order("game_date", desc=True)
-        .limit(10)
+        .limit(20)
         .execute()
         .data
     )
     if not rows:
         raise ValueError(f"Aucun match trouve en base pour ce joueur (player_id={player_id}).")
-    recent = pd.DataFrame(rows)
-    recent["game_date"] = pd.to_datetime(recent["game_date"])
-    recent["minutes_f"] = recent["minutes"].apply(minutes_to_float)
+    # 20 matchs pour la dispersion (lois_stats.ecart_type), 10 pour tout le reste.
+    recent20 = pd.DataFrame(rows)
+    recent20["game_date"] = pd.to_datetime(recent20["game_date"])
+    recent20["minutes_f"] = recent20["minutes"].apply(minutes_to_float)
+    recent = recent20.head(10).copy()
     last5 = recent.head(5)
 
     context = {
@@ -255,8 +272,10 @@ def build_context(client, player_id: int, opponent_id, is_home: int, rest_days: 
         ("pts", "pts"), ("reb", "reb"), ("ast", "ast"), ("fg3m", "fg3m"),
         ("stl", "stl"), ("blk", "blk"), ("min", "minutes_f"),
         ("fga", "fga"), ("fg3a", "fg3a"), ("oreb", "oreb"), ("tov", "tov"), ("pf", "pf"),
+        ("plus_minus", "plus_minus"),
     ):
         ecarttypes[stat] = recent[col].std()
+        ecarttypes[f"{stat}_20"] = recent20[col].std()
 
     return context, ecarttypes, recent
 
@@ -536,9 +555,8 @@ def _compute_total_timeouts_proba_once(
     X = _build_match_feature_row(client, home_team_id, away_team_id, as_of_date, season)
     bundle = load_model(MODELS_DIR / "total_timeouts.joblib")
     pred_mean = float(bundle["model"].predict(X)[0])
-    scale = max(bundle["resid_std"], 0.5)
-    proba_over = 1 - norm.cdf(seuil, loc=pred_mean, scale=scale)
-    proba = proba_over if comparison == "OVER" else 1 - proba_over
+    scale = ecart_type_equipe("total_timeouts", bundle["resid_std"])
+    proba = proba_normale(seuil, pred_mean, scale, comparison)
 
     return {
         "label": "Temps morts combinés du match",
@@ -678,9 +696,8 @@ def _compute_total_points_proba_once(
     X = _build_match_feature_row(client, home_team_id, away_team_id, as_of_date, season)
     bundle = load_model(MODELS_DIR / "total_points.joblib")
     pred_mean = float(bundle["model"].predict(X)[0])
-    scale = max(bundle["resid_std"], 0.5)
-    proba_over = 1 - norm.cdf(seuil, loc=pred_mean, scale=scale)
-    proba = proba_over if comparison == "OVER" else 1 - proba_over
+    scale = ecart_type_equipe("total_points", bundle["resid_std"])
+    proba = proba_normale(seuil, pred_mean, scale, comparison)
 
     return {
         "label": "Points combinés du match",
@@ -744,9 +761,8 @@ def _compute_total_team_stat_proba_once(
     X = _build_match_feature_row(client, home_team_id, away_team_id, as_of_date, season, base_cols=_team_stat_base_cols(stat))
     bundle = load_model(MODELS_DIR / f"total_{stat}.joblib")
     pred_mean = float(bundle["model"].predict(X)[0])
-    scale = max(bundle["resid_std"], 0.5)
-    proba_over = 1 - norm.cdf(seuil, loc=pred_mean, scale=scale)
-    proba = proba_over if comparison == "OVER" else 1 - proba_over
+    scale = ecart_type_equipe(f"total_{stat}", bundle["resid_std"])
+    proba = proba_normale(seuil, pred_mean, scale, comparison)
 
     return {
         "label": TEAM_STAT_TOTAL_LABELS_FR.get(stat, f"{TEAM_STAT_LABELS_FR.get(stat, stat)} combinés du match"),
@@ -793,7 +809,7 @@ def _team_stat_mean_scale(
 
     bundle = load_model(MODELS_DIR / f"team_{stat}.joblib")
     pred_mean = float(bundle["model"].predict(X)[0])
-    scale = max(bundle["resid_std"], 0.5)
+    scale = ecart_type_equipe(f"team_{stat}", bundle["resid_std"])
     return pred_mean, scale
 
 
@@ -814,8 +830,7 @@ def _compute_team_stat_proba_once(
     comparison : inversion (1-proba) SURE ici -- prediction a l'echelle
     d'UN match pour UNE equipe, pas une agregation sur une serie."""
     pred_mean, scale = _team_stat_mean_scale(client, stat, team_id, opponent_id, is_home, as_of_date, season=season)
-    proba_over = 1 - norm.cdf(seuil, loc=pred_mean, scale=scale)
-    proba = proba_over if comparison == "OVER" else 1 - proba_over
+    proba = proba_normale(seuil, pred_mean, scale, comparison)
 
     return {
         "label": f"{TEAM_STAT_LABELS_FR.get(stat, stat)} de l'équipe",
@@ -1008,8 +1023,7 @@ def _compute_period_proba_once(
         X = pd.DataFrame([row])[bundle["feature_cols"]]
         pred_mean = float(bundle["model"].predict(X)[0])
         scale = max(bundle["resid_std"], 0.01)
-        proba_over = 1 - norm.cdf(seuil, loc=pred_mean, scale=scale)
-        proba = proba_over if comparison == "OVER" else 1 - proba_over
+        proba = proba_normale(seuil, pred_mean, scale, comparison, entier=False)
         return {
             "label": "Part des points totaux marqués sur cette période",
             "proba": float(proba),
@@ -1027,9 +1041,8 @@ def _compute_period_proba_once(
         pred_mean = float(bundle["model"].predict(X)[0])
         if team_id != home_team_id:
             pred_mean = -pred_mean
-        scale = max(bundle["resid_std"], 0.5)
-        proba_over = 1 - norm.cdf(seuil, loc=pred_mean, scale=scale)
-        proba = proba_over if comparison == "OVER" else 1 - proba_over
+        scale = ecart_type_equipe("period_signed_margin", bundle["resid_std"], period)
+        proba = proba_normale(seuil, pred_mean, scale, comparison)
         return {
             "label": "Écart cumulé signé",
             "proba": float(proba),
@@ -1045,9 +1058,8 @@ def _compute_period_proba_once(
         row = _add_period_one_hot(base_row, period)
         X = pd.DataFrame([row])[bundle["feature_cols"]]
         pred_mean = float(bundle["model"].predict(X)[0])
-        scale = max(bundle["resid_std"], 0.5)
-        proba_over = 1 - norm.cdf(seuil, loc=pred_mean, scale=scale)
-        proba = proba_over if comparison == "OVER" else 1 - proba_over
+        scale = ecart_type_equipe(model_name, bundle["resid_std"], period)
+        proba = proba_normale(seuil, pred_mean, scale, comparison)
         return {
             "label": "Écart cumulé" if outcome_kind == "MARGIN" else "Total combiné sur la période",
             "proba": float(proba),
@@ -1129,18 +1141,19 @@ def _compute_player_period_proba_once(
     pred_mean = float(bundle["model"].predict(X)[0])
 
     if bundle["distribution"] == "poisson":
-        proba_over = 1 - poisson.cdf(seuil, mu=max(pred_mean, 0.01))
+        proba = proba_comptage(seuil, pred_mean, comparison)
         scale_detail = "Poisson"
     else:
         scale = max(bundle["resid_std"], MIN_SCALE)
-        proba_over = 1 - norm.cdf(seuil, loc=pred_mean, scale=scale)
+        proba = proba_normale(seuil, pred_mean, scale, comparison, entier=stat not in STATS_CONTINUES)
         scale_detail = f"+/- {scale:.1f}, normale"
 
-    proba = proba_over if comparison == "OVER" else 1 - proba_over
+    # Un joueur absent perd son pari, dans les deux sens.
+    p_joue = _play_probability(client, player_id, player_team_id, as_of_date)
     return {
         "label": label,
-        "proba": float(proba),
-        "detail": f"prediction moyenne (periode {period}) = {pred_mean:.1f} ({scale_detail})",
+        "proba": float(proba * p_joue),
+        "detail": f"prediction moyenne (periode {period}) = {pred_mean:.1f} ({scale_detail}) | chance de jouer = {p_joue:.0%}",
     }
 
 
@@ -1192,25 +1205,26 @@ def _composed_distribution(stat: str, context: dict, recent: pd.DataFrame) -> di
     }
 
 
-def _composed_proba(stat: str, context: dict, recent: pd.DataFrame, seuil) -> tuple[float, str]:
+def _composed_proba(stat: str, context: dict, recent: pd.DataFrame, seuil, comparison: str = "OVER") -> tuple[float, str]:
     dist = _composed_distribution(stat, context, recent)
     discrete = dist.get("discrete")
     if discrete is not None:
         n_hat, p_hat, beta_params = discrete
-        floor_seuil = math.floor(seuil)
-        if beta_params is not None:
-            proba = 1 - betabinom.cdf(floor_seuil, n_hat, *beta_params)
-        else:
-            proba = 1 - binom.cdf(floor_seuil, n_hat, p_hat)
+        loi = betabinom(n_hat, *beta_params) if beta_params is not None else binom(n_hat, p_hat)
+        proba = loi.cdf(math.ceil(seuil) - 1) if comparison == "UNDER" else loi.sf(math.floor(seuil))
         return float(proba), f"tentatives predites = {n_hat} | taux estime = {p_hat:.1%} (stat composee)"
-    proba = 1 - norm.cdf(seuil, loc=dist["mean"], scale=dist["scale"])
+    proba = proba_normale(seuil, dist["mean"], dist["scale"], comparison)
     return float(proba), f"prediction moyenne = {dist['mean']:.2f} (+/- {dist['scale']:.2f}, normale, stat composee)"
 
 
-def compute_proba(client, player_id: int, stat: str, seuil, opponent_id=None, is_home: int = 1, rest_days: int = 2, as_of_date=None) -> dict:
+def compute_proba(client, player_id: int, stat: str, seuil, opponent_id=None, is_home: int = 1, rest_days: int = 2, as_of_date=None, comparison: str = "OVER") -> dict:
     """Equivalent Supabase de compute_proba() (tester_modele.py) -- meme
     contrat/sortie, seule la source du contexte change (build_context()
-    ci-dessus au lieu de la version SQLite)."""
+    ci-dessus au lieu de la version SQLite).
+
+    Proba SI LE JOUEUR JOUE : l'appelant la multiplie par _play_probability().
+    comparison="UNDER" : P(stat < seuil), qui n'est pas 1 - P(stat > seuil) pour
+    une stat entiere. Sans effet sur dd/td/tech (pas de seuil)."""
     if stat not in REGRESSION_STATS and stat not in CLASSIFIER_STATS and stat not in PCT_STATS and stat not in COMPOSED_STATS:
         raise ValueError(f"stat inconnue : {stat}")
     if stat in COMPOSED_STATS:
@@ -1226,13 +1240,15 @@ def compute_proba(client, player_id: int, stat: str, seuil, opponent_id=None, is
     bundle = None if famille == "composed" else load_model(MODELS_DIR / f"{model_file}.joblib")
 
     if famille == "composed":
-        proba, detail = _composed_proba(stat, context, recent, seuil)
+        proba, detail = _composed_proba(stat, context, recent, seuil, comparison)
     elif famille == "regression":
-        proba, detail = run_regression(bundle, context, ecarttypes, raw_col_key, seuil)
+        proba, detail = run_regression(bundle, context, ecarttypes, raw_col_key, seuil, comparison)
     elif famille == "classifier":
         proba, detail = run_classifier(bundle, context)
     else:
         proba, detail = run_pct(bundle, context, seuil)
+        if comparison == "UNDER":
+            proba = 1 - proba
 
     return {
         "label": label,
@@ -1245,6 +1261,30 @@ def compute_proba(client, player_id: int, stat: str, seuil, opponent_id=None, is
             None if opponent_id is None or pd.isna(context["vs_adversaire_pts_moy"])
             else float(context["vs_adversaire_pts_moy"])
         ),
+    }
+
+
+def compute_match_proba(
+    client, player_id: int, stat: str, seuil, home_team_id: int, away_team_id: int,
+    rest_days: int = 2, as_of_date=None, comparison: str = "OVER",
+) -> dict:
+    """Pari joueur sur un MATCH connu : adversaire et lieu reels, puis chance de jouer
+    (P(gagne) = P(joue) x P(gagne s'il joue), dans les deux sens). Joueur d'aucune des deux
+    equipes d'apres son dernier match (transfert recent) : adversaire inconnu, comme avant."""
+    team_id = _player_current_team_id(client, player_id, as_of_date)
+    in_match = team_id in (home_team_id, away_team_id)
+    is_home = 0 if team_id == away_team_id else 1
+    opponent_id = (away_team_id if is_home else home_team_id) if in_match else None
+    result = compute_proba(
+        client, player_id, stat, seuil, opponent_id=opponent_id, is_home=is_home,
+        rest_days=rest_days, as_of_date=as_of_date, comparison=comparison,
+    )
+    p_joue = _play_probability(client, player_id, team_id, as_of_date)
+    return {
+        **result,
+        "proba": float(result["proba"] * p_joue),
+        "chance_de_jouer": p_joue,
+        "detail": f"{result['detail']} | chance de jouer = {p_joue:.0%}",
     }
 
 
@@ -1287,10 +1327,12 @@ def _player_stat_mean_scale(
     pred_mean = float(bundle["model"].predict(X)[0])
 
     if bundle["distribution"] == "poisson":
-        scale = max(math.sqrt(max(pred_mean, 0.0)), MIN_SCALE)
+        scale = max(math.sqrt(variance_comptage(pred_mean, SURDISPERSION.get(raw_col_key, 0.0))), MIN_SCALE)
     else:
-        ect = ecarttypes.get(raw_col_key)
-        scale = max(ect if pd.notna(ect) else bundle["resid_std"], MIN_SCALE)
+        # Ecarts-types ranges par stat ("min"), pas par colonne ("minutes_f").
+        scale = ecart_type(
+            stat, pred_mean, ecarttypes.get(stat), ecarttypes.get(f"{stat}_20"), bundle["resid_std"], MIN_SCALE,
+        )
     return pred_mean, scale
 
 
@@ -1368,6 +1410,49 @@ def _player_start_rate(client, player_id: int, team_id: int, as_of_date, n_recen
         raise ValueError(f"Trop peu de matchs recents pour estimer la titularisation (player_id={player_id}, {len(rows)} match(s)).")
     starts = sum(1 for r in rows if r.get("position"))
     return min(max((starts + 0.5) / (len(rows) + 1), 0.02), 0.98)
+
+
+def _team_presence(client, team_id: int, as_of_date) -> tuple[list[str], dict[int, dict[str, float]]]:
+    """(matchs recents de l'equipe, du plus ancien au plus recent ; minutes de chaque
+    joueur par match dispute). stats_box_scores ne contient que des joueurs ayant joue.
+    Meme saison uniquement : l'effectif change l'ete."""
+    rows = (
+        _nba_games_only(client.table("stats_box_scores").select("game_id, game_date, season, player_id, minutes"))
+        .eq("team_id", team_id)
+        .lt("game_date", str(as_of_date))
+        .order("game_date", desc=True)
+        .order("game_id")
+        .order("player_id")
+        .limit(FENETRE_PRESENCE * 18)
+        .execute()
+        .data
+    )
+    games: list[str] = []
+    minutes: dict[int, dict[str, float]] = {}
+    for r in rows:
+        if r["season"] != rows[0]["season"]:
+            break
+        if r["game_id"] not in games:
+            if len(games) == FENETRE_PRESENCE:
+                break
+            games.append(r["game_id"])
+        minutes.setdefault(r["player_id"], {})[r["game_id"]] = minutes_to_float(r["minutes"])
+    return games[::-1], minutes
+
+
+def _presence_to_probability(games: list[str], played: dict[str, float]) -> float:
+    average = sum(played.values()) / len(played) if played else 20.0
+    return chance_de_jouer([g in played for g in games], average)
+
+
+def _play_probability(client, player_id: int, team_id: int | None, as_of_date) -> float:
+    """Chance que ce joueur, NOMME par le pari, joue ce match (R6 : absent = perdu)."""
+    if team_id is None:
+        team_id = _player_current_team_id(client, player_id, as_of_date)
+    if as_of_date is None:
+        as_of_date = date.today() + timedelta(days=1)
+    games, minutes = _team_presence(client, team_id, as_of_date)
+    return max(_presence_to_probability(games, minutes.get(player_id, {})), PLANCHER_JOUEUR_NOMME)
 
 
 def _team_rotation(client, team_id: int, as_of_date, n_recent_games: int = 15, top_n: int = 15) -> list[int]:
@@ -1558,6 +1643,19 @@ def _player_team_correlation(left: dict, right: dict, meta_l: dict, meta_r: dict
     return _PLAYER_TEAM_CORRELATION.get(left["stat"], _DEFAULT_PLAYER_TEAM_CORRELATION)
 
 
+def _is_whole_stat(stat: str) -> bool:
+    return stat not in STATS_CONTINUES and stat not in TEAM_PCT_MAKES_ATTEMPTS
+
+
+def _operands_presence(client, metas: list[dict], home_team_id: int, away_team_id: int, as_of_date) -> float:
+    """Chance que TOUS les joueurs nommes jouent, chacun compte une fois. 0 si l'un d'eux
+    n'est dans aucune des deux equipes : la resolution perd ce pari (R6)."""
+    teams = {pid: tid for m in metas for pid, tid in zip(m.get("player_ids", []), m.get("player_team_ids", []))}
+    if any(tid not in (home_team_id, away_team_id) for tid in teams.values()):
+        return 0.0
+    return math.prod(_play_probability(client, pid, tid, as_of_date) for pid, tid in teams.items())
+
+
 def _compute_comparison_proba_once(
     client, left: dict, right: dict, relation: str, multiplier: float, threshold: float | None,
     home_team_id: int, away_team_id: int, as_of_date, season: str | None = None,
@@ -1586,19 +1684,31 @@ def _compute_comparison_proba_once(
         rho = _player_team_correlation(left, right, meta_l, meta_r)
         variance = scale_l ** 2 + (multiplier * scale_r) ** 2 - 2 * rho * multiplier * scale_l * scale_r
         diff_scale = max(math.sqrt(max(variance, 0.0)), _difference_min_scale(left, right))
-        proba = 1 - norm.cdf(0, loc=diff_mean, scale=diff_scale)
+        # Ecart entier (memes stats comptees, multiplicateur entier) : "plus que" = au moins 1 de plus.
+        whole = float(multiplier).is_integer() and _is_whole_stat(left["stat"]) and _is_whole_stat(right["stat"])
+        proba = proba_normale(0, diff_mean, diff_scale, "OVER", entier=whole)
     elif relation == "DIFF_LT":
         if threshold is None:
             raise ValueError("threshold obligatoire pour la relation DIFF_LT.")
         diff_mean = mean_l - mean_r
         diff_scale = max(math.sqrt(scale_l ** 2 + scale_r ** 2), _difference_min_scale(left, right))
-        proba = float(norm.cdf(threshold, loc=diff_mean, scale=diff_scale) - norm.cdf(-threshold, loc=diff_mean, scale=diff_scale))
+        bound = borne(threshold, "UNDER", _is_whole_stat(left["stat"]) and _is_whole_stat(right["stat"]))
+        proba = float(norm.cdf(bound, loc=diff_mean, scale=diff_scale) - norm.cdf(-bound, loc=diff_mean, scale=diff_scale))
     else:  # "OR"
         if threshold is None:
             raise ValueError("threshold obligatoire pour la relation OR.")
-        proba_l = 1 - norm.cdf(threshold, loc=mean_l, scale=max(scale_l, MIN_SCALE))
-        proba_r = 1 - norm.cdf(threshold, loc=mean_r, scale=max(scale_r, MIN_SCALE))
+        # Un cote absent est perdu, l'autre peut encore gagner.
+        proba_l = proba_normale(threshold, mean_l, max(scale_l, MIN_SCALE), "OVER", _is_whole_stat(left["stat"]))
+        proba_r = proba_normale(threshold, mean_r, max(scale_r, MIN_SCALE), "OVER", _is_whole_stat(right["stat"]))
+        same_players = set(meta_l.get("player_ids", [])) == set(meta_r.get("player_ids", []))
+        if not same_players:
+            proba_l *= _operands_presence(client, [meta_l], home_team_id, away_team_id, as_of_date)
+            proba_r *= _operands_presence(client, [meta_r], home_team_id, away_team_id, as_of_date)
         proba = proba_l + proba_r - proba_l * proba_r
+        if same_players:  # une seule absence fait tomber les deux cotes
+            proba *= _operands_presence(client, [meta_l], home_team_id, away_team_id, as_of_date)
+    if relation != "OR":
+        proba *= _operands_presence(client, [meta_l, meta_r], home_team_id, away_team_id, as_of_date)
 
     return {
         "proba": float(proba),
@@ -1663,6 +1773,7 @@ def _condition_proba(
         if player_team_id not in (home_team_id, away_team_id):
             return 0.0, meta
         p_start = _player_start_rate(client, player_id, player_team_id, as_of_date)
+        meta["player_team_ids"] = [player_team_id]
         return float(1 - p_start if comparison == "UNDER" else p_start), meta
 
     # Ecart final signe (S3, Lot 1) : pseudo-stat "margin", condition d'EQUIPE
@@ -1719,30 +1830,17 @@ def _condition_proba(
         player_id, _ = find_player(client, name)
         player_team_id = _player_current_team_id(client, player_id, as_of_date)
         if player_team_id not in (home_team_id, away_team_id):
-            # Joueur absent des 2 equipes de ce match (26/08/2026, meme gap
-            # que _resolve_weighted_operand() ci-dessus) -- valeur reelle
-            # DETERMINISTE (il ne joue pas) : 0 pour toute stat COMPTEE
-            # (REGRESSION_STATS, seuil>0 suppose -- meme approximation que
-            # le cas PLAYER simple) et pour les CLASSIFIER_STATS (dd/td/
-            # tech, jamais atteints sans jouer). Les stats a POURCENTAGE
-            # (ft/fg/fg3, PCT_STATS) restent hors de ce court-circuit -- 0
-            # tentative rend le taux indetermine, pas de valeur triviale
-            # correcte a renvoyer -- retombe sur le repli manuel existant
-            # (ValueError -> calculable=false cote TypeScript).
-            if stat in REGRESSION_STATS:
-                proba = 0.0 if comparison == "OVER" else 1.0
-            elif stat in CLASSIFIER_STATS:
-                proba = 0.0
-            else:
-                raise ValueError(f"\"{name}\" ne joue pour aucune des 2 equipes de ce match.")
+            # Joueur absent des 2 equipes de ce match : il ne jouera pas, donc
+            # la condition est fausse dans les deux sens, "moins de" compris (R6,
+            # meme regle que la resolution).
+            proba = 0.0
             return proba, {"kind": "PLAYER", "player_ids": [player_id], "stats": stats}
         is_home = 1 if player_team_id == home_team_id else 0
         opponent_id = away_team_id if is_home else home_team_id
-        result = compute_proba(client, player_id, stat, seuil, opponent_id=opponent_id, is_home=is_home, as_of_date=as_of_date)
-        proba = result["proba"]
-        if comparison == "UNDER" and stat not in CLASSIFIER_STATS:
-            proba = 1 - proba
-        return proba, {"kind": "PLAYER", "player_ids": [player_id], "stats": stats}
+        result = compute_proba(
+            client, player_id, stat, seuil, opponent_id=opponent_id, is_home=is_home, as_of_date=as_of_date, comparison=comparison,
+        )
+        return result["proba"], {"kind": "PLAYER", "player_ids": [player_id], "player_team_ids": [player_team_id], "stats": stats}
 
     # Cas SOMME -- plusieurs entites et/ou plusieurs stats.
     for s in stats:
@@ -1757,8 +1855,9 @@ def _condition_proba(
     mean, scale, meta = _resolve_weighted_operand(
         client, kind, players, team_side, stats, home_team_id, away_team_id, as_of_date, season,
     )
-    proba_over = 1 - norm.cdf(seuil, loc=mean, scale=max(scale, MIN_SCALE))
-    proba = proba_over if comparison == "OVER" else 1 - proba_over
+    proba = proba_normale(seuil, mean, max(scale, MIN_SCALE), comparison, entier=not STATS_CONTINUES.intersection(stats))
+    if any(t not in (home_team_id, away_team_id) for t in meta.get("player_team_ids", [])):
+        proba = 0.0  # un des joueurs ne joue pas ce match : condition fausse (R6)
     # "kind" ajoute ici (pas dans _resolve_weighted_operand()) -- forme de
     # retour uniforme avec la branche SIMPLE ci-dessus, cote appelant
     # (statsService.ts) n'a pas besoin de deviner kind depuis les cles
@@ -1770,7 +1869,7 @@ def _condition_proba(
 
 def _condition_group_proba(
     client, group: list[dict], home_team_id: int, away_team_id: int, as_of_date, season: str | None = None,
-) -> tuple[float, list[dict]]:
+) -> tuple[float, list[dict], list[float]]:
     """P(AU MOINS UNE condition du groupe est vraie) -- etape 7 du plan de
     reprise post-audit (25/08/2026, GAPS_OUVERTS.md, "OU imbrique dans un
     ET"). 1 seule condition dans le groupe : comportement INCHANGE (P =
@@ -1786,11 +1885,11 @@ def _condition_group_proba(
         probas.append(p)
         metas.append(meta)
     if len(group) == 1:
-        return probas[0], metas
+        return probas[0], metas, probas
     proba_union = 1.0
     for p in probas:
         proba_union *= (1 - p)
-    return 1 - proba_union, metas
+    return 1 - proba_union, metas, probas
 
 
 # Chantier combo, correction de correlation dd/td (etape 7 bis, 25/08/2026,
@@ -1869,10 +1968,10 @@ def _dd_td_conditional_factor(mean: float, scale: float, threshold: float, compa
     dd/td) -- pas de formule fiable, prudence plutot que deviner."""
     if comparison == "UNDER":
         return None
-    if threshold <= 10:
+    if threshold < 10:  # seuil strict : "plus de 9" = 10 ou plus
         return 1.0
-    p_threshold = 1 - norm.cdf(threshold, loc=mean, scale=scale)
-    p_ten = 1 - norm.cdf(10, loc=mean, scale=scale)
+    p_threshold = proba_normale(threshold, mean, scale)
+    p_ten = proba_normale(9, mean, scale)
     if p_ten <= 0:
         return 0.0
     return float(min(max(p_threshold / p_ten, 0.0), 1.0))
@@ -1922,10 +2021,18 @@ def _margin_dist(client, home_team_id: int, away_team_id: int, as_of_date, seaso
     return s_m * float(norm.ppf(p_home)), s_m
 
 
+def _margin_bound(c: float, greater: bool) -> float:
+    """Demi-point sur l'ecart final. Pas de match nul : entre -1 et +1, la borne reste 0,
+    pour que P(M > 0) reste exactement la proba de victoire."""
+    b = borne(c, "OVER" if greater else "UNDER")
+    return 0.0 if abs(b) == 0.5 and float(c).is_integer() else b
+
+
 def _margin_events_proba(mean: float, s_m: float, events: list[tuple[float, bool]]) -> float:
     """P(tous les evenements sur M), intersection de demi-droites."""
     lo, hi = -math.inf, math.inf
     for c, greater in events:
+        c = _margin_bound(c, greater)
         if greater:
             lo = max(lo, c)
         else:
@@ -1963,14 +2070,14 @@ def _win_and_team_pts_joint(
     mean_m, s_m = _margin_dist(client, home_team_id, away_team_id, as_of_date, season=season)
     c, greater = _margin_event(win_cond)
     # Z2 = (M - mean_m) / s ; M > c <=> -Z2 < -b ; M < c <=> Z2 < b, b = (c - mean_m) / s
-    b = (c - mean_m) / s_m
+    b = (_margin_bound(c, greater) - mean_m) / s_m
     f2 = -1.0 if greater else 1.0
     c2 = -b if greater else b
 
     pts_is_home = pts_cond["equipe"] == "domicile"
     mu_x, sx = (mu_h, sh) if pts_is_home else (mu_a, sa)
     rho = (sh if pts_is_home else -sa) / s_m
-    a = (pts_cond["seuil"] - mu_x) / sx
+    a = (borne(pts_cond["seuil"], pts_cond["comparison"]) - mu_x) / sx
     f1 = -1.0 if pts_cond["comparison"] == "OVER" else 1.0  # pts > t <=> -Z1 < -a ; pts < t <=> Z1 < a
     c1 = -a if pts_cond["comparison"] == "OVER" else a
 
@@ -2012,6 +2119,54 @@ def _same_variable_intersections(
     return result
 
 
+def _combo_presence_product(
+    client, group_probas: list[float], conditions_meta: list[list[dict]], condition_probas: list[list[float]],
+    consumed_groups: set[int], as_of_date,
+) -> float:
+    """Produit des groupes non deja corriges, chance de jouer comprise. Chaque joueur
+    n'est compte qu'UNE fois, meme s'il porte plusieurs conditions : son absence les fait
+    toutes tomber ensemble. Un joueur qui n'apparait que dans un "OU" n'est pas
+    indispensable : on enumere alors les cas ou il joue et ou il ne joue pas."""
+    teams: dict[int, int] = {}
+    required: set[int] = set()
+    for group in conditions_meta:
+        for meta in group:
+            for pid, tid in zip(meta.get("player_ids", []), meta.get("player_team_ids", [])):
+                teams[pid] = tid
+                if len(group) == 1:
+                    required.add(pid)
+    if any(p == 0.0 for p in group_probas):
+        return 0.0
+    p_play = {pid: _play_probability(client, pid, tid, as_of_date) for pid, tid in teams.items()}
+
+    proba = 1.0
+    for pid in required:
+        proba *= p_play[pid]
+    optional = [pid for pid in teams if pid not in required]
+    linked = {
+        i for i, group in enumerate(conditions_meta)
+        if i not in consumed_groups and any(pid in optional for meta in group for pid in meta.get("player_ids", []))
+    }
+    for i, p in enumerate(group_probas):
+        if i not in consumed_groups and i not in linked:
+            proba *= p
+    if not linked:
+        return proba
+
+    expected = 0.0
+    for state in product((True, False), repeat=len(optional)):
+        absent = {pid for pid, plays in zip(optional, state) if not plays}
+        weight = math.prod(p_play[pid] if plays else 1 - p_play[pid] for pid, plays in zip(optional, state))
+        for i in linked:
+            none_true = math.prod(
+                1 - p for p, meta in zip(condition_probas[i], conditions_meta[i])
+                if not absent.intersection(meta.get("player_ids", []))
+            )
+            weight *= 1 - none_true
+        expected += weight
+    return proba * expected
+
+
 def _compute_combo_proba_once(
     client, conditions: list[list[dict]], home_team_id: int, away_team_id: int, as_of_date, season: str | None = None,
 ) -> dict:
@@ -2043,10 +2198,12 @@ def _compute_combo_proba_once(
     raison."""
     group_probas = []
     conditions_meta = []
+    condition_probas = []
     for group in conditions:
-        p, group_meta = _condition_group_proba(client, group, home_team_id, away_team_id, as_of_date, season=season)
+        p, group_meta, probas = _condition_group_proba(client, group, home_team_id, away_team_id, as_of_date, season=season)
         group_probas.append(p)
         conditions_meta.append(group_meta)
+        condition_probas.append(probas)
 
     clusters = _find_correlated_player_clusters(conditions)
     consumed_groups: set[int] = set()
@@ -2059,7 +2216,7 @@ def _compute_combo_proba_once(
         player_id, _ = find_player(client, name)
         player_team_id = _player_current_team_id(client, player_id, as_of_date)
         if player_team_id not in (home_team_id, away_team_id):
-            raise ValueError(f"\"{name}\" ne joue pour aucune des 2 equipes de ce match.")
+            continue  # hors match : ses conditions valent deja 0 (_condition_proba)
         is_home = 1 if player_team_id == home_team_id else 0
         opponent_id = away_team_id if is_home else home_team_id
 
@@ -2119,10 +2276,7 @@ def _compute_combo_proba_once(
         corrected_probas.append(joint)
         consumed_groups.update([win_idx[0], pts_idx[0]])
 
-    proba = 1.0
-    for i, p in enumerate(group_probas):
-        if i not in consumed_groups:
-            proba *= p
+    proba = _combo_presence_product(client, group_probas, conditions_meta, condition_probas, consumed_groups, as_of_date)
     for cp in corrected_probas:
         proba *= cp
 
@@ -2185,12 +2339,12 @@ def _compute_series_stat_proba_once(
     p_a_home = compute_home_win_proba(client, team_a_id, team_b_id, as_of_date, season=season)["p_home_win"]
     p_a_away = 1 - compute_home_win_proba(client, team_b_id, team_a_id, as_of_date, season=season)["p_home_win"]
 
-    stat_home = compute_proba(client, player_id, stat, seuil, opponent_id=opponent_id, is_home=1, as_of_date=as_of_date)
-    stat_away = compute_proba(client, player_id, stat, seuil, opponent_id=opponent_id, is_home=0, as_of_date=as_of_date)
+    stat_home = compute_proba(client, player_id, stat, seuil, opponent_id=opponent_id, is_home=1, as_of_date=as_of_date, comparison=comparison or "OVER")
+    stat_away = compute_proba(client, player_id, stat, seuil, opponent_id=opponent_id, is_home=0, as_of_date=as_of_date, comparison=comparison or "OVER")
 
-    p_stat_home, p_stat_away = stat_home["proba"], stat_away["proba"]
-    if comparison == "UNDER" and stat not in CLASSIFIER_STATS:
-        p_stat_home, p_stat_away = 1 - p_stat_home, 1 - p_stat_away
+    # Un match manque ne valide jamais le pari sur ce match, "moins de" compris.
+    p_joue = _play_probability(client, player_id, player_team_id, as_of_date)
+    p_stat_home, p_stat_away = stat_home["proba"] * p_joue, stat_away["proba"] * p_joue
 
     series = simulate_series_with_stat(
         p_a_home, p_a_away, p_stat_home, p_stat_away, stat_team, best_of=best_of,
@@ -2267,8 +2421,7 @@ def _compute_roster_split_proba_once(
     starters_scale = max(math.sqrt(sum(variances)), MIN_SCALE)
 
     if kind == "STARTERS_SUM":
-        proba_over = 1 - norm.cdf(threshold, loc=starters_mean, scale=starters_scale)
-        proba = proba_over if comparison == "OVER" else 1 - proba_over
+        proba = proba_normale(threshold, starters_mean, starters_scale, comparison, entier=_is_whole_stat(stat))
         return {
             "label": "Total cumulé des titulaires",
             "proba": float(proba),
@@ -2282,8 +2435,7 @@ def _compute_roster_split_proba_once(
     if kind == "BENCH_SUM":
         bench_mean = team_total_mean - starters_mean
         bench_scale = max(math.sqrt(team_total_scale ** 2 + starters_scale ** 2), MIN_SCALE)
-        proba_over = 1 - norm.cdf(threshold, loc=bench_mean, scale=bench_scale)
-        proba = proba_over if comparison == "OVER" else 1 - proba_over
+        proba = proba_normale(threshold, bench_mean, bench_scale, comparison, entier=_is_whole_stat(stat))
         return {
             "label": "Total cumulé du banc",
             "proba": float(proba),
@@ -2343,28 +2495,28 @@ def poisson_binomial_pmf(probs: list[float]) -> list[float]:
     return pmf
 
 
-def _player_condition_proba(client, player_id: int, stat: str, threshold, comparison, opponent_id: int, is_home: int, as_of_date=None) -> float:
-    """P(1 joueur remplit la condition stat/threshold/comparison) --
-    reutilise TEL QUEL compute_proba() (couverture complete : regression,
-    classifier dd/td, pourcentage ft/fg/fg3, aucune restriction contrairement
-    au chantier duel/roster-split qui se limitent a REGRESSION_STATS) puis
-    inverse pour UNDER -- meme geste EXACT que _condition_proba() (chantier
-    combo, cas SIMPLE PLAYER)."""
-    result = compute_proba(client, player_id, stat, threshold, opponent_id=opponent_id, is_home=is_home, as_of_date=as_of_date)
-    proba = result["proba"]
-    if comparison == "UNDER" and stat not in CLASSIFIER_STATS:
-        proba = 1 - proba
-    return float(proba)
+def _player_condition_proba(
+    client, player_id: int, stat: str, threshold, comparison, opponent_id: int, is_home: int, as_of_date=None, p_joue: float = 1.0,
+) -> float:
+    """P(1 joueur du bassin remplit la condition), chance de jouer comprise. Dans un
+    COMPTAGE, un absent compte comme une ligne a zero (ZERO_BOX_ROW, resolveRosterCountBets.ts) :
+    il remplit donc "moins de N" (ex. "8 joueurs ne jouent aucune minute")."""
+    result = compute_proba(
+        client, player_id, stat, threshold, opponent_id=opponent_id, is_home=is_home, as_of_date=as_of_date, comparison=comparison or "OVER",
+    )
+    zero = comparison == "UNDER" and threshold is not None and threshold > 0 and stat in REGRESSION_STATS
+    return float(p_joue * result["proba"] + (1 - p_joue) * zero)
 
 
 def _resolve_roster_count_pool(
     client, team_id: int, opponent_id: int, is_home: int, as_of_date, pool: str,
-) -> list[tuple[int, int, int]]:
-    """Bassin de joueurs (player_id, opponent_id, is_home) pour UNE equipe --
+) -> list[tuple[int, int, int, float]]:
+    """Bassin de joueurs (player_id, opponent_id, is_home, chance de jouer) pour UNE equipe --
     pool="STARTERS" reutilise _team_starters() (chantier 5 majeur/banc),
     pool="ALL" reutilise _team_rotation() (bassin elargi, ci-dessus)."""
     player_ids = _team_starters(client, team_id, as_of_date) if pool == "STARTERS" else _team_rotation(client, team_id, as_of_date)
-    return [(pid, opponent_id, is_home) for pid in player_ids]
+    games, minutes = _team_presence(client, team_id, as_of_date)
+    return [(pid, opponent_id, is_home, _presence_to_probability(games, minutes.get(pid, {}))) for pid in player_ids]
 
 
 def _compute_roster_count_proba_once(
@@ -2402,15 +2554,15 @@ def _compute_roster_count_proba_once(
     if count_relation not in ("AT_LEAST", "MORE_THAN", "FEWER_THAN"):
         raise ValueError(f"count_relation inconnue : {count_relation}")
 
-    entries: list[tuple[int, int, int]] = []
+    entries: list[tuple[int, int, int, float]] = []
     if scope in ("match", "domicile"):
         entries += _resolve_roster_count_pool(client, home_team_id, away_team_id, 1, as_of_date, pool)
     if scope in ("match", "exterieur"):
         entries += _resolve_roster_count_pool(client, away_team_id, home_team_id, 0, as_of_date, pool)
 
     probs = [
-        _player_condition_proba(client, pid, stat, stat_threshold, stat_comparison, opp_id, is_home, as_of_date)
-        for pid, opp_id, is_home in entries
+        _player_condition_proba(client, pid, stat, stat_threshold, stat_comparison, opp_id, is_home, as_of_date, p_joue)
+        for pid, opp_id, is_home, p_joue in entries
     ]
     pmf = poisson_binomial_pmf(probs)
 
@@ -2426,9 +2578,9 @@ def _compute_roster_count_proba_once(
         "proba": float(proba),
         "detail": (
             f"{len(entries)} joueurs consideres ({pool}, scope={scope}), proba individuelle moyenne "
-            f"{(sum(probs) / len(probs)) if probs else 0.0:.1%}, distribution de Poisson-binomiale exacte"
+            f"{(sum(probs) / len(probs)) if probs else 0.0:.1%}, absences comprises, distribution de Poisson-binomiale exacte"
         ),
-        "player_ids": [pid for pid, _, _ in entries],
+        "player_ids": [pid for pid, _, _, _ in entries],
     }
 
 
@@ -2450,18 +2602,19 @@ def compute_roster_count_proba(*args, **kwargs) -> dict:
 
 def _resolve_superlative_other_players(
     client, stat: str, excluded_player_id: int, home_team_id: int, away_team_id: int, as_of_date,
-) -> list[tuple[float, float]]:
-    """(mean, scale) de TOUS les autres joueurs du match -- bassin ELARGI
+) -> list[tuple[float, float, float]]:
+    """(mean, scale, chance de jouer) de TOUS les autres joueurs du match -- bassin ELARGI
     des 2 equipes via _team_rotation() (meme bassin que le chantier
     comptage roster-wide, etape 3), le joueur vise exclu. _player_stat_mean_scale
     (chantier duel) fournit l'approximation normale par joueur."""
-    others: list[tuple[float, float]] = []
+    others: list[tuple[float, float, float]] = []
     for team_id, opponent_id, is_home in ((home_team_id, away_team_id, 1), (away_team_id, home_team_id, 0)):
+        games, minutes = _team_presence(client, team_id, as_of_date)
         for pid in _team_rotation(client, team_id, as_of_date):
             if pid == excluded_player_id:
                 continue
             mean, scale = _player_stat_mean_scale(client, pid, stat, opponent_id=opponent_id, is_home=is_home, as_of_date=as_of_date)
-            others.append((mean, scale))
+            others.append((mean, scale, _presence_to_probability(games, minutes.get(pid, {}))))
     return others
 
 
@@ -2503,19 +2656,23 @@ def _compute_superlative_proba_once(
     if not others:
         raise ValueError("Aucun autre joueur trouve pour ce match -- impossible de calculer un superlatif.")
 
+    half = 0.5 if _is_whole_stat(stat) else 0.0
+    p_joue = _play_probability(client, player_id, player_team_id, as_of_date)
+
     def integrand(x: float) -> float:
         density = norm.pdf(x, loc=mean_x, scale=scale_x)
         if density <= 0.0:
             return 0.0
         prod = 1.0
-        for mean_y, scale_y in others:
-            prod *= norm.cdf(x, loc=mean_y, scale=scale_y)
+        for mean_y, scale_y, p_joue_y in others:
+            # Un rival absent est battu d'office ; a egalite entiere, le pari est perdu (demi-point).
+            prod *= 1 - p_joue_y * norm.sf(x - half, loc=mean_y, scale=scale_y)
             if prod == 0.0:
                 return 0.0
         return density * prod
 
     proba, _ = quad(integrand, -np.inf, np.inf, limit=200)
-    proba = float(min(max(proba, 0.0), 1.0))
+    proba = float(min(max(proba, 0.0), 1.0)) * p_joue
 
     _, _, label = REGRESSION_STATS[stat]
     return {
@@ -2595,8 +2752,11 @@ def _compute_last_basket_proba_once(
 
     expected_fgm: dict[int, float] = {}
     for team_id, opponent_id, is_home in ((home_team_id, away_team_id, 1), (away_team_id, home_team_id, 0)):
+        games, minutes = _team_presence(client, team_id, as_of_date)
         for pid in _team_rotation(client, team_id, as_of_date):
-            expected_fgm[pid] = _player_expected_fgm(client, pid, opponent_id, is_home, as_of_date=as_of_date)
+            # Paniers attendus absences comprises ; le joueur vise est suppose jouer ici.
+            p_joue = 1.0 if pid == player_id else _presence_to_probability(games, minutes.get(pid, {}))
+            expected_fgm[pid] = p_joue * _player_expected_fgm(client, pid, opponent_id, is_home, as_of_date=as_of_date)
 
     # Le joueur vise peut etre absent du bassin ELARGI (top 15 par equipe,
     # _team_rotation) sans etre absent du match -- calcule sa part a part
@@ -2611,7 +2771,7 @@ def _compute_last_basket_proba_once(
     total = sum(expected_fgm.values())
     if total <= 0:
         raise ValueError("Impossible d'estimer un total de paniers attendu pour ce match.")
-    proba = float(min(max(expected_fgm[player_id] / total, 0.0), 1.0))
+    proba = float(min(max(expected_fgm[player_id] / total, 0.0), 1.0)) * _play_probability(client, player_id, player_team_id, as_of_date)
 
     return {
         "label": "Dernier panier du match",
@@ -2660,6 +2820,8 @@ def _compute_block_on_player_proba_once(
     share = min(max(victim_fga / team_fga, 0.0), 1.0)
 
     proba = float(1 - math.exp(-lambda_blocker * share))
+    proba *= _play_probability(client, blocker_id, blocker_team_id, as_of_date)
+    proba *= _play_probability(client, victim_id, victim_team_id, as_of_date)
     return {
         "label": "Contre sur un joueur précis",
         "proba": proba,

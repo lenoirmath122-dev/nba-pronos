@@ -119,3 +119,28 @@ describe("predictTotalPoints — même contrat de panne via le helper partagé c
     });
   });
 });
+
+describe("predictOverUnder : équipes du match et sens du pari", () => {
+  const MATCH = { homeTeamName: "Celtics", awayTeamName: "Heat" };
+  const reply = (extra: object) => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ proba: 0.3, joueur_id: 7, ...extra }) });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  };
+
+  it("transmet les deux équipes et le sens", async () => {
+    const fetchMock = reply({ comparison: "UNDER" });
+    await predictOverUnder("id:7", "pts", 24, "UNDER", "2026-12-31", MATCH);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+      equipe_domicile: "Celtics", equipe_exterieur: "Heat", comparison: "UNDER", seuil: 24, as_of_date: "2026-12-31",
+    });
+  });
+  it("« moins de » calculé par le service : pas inversé une seconde fois", async () => {
+    reply({ comparison: "UNDER" });
+    expect((await predictOverUnder("id:7", "pts", 24, "UNDER", undefined, MATCH))?.proba).toBe(0.3);
+  });
+  it("service plus ancien, sans écho : ancienne inversion gardée", async () => {
+    reply({});
+    expect((await predictOverUnder("id:7", "pts", 24, "UNDER", undefined, MATCH))?.proba).toBeCloseTo(0.7);
+  });
+});

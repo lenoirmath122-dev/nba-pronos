@@ -25,7 +25,7 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("recalcStoredBet : chaque forme stockée appelle le bon calcul", () => {
   const cases: [string, Partial<StoredBet>, keyof typeof stats, unknown[]][] = [
-    ["joueur", { structured_player_id: 7, structured_stat: "pts", structured_threshold: 24, structured_comparison: "OVER" }, "predictOverUnder", ["id:7", "pts", 24, "OVER", "2026-12-31"]],
+    ["joueur", { structured_player_id: 7, structured_stat: "pts", structured_threshold: 24, structured_comparison: "OVER" }, "predictOverUnder", ["id:7", "pts", 24, "OVER", "2026-12-31", CTX]],
     ["équipe à l'extérieur", { structured_team_id: "a", structured_stat: "reb", structured_threshold: 45, structured_comparison: "OVER" }, "predictTeamStat", ["reb", "Heat", "Celtics", false, 45, "OVER", "2026-12-31"]],
     ["total de points", { structured_stat: "total_points", structured_threshold: 220, structured_comparison: "UNDER" }, "predictTotalPoints", ["Celtics", "Heat", 220, "UNDER", "2026-12-31"]],
     ["temps morts", { structured_stat: "total_timeouts", structured_threshold: 9, structured_comparison: "OVER" }, "predictTotalTimeouts", ["Celtics", "Heat", 9, "OVER", "2026-12-31"]],

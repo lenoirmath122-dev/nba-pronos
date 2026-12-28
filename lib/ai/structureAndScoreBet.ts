@@ -1863,12 +1863,14 @@ export async function structureAndScoreBet(
         );
       }
     } else {
+      const matchTeams = matchId ? await resolveMatchTeams(supabase, matchId) : null;
       prediction = await predictOverUnder(
         player.name,
         stat,
         player.threshold,
         player.comparison,
-        (matchId && (await resolveMatchTeams(supabase, matchId))?.nbaDate) || undefined,
+        matchTeams?.nbaDate,
+        matchTeams ?? undefined,
       );
     }
     if (!prediction) {

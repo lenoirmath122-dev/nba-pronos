@@ -59,7 +59,7 @@ def _proba(rows, comparison="OVER"):
 def test_titulaire_regulier_proche_de_un():
     p, meta = _proba(_rows(15, 0))
     assert 0.9 < p <= 0.98
-    assert meta == {"kind": "PLAYER", "player_ids": [PLAYER], "stats": ["starter"]}
+    assert meta == {"kind": "PLAYER", "player_ids": [PLAYER], "player_team_ids": [HOME], "stats": ["starter"]}
 
 
 def test_remplacant_regulier_et_complement():

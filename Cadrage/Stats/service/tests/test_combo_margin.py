@@ -64,7 +64,7 @@ def test_symetrie_domicile_exterieur_et_complement():
     p_home_under = _proba([[_margin("domicile", -5, "UNDER")]])
     assert p_away == pytest.approx(p_home_under)
     over = _proba([[_margin("domicile", 5)]])
-    under = _proba([[_margin("domicile", 5, "UNDER")]])
+    under = _proba([[_margin("domicile", 6, "UNDER")]])  # "plus de 5" et "moins de 6" : complementaires
     assert over + under == pytest.approx(1.0)
 
 
@@ -72,7 +72,7 @@ def test_tranche_est_une_intersection_pas_un_produit():
     # gagne de 5 a 10 inclus : > 4 ET < 11
     a, b = _margin("domicile", 4), _margin("domicile", 11, "UNDER")
     tranche = _proba([[a], [b]])
-    assert tranche == pytest.approx(_proba([[a]]) - _proba([[_margin("domicile", 11)]]))
+    assert tranche == pytest.approx(_proba([[a]]) - _proba([[_margin("domicile", 10)]]))
     assert tranche < _proba([[a]]) * _proba([[b]])
 
 
