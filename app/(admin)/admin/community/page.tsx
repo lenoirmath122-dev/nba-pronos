@@ -45,7 +45,7 @@ export default async function AdminCommunityPage({
       </ul>
 
       <AdminLinkList
-        entries={["/admin/stats", "/admin/notifications"].map((href) => ({ href, label: screenLabel(href) }))}
+        entries={["/admin/stats", "/admin/actualites", "/admin/notifications"].map((href) => ({ href, label: screenLabel(href) }))}
       />
 
       <div className={styles.overview}>

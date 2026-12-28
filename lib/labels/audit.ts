@@ -38,6 +38,11 @@ export const ADMIN_ACTION_LABELS: Record<string, string> = {
   BROADCAST_CANCEL: "Envoi programmé annulé",
   ADMIN_POPUP_PUBLISH: "Annonce en popup publiée",
   ADMIN_POPUP_RETRACT: "Annonce en popup retirée",
+  NEWS_POST_PUBLISH: "Info publiée",
+  NEWS_POST_EDIT: "Info modifiée",
+  NEWS_POST_PIN: "Info épinglée",
+  NEWS_POST_UNPIN: "Info désépinglée",
+  NEWS_POST_REMOVE: "Info retirée",
   TRIGGER_STATS_IMPORT: "Import de stats lancé",
 };
 
@@ -47,6 +52,7 @@ const TARGET_LABELS: Record<string, string> = {
   match_prediction: "Prono",
   admin_broadcast: "Envoi",
   admin_popup: "Annonce",
+  news_post: "Info",
   competition: "Compétition",
   correction_request: "Demande de correction",
   match: "Match",

@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { getHomeData } from "@/lib/queries/home";
+import { getHomeData, getIsAdmin } from "@/lib/queries/home";
+import { getNewsPosts } from "@/lib/queries/news-posts";
+import { latestIso } from "@/lib/newsPosts";
 import { addDays } from "@/lib/recaps/period";
 import { CompactBar } from "@/components/ui/CompactBar";
 import { ordinal, pointsLabel } from "@/lib/recaps/text";
@@ -9,6 +11,7 @@ import { EmptyState } from "@/components/home/EmptyState";
 import { MarkFeedSeen } from "@/components/home/MarkFeedSeen";
 import { PushPrompt } from "@/components/home/PushPrompt";
 import { NightCard } from "@/components/news/NightCard";
+import { NewsPostCard } from "@/components/news/NewsPostCard";
 import { ReopenJournalButton } from "@/components/nightJournal/ReopenJournalButton";
 import { ChatPreview } from "@/components/news/ChatPreview";
 import { WeekLine } from "@/components/ui/WeekLine";
@@ -19,8 +22,9 @@ import styles from "./page.module.css";
 // l'utilisateur) : la vie de la ligue. L'app s'ouvre désormais sur Jouer, qui
 // porte déjà tout ce qui se joue — d'où le retrait de « Prochain prono »,
 // « À faire aussi », « À traiter (admin) » et « Proposer un pari ».
-// Ordre : en-tête rang/points, récap de la semaine (le lundi), la nuit (tes
-// points, highlights avec réactions, scores, tes paris au tap), l'aperçu du
+// Ordre : en-tête rang/points, infos épinglées par l'admin, récap de la semaine (le lundi), la nuit (tes
+// points, highlights avec réactions, scores, tes paris au tap), les infos
+// récentes non épinglées (lib/newsPosts), l'aperçu du
 // chat, puis les nuits précédentes chargées à la demande (?nuits=N).
 // Aucun fetch client, aucune logique métier ici — tout est déjà calculé par
 // lib/queries/home.ts.
@@ -30,9 +34,22 @@ type HomePageProps = { searchParams: Promise<{ nuits?: string | string[] }> };
 export default async function HomePage({ searchParams }: HomePageProps) {
   const { nuits } = await searchParams;
   const requested = Number(Array.isArray(nuits) ? nuits[0] : nuits);
-  const data = await getHomeData({ nights: Number.isFinite(requested) ? requested : 1 });
+  const [data, news, isAdmin] = await Promise.all([
+    getHomeData({ nights: Number.isFinite(requested) ? requested : 1 }),
+    getNewsPosts(),
+    getIsAdmin(),
+  ]);
   const { competitionId, header, weeklyRecap, nights, canLoadMoreNights, latestFeedAt, chatPreview, notificationPreference } =
     data;
+
+  const seenAt = latestIso(latestFeedAt, ...[...news.pinned, ...news.recent].map((post) => post.createdAt));
+  const pinnedNews = news.pinned.map((post) => <NewsPostCard key={post.id} post={post} />);
+  const recentNews = news.recent.map((post) => <NewsPostCard key={post.id} post={post} />);
+  const manageNews = isAdmin && (
+    <Link href="/admin/actualites" className={`${styles.moreNights} glass-card`}>
+      Publier ou épingler une info
+    </Link>
+  );
 
   if (competitionId === null || header === null) {
     return (
@@ -40,8 +57,12 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         <div className={`${styles.header} glass-card`}>
           <h1 className={styles.title}>Actualité</h1>
         </div>
+        <MarkFeedSeen latestAt={seenAt} />
+        {manageNews}
+        {pinnedNews}
         <PushPrompt preference={notificationPreference} />
         <EmptyState title="Aucune compétition en cours" subtitle="La prochaine arrive bientôt." />
+        {recentNews}
         <ChatPreview messages={chatPreview} />
       </div>
     );
@@ -55,13 +76,15 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   return (
     <div className={`${styles.page} photo-page photo-page-dim`}>
       <h1 className={styles.srOnly}>Actualité</h1>
-      <MarkFeedSeen latestAt={latestFeedAt} />
+      <MarkFeedSeen latestAt={seenAt} />
       {week && <WeekLine teams={week.teams.map((team) => team.abbreviation)} />}
       <CompactBar
         title="Actualité"
         detail={header.rank === null ? undefined : `${ordinal(header.rank)} · ${pointsLabel(header.totalPoints)}`}
       />
       <HomeHeader header={header} />
+      {manageNews}
+      {pinnedNews}
       <ReopenJournalButton />
       {/* Activation des notifications (p3-13) — ne rend rien une fois
           l'appareil abonné, voir PushPrompt.tsx. */}
@@ -75,6 +98,8 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
       {/* id="recap" : cible du push des récaps (p3-10, /home#recap). */}
       {currentNight && <NightCard night={currentNight} competitionId={competitionId} anchorId="recap" />}
+
+      {recentNews}
 
       <ChatPreview messages={chatPreview} />
 

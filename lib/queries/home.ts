@@ -13,6 +13,8 @@ import {
   type ChatPreviewMessage,
   type ChatReadStatus,
 } from "@/lib/queries/chat";
+import { getNewsPosts } from "@/lib/queries/news-posts";
+import { latestIso } from "@/lib/newsPosts";
 import { parisDateKey } from "@/lib/dates/paris";
 import { dailyKickoffLabel } from "@/lib/labels/dailyMatch";
 import { computeBetDeadlines } from "@/lib/scoring/bet-deadline";
@@ -846,7 +848,7 @@ export type NavBadgeData = {
   isAdmin: boolean;
 };
 
-async function getIsAdmin(): Promise<boolean> {
+export async function getIsAdmin(): Promise<boolean> {
   const supabase = await getServerClient();
   const {
     data: { user },
@@ -857,14 +859,17 @@ async function getIsAdmin(): Promise<boolean> {
 }
 
 export async function getNavBadgeData(): Promise<NavBadgeData> {
-  const [competitionBadges, chatActivity, chatReadStatus, seenState, isAdmin] = await Promise.all([
+  const [competitionBadges, chatActivity, chatReadStatus, seenState, isAdmin, news] = await Promise.all([
     getCompetitionNavBadges(),
     getRecentChatActivity(),
     getChatReadStatus(),
     getUserSeenState(),
     getIsAdmin(),
+    getNewsPosts(),
   ]);
-  return { ...competitionBadges, chatActivity, chatReadStatus, seenState, isAdmin };
+  // Une nouvelle info de l'admin allume aussi la pastille de l'onglet Actualité.
+  const latestFeedAt = latestIso(competitionBadges.latestFeedAt, ...[...news.pinned, ...news.recent].map((p) => p.createdAt));
+  return { ...competitionBadges, latestFeedAt, chatActivity, chatReadStatus, seenState, isAdmin };
 }
 
 const EMPTY_COMPETITION_NAV_BADGES = { playPendingCount: 0, latestFeedAt: null };
