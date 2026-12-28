@@ -6,6 +6,8 @@ import httpx
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+pytest.importorskip("fastapi")
+pytest.importorskip("supabase")
 import app  # noqa: E402
 
 
