@@ -314,6 +314,14 @@ export function MatchesStep({ draftId, payload, update, context, busy, loadCalen
   const manualWeeks =
     payload.drawMode === "MANUAL" ? [] : ranges.filter((r) => weekMode(payload, r.weekEndDate) === "MANUAL");
 
+  // « Proposer les matchs » n'a rien à proposer : on dit pourquoi.
+  const proposalBlocker =
+    payload.drawMode === "MANUAL" && ranges.every((r) => weekMode(payload, r.weekEndDate) === "MANUAL")
+      ? "Pour proposer les matchs, passe « Choix des matchs » sur « Équipes de la semaine » ou « Au hasard »."
+      : missing.length === days.length
+        ? "Pour proposer les matchs, charge d'abord le calendrier."
+        : null;
+
   if (days.length === 0) return <p className={styles.hint}>Saisis d&apos;abord les dates à l&apos;étape Calendrier.</p>;
 
   return (
@@ -362,7 +370,7 @@ export function MatchesStep({ draftId, payload, update, context, busy, loadCalen
           <button
             type="button"
             className={styles.button}
-            disabled={busy}
+            disabled={busy || proposalBlocker !== null}
             onClick={() =>
               update({ picks: autoPick({ payload, teamIdByAbbreviation: teamIds, usedRefs: used, seed: draftId }) })
             }
@@ -370,6 +378,11 @@ export function MatchesStep({ draftId, payload, update, context, busy, loadCalen
             Proposer les matchs
           </button>
         </div>
+        {proposalBlocker && (
+          <p className={styles.hint} role="status">
+            {proposalBlocker}
+          </p>
+        )}
         {manualWeeks.length > 0 && (
           <p className={styles.hint} role="status">
             « Proposer les matchs » ne remplit pas {plural(manualWeeks.length, "semaine réglée", "semaines réglées")} sur
