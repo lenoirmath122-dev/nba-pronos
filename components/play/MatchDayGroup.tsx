@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import type { MatchDay, UpcomingMatchRow } from "@/lib/queries/play";
 import { UpcomingRow } from "./UpcomingRow";
+import { nightShortTitle } from "@/lib/labels/matchNight";
 import { StickyReminder } from "@/components/ui/StickyReminder";
 import { alignInScroller, motionBehavior, revealMatchCard } from "./matchScroller";
 import styles from "./MatchDayGroup.module.css";
@@ -102,6 +103,7 @@ export function MatchDayGroup({ day, maxBetPoints }: MatchDayGroupProps) {
   }, []);
 
   const visible = position.visible.split(",").map(Number);
+  const current = matches[visible[0]] ?? matches[0];
   const progressClass = matches.every(isDone) ? `${styles.progress} ${styles.progressDone}` : styles.progress;
 
   function goTo(index: number) {
@@ -118,7 +120,12 @@ export function MatchDayGroup({ day, maxBetPoints }: MatchDayGroupProps) {
     <section className={styles.day} aria-label={day.label}>
       <StickyReminder level="night">
         <span className={styles.reminderLabel} aria-hidden="true">
-          {day.label}
+          {nightShortTitle(day.key)}
+        </span>
+        {/* Carte à l'écran : au milieu d'une carte, ses équipes ne se voient plus. */}
+        <span className={styles.reminderMatch} aria-hidden="true">
+          {current.homeTeam.abbreviation}-{current.awayTeam.abbreviation}
+          {PILL_STATE[current.viewStatus].mark && <span className={styles.mark}>{PILL_STATE[current.viewStatus].mark}</span>}
         </span>
         <span className={progressClass} aria-hidden="true">
           {progressLabel(matches)}

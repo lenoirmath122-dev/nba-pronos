@@ -103,7 +103,6 @@ export default async function PlayUpcomingPage({ searchParams }: { searchParams?
     <div
       className={`${styles.page} photo-page`}
       data-tour-page="/play"
-      data-week={week ? "" : undefined}
       data-tour-matches={[...data.days, ...data.daysBeyondWindow].reduce((sum, day) => sum + day.matches.length, 0)}
     >
       <ScreenHeader

@@ -47,6 +47,21 @@ describe("MatchDayGroup", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("la ligne collée en haut nomme la carte à l'écran, et suit le glissement", () => {
+    const b = { ...match("b", "READY"), homeTeam: { name: "Boston", abbreviation: "BOS" } } as UpcomingMatchRow;
+    const { container } = render(<MatchDayGroup day={night(match("a", "TODO"), b)} maxBetPoints={25} />);
+    const reminder = () => container.querySelector("section > div")!.textContent;
+    expect(reminder()).toBe("Nuit du 26 au 27PHI-CLE1/2 prêts");
+
+    const box = (left: number) => () => ({ left, right: left + 300, width: 300 }) as DOMRect;
+    const scroller = container.querySelector<HTMLElement>("[data-match-scroller]")!;
+    scroller.getBoundingClientRect = box(0);
+    document.getElementById("match-a")!.getBoundingClientRect = box(-300);
+    document.getElementById("match-b")!.getBoundingClientRect = box(0);
+    fireEvent.scroll(scroller);
+    expect(reminder()).toBe("Nuit du 26 au 27BOS-CLE✓1/2 prêts");
+  });
+
   it("une pastille amène sa carte au début de la ligne", () => {
     const { container } = render(<MatchDayGroup day={night(match("a", "TODO"), match("b", "TODO"))} maxBetPoints={25} />);
     const scroller = container.querySelector<HTMLElement>("[data-match-scroller]")!;
