@@ -10,6 +10,7 @@ import {
   pickTeamGames,
   togglePick,
   weekEndOfDay,
+  weekMode,
 } from "@/lib/drafts/rules";
 import { DRAW_MODES, THEME_KEYS, type DraftPayload, type DraftWeek, type DrawMode } from "@/lib/drafts/schema";
 import type { CompetitionType } from "@/lib/competitions/types";
@@ -308,6 +309,18 @@ export function MatchesStep({ draftId, payload, update, context, busy, loadCalen
   const missing = days.filter((d) => !payload.calendarDays[d]);
   const teamIds = new Map(context.teams.map((t) => [t.abbreviation, t.id]));
   const ranges = draftWeekRanges(payload);
+  // Le réglage d'une semaine l'emporte sur celui de la compétition : sans ce
+  // rappel, « Proposer les matchs » semble ne rien faire.
+  const manualWeeks =
+    payload.drawMode === "MANUAL" ? [] : ranges.filter((r) => weekMode(payload, r.weekEndDate) === "MANUAL");
+
+  // « Proposer les matchs » n'a rien à proposer : on dit pourquoi.
+  const proposalBlocker =
+    payload.drawMode === "MANUAL" && ranges.every((r) => weekMode(payload, r.weekEndDate) === "MANUAL")
+      ? "Pour proposer les matchs, passe « Choix des matchs » sur « Équipes de la semaine » ou « Au hasard »."
+      : missing.length === days.length
+        ? "Pour proposer les matchs, charge d'abord le calendrier."
+        : null;
 
   if (days.length === 0) return <p className={styles.hint}>Saisis d&apos;abord les dates à l&apos;étape Calendrier.</p>;
 
@@ -352,12 +365,12 @@ export function MatchesStep({ draftId, payload, update, context, busy, loadCalen
             disabled={busy || missing.length === 0}
             onClick={() => loadCalendar(missing)}
           >
-            {missing.length === 0 ? "Calendrier chargé" : `Charger 7 jours (${plural(missing.length, "restant")})`}
+            {missing.length === 0 ? "Calendrier chargé" : `Charger tout le calendrier (${plural(missing.length, "jour")})`}
           </button>
           <button
             type="button"
             className={styles.button}
-            disabled={busy}
+            disabled={busy || proposalBlocker !== null}
             onClick={() =>
               update({ picks: autoPick({ payload, teamIdByAbbreviation: teamIds, usedRefs: used, seed: draftId }) })
             }
@@ -365,6 +378,25 @@ export function MatchesStep({ draftId, payload, update, context, busy, loadCalen
             Proposer les matchs
           </button>
         </div>
+        {proposalBlocker && (
+          <p className={styles.hint} role="status">
+            {proposalBlocker}
+          </p>
+        )}
+        {manualWeeks.length > 0 && (
+          <p className={styles.hint} role="status">
+            « Proposer les matchs » ne remplit pas {plural(manualWeeks.length, "semaine réglée", "semaines réglées")} sur
+            « À la main » : {manualWeeks.map((r) => weekRangeLabel(r.weekEndDate)).join(", ")}.{" "}
+            <button
+              type="button"
+              className={styles.button}
+              disabled={busy}
+              onClick={() => update({ weeks: payload.weeks.map((w) => (w.drawMode === "MANUAL" ? { ...w, drawMode: null } : w)) })}
+            >
+              Suivre le réglage de la compétition
+            </button>
+          </p>
+        )}
         <TeamSelect label="Filtrer par équipe" value={filter} teams={context.teams} onChange={setFilter} empty="Toutes" />
         {filter && (
           <button type="button" className={styles.button} onClick={() => update(pickTeamGames(payload, filter, used))}>
