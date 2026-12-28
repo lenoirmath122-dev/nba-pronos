@@ -78,8 +78,10 @@ def _http_client() -> httpx.Client:
 
 
 def get_supabase_client():
-    url = os.environ.get("SUPABASE_URL") or os.environ.get("NEXT_PUBLIC_SUPABASE_URL")
-    key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+    # Nettoyees : la cle enregistree en production finit par un retour a la ligne, que
+    # HTTP/2 laissait passer et que HTTP/1.1 refuse (28/12/2026).
+    url = (os.environ.get("SUPABASE_URL") or os.environ.get("NEXT_PUBLIC_SUPABASE_URL") or "").strip()
+    key = (os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
     if not url or not key:
         raise RuntimeError(
             "SUPABASE_URL (ou NEXT_PUBLIC_SUPABASE_URL) et SUPABASE_SERVICE_ROLE_KEY "
