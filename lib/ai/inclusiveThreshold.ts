@@ -87,8 +87,8 @@ const NUMBER_WORDS: Record<string, number> = {
 const NUMBER = new RegExp(`(?<![\\p{L}\\d.,])(?:\\d+(?:[.,]\\d+)?|(?:${Object.keys(NUMBER_WORDS).join("|")})(?!\\p{L}))`, "gu");
 const BEFORE: [RegExp, ThresholdWording][] = [
   [/(?:exactement|precisement|pile|uniquement|seulement)\s*$/, "EXACT"],
-  [/(?:plus\s+d(?:e\s+|['’]\s*)|\+\s*de\s+|superieure?s?\s+a\s+|au[- ]dessus\s+de\s+|au[- ]dela\s+de\s+|depass\p{L}*\s+(?:les?\s+)?)$/u, "STRICT_OVER"],
-  [/(?:moins\s+d(?:e\s+|['’]\s*)|-\s*de\s+|inferieure?s?\s+a\s+|(?:en|au)[- ]dessous\s+de\s+)$/, "STRICT_UNDER"],
+  [/(?:plus\s+d(?:e\s+|['’]\s*)|(?:plus|\+|mieux)\s+qu(?:e\s+|['’]\s*)|\+\s*de\s+|>\s*|superieure?s?\s+a\s+|au[- ]dessus\s+de\s+|au[- ]dela\s+de\s+|depass\p{L}*\s+(?:la\s+barre\s+)?(?:(?:les?|des?)\s+)?)$/u, "STRICT_OVER"],
+  [/(?:moins\s+d(?:e\s+|['’]\s*)|moins\s+qu(?:e\s+|['’]\s*)|<\s*|-\s*de\s+|inferieure?s?\s+a\s+|(?:en|au)[- ]dessous\s+de\s+)$/, "STRICT_UNDER"],
   [/(?:au\s+moins|minimum(?:\s+de)?|a\s+partir\s+de|\+)\s*$/, "INCLUSIVE_OVER"],
   [/(?:au\s+plus|(?:au\s+)?maximum(?:\s+de)?|jusqu['’]a)\s*$/, "INCLUSIVE_UNDER"],
 ];

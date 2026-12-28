@@ -69,6 +69,12 @@ describe("finalizeDueBetProbas", () => {
     db.bets = [row("1")];
     expect(await finalizeDueBetProbas({ now: NOW, budgetMs: -1 })).toMatchObject({ postponed: ["1"], calculations: 0 });
   });
+  it("service qui ne répond pas : rend la main à l'échéance, sans rien écrire", async () => {
+    db.bets = [row("1")];
+    vi.mocked(recalcStoredBet).mockReturnValue(new Promise(() => {}));
+    expect(await finalizeDueBetProbas({ now: NOW, budgetMs: 50 })).toMatchObject({ postponed: ["1"], finalized: [], failed: [] });
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
   it("pari série : c'est le premier match qui compte", async () => {
     db.matches = [
       { id: "g2", series_id: "s1", status: "SCHEDULED", scheduled_at: "2027-01-02T18:00:00Z" },

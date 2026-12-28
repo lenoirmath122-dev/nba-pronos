@@ -188,6 +188,8 @@ async function predict(bet: StoredBet, ctx: RecalcContext): Promise<number | nul
   const stat = bet.structured_stat;
 
   if (bet.scope === "SERIES") {
+    // Joueur d'une autre équipe, confirmé à la soumission : proba 0 définitive.
+    if (bet.structured_player_id === null && bet.structured_player_name) return "KEEP";
     if (bet.structured_player_id === null || !stat || !ctx.playerTeamName) return null;
     const result = await predictSeriesStat(
       byId(bet.structured_player_id), stat as StatCode, threshold, comparison,

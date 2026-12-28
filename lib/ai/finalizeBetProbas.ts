@@ -31,9 +31,10 @@ const CONCURRENCY = 4;
 const MAX_AGE_MS = 48 * 3600 * 1000;
 
 export async function finalizeDueBetProbas(
+  /** budgetMs : durée totale, appels en cours compris (la fonction rend la main à l'échéance). */
   options: { budgetMs?: number; now?: Date } = {},
 ): Promise<FinalizeSummary> {
-  const { budgetMs = 35_000, now = new Date() } = options;
+  const { budgetMs = 50_000, now = new Date() } = options;
   const startedAt = Date.now();
   const supabase = getServiceClient();
   const summary: FinalizeSummary = { due: 0, calculations: 0, finalized: [], failed: [], postponed: [] };
@@ -67,13 +68,16 @@ export async function finalizeDueBetProbas(
 
   const contexts = new Map<string, Promise<RecalcContext | null>>();
   const queue = [...groups.values()];
+  const running = new Set<string[]>();
+  let expired = false;
   async function worker(): Promise<void> {
     for (let group = queue.shift(); group; group = queue.shift()) {
       const ids = group.bets.map((b) => b.id);
-      if (Date.now() - startedAt > budgetMs) {
+      if (expired || Date.now() - startedAt > budgetMs) {
         summary.postponed.push(...ids);
         continue;
       }
+      running.add(ids);
       try {
         const bet = group.bets[0];
         const contextKey = bet.scope === "MATCH" ? group.match.id : bet.id;
@@ -81,6 +85,7 @@ export async function finalizeDueBetProbas(
         const context = await contexts.get(contextKey)!;
         summary.calculations++;
         const outcome = context ? await recalcStoredBet(bet, context) : ({ kind: "FAILED" } as const);
+        if (expired) return;
         if (outcome.kind === "FAILED") {
           summary.failed.push(...ids);
           continue;
@@ -98,11 +103,23 @@ export async function finalizeDueBetProbas(
         }
       } catch (e) {
         console.error("recalcul coup d'envoi :", e instanceof Error ? e.message : e);
-        summary.failed.push(...ids);
+        if (!expired) summary.failed.push(...ids);
+      } finally {
+        running.delete(ids);
       }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker));
+  // Un service qui accepte sans répondre ne doit pas retenir l'appelant (limite Vercel : 60 s).
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      expired = true;
+      summary.postponed.push(...[...running, ...queue.map((g) => g.bets.map((b) => b.id))].flat().filter((id) => !summary.finalized.includes(id)));
+      resolve();
+    }, Math.max(0, budgetMs - (Date.now() - startedAt)));
+  });
+  await Promise.race([Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker)), deadline]);
+  clearTimeout(timer);
   if (summary.due > 0) {
     console.log(
       `recalcul coup d'envoi : ${summary.due} pari(s), ${summary.calculations} calcul(s), ${summary.finalized.length} figé(s), ` +

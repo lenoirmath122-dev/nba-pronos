@@ -1,7 +1,7 @@
 // Proba provisoire à la soumission, définitive au coup d'envoi : trigger
 // track_bet_proba et fonction finalize_bet_proba (migration 20261228190000).
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createActiveCompetition, createSignedInTestUser, deleteCompetitionCascade, newRunId, purgeLeftoverTestUsers, serviceClient } from "./fixtures";
 
 const RUN_ID = newRunId();
@@ -26,10 +26,19 @@ beforeAll(async () => {
   user = await createSignedInTestUser("a", RUN_ID, EMAIL_DOMAIN);
 });
 
+beforeEach(() => clearMatches());
+
 afterAll(async () => {
   await deleteCompetitionCascade(competitionId);
   await serviceClient.auth.admin.deleteUser(user.id);
 });
+
+/** Une série n'accepte que 7 matchs : les précédents ne servent plus. */
+async function clearMatches() {
+  await serviceClient.from("bets").delete().eq("series_id", seriesId);
+  await serviceClient.from("matches").delete().eq("series_id", seriesId);
+  gameNumber = 0;
+}
 
 async function createBet(options: { status?: string; tipoffInHours?: number; bet?: Record<string, unknown> } = {}) {
   const { data: match, error: matchError } = await serviceClient
@@ -137,6 +146,9 @@ describe("finalize_bet_proba", () => {
     const overridden = await createBet();
     await serviceClient.from("bets").update({ validated_difficulty: 5 }).eq("id", overridden.betId);
     expect(await finalize(overridden)).toBe("FIXED_BY_ADMIN");
+    const confirmed = await createBet();
+    await serviceClient.from("bets").update({ validated_difficulty: 2, difficulty_fixed_by_admin: true }).eq("id", confirmed.betId);
+    expect(await finalize(confirmed)).toBe("FIXED_BY_ADMIN");
     expect(await read(overridden.betId)).toMatchObject({ validated_difficulty: 5, calculated_proba: 0.6, difficulty_fixed_by_admin: true });
   });
 

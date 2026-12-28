@@ -185,7 +185,8 @@ export async function overrideAutoValidatedDifficulty(input: {
 
   const { data: updated, error } = await supabase
     .from("bets")
-    .update({ validated_difficulty: input.newDifficulty })
+    // Le drapeau vaut aussi quand l'admin confirme la valeur en place : plus de recalcul ensuite.
+    .update({ validated_difficulty: input.newDifficulty, difficulty_fixed_by_admin: true })
     .eq("id", input.betId)
     .eq("is_calculable", true)
     .is("validated_by_admin_id", null)

@@ -41,6 +41,8 @@ where calculated_proba is not null and initial_proba is null;
 
 create or replace function public.track_bet_proba()
 returns trigger language plpgsql set search_path = public, pg_temp as $$
+declare
+  v_fixed boolean := coalesce(new.difficulty_fixed_by_admin, false);
 begin
   if tg_op = 'INSERT' then
     new.initial_proba := new.calculated_proba;
@@ -81,7 +83,9 @@ begin
     new.final_proba_at := null;
     new.difficulty_fixed_by_admin := false;
   elsif old.status not in ('DRAFT', 'SUBMITTED')
-        and new.validated_difficulty is distinct from old.validated_difficulty then
+        and (v_fixed or new.validated_difficulty is distinct from old.validated_difficulty) then
+    -- v_fixed : l'admin confirme la valeur déjà en place (seuls les admins et le
+    -- serveur écrivent directement dans bets).
     new.difficulty_fixed_by_admin := true;
   end if;
   return new;
