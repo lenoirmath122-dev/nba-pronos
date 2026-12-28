@@ -10,7 +10,7 @@
 
 import { resolveInclusiveComparison, type ThresholdComparison } from "./inclusiveThreshold";
 
-export type TeamPctStat = "ft" | "fg" | "fg3";
+export type TeamPctStat = "ft" | "fg" | "fg3" | "fg2";
 
 export type TeamPctText = {
   /** Désignation de l'équipe telle qu'écrite, normalisée (minuscules, sans accents). */
@@ -38,7 +38,7 @@ const VERBS =
   "shoote|shootent|shootera|shooteront|shooter|finit|finissent|finira|finiront|finir|termine|terminent|terminera|" +
   "termineront|terminer|reussit|reussissent|reussira|reussiront|realise|realisent|atteint|atteignent|atteindra|" +
   "atteindront|avoir|etre|un|une) )*";
-const BEFORE_AT_LEAST = "au moins|au minimum|minimum|mini|min|>=|≥";
+const BEFORE_AT_LEAST = "au moins|au minimum|minimum|mini|min|>=|≥|\\+";
 const BEFORE_OVER = "plus de|\\+ de|(?:depasse|depassent|depassera|depasseront)(?: les)?|superieur a|>";
 const BEFORE_AT_MOST = "au plus|au maximum|maximum|maxi|max|<=|≤";
 const BEFORE_UNDER = "moins de|inferieur a|<";
@@ -46,12 +46,14 @@ const AFTER_AT_LEAST = "ou plus|et plus|\\+|au moins|au minimum|minimum|mini|min
 const AFTER_AT_MOST = "ou moins|au plus|au maximum|maximum|maxi|max";
 
 const THREE = "(?:3|trois)(?: |-)?(?:points?|pts?)?";
+const TWO = "(?:2|deux)(?: |-)?(?:points?|pts?)";
 const STAT_PATTERNS: [TeamPctStat, string][] = [
   [
     "fg3",
     `(?:(?:a|au|aux) ${THREE}|(?:aux? |sur (?:les |ses )?)(?:tirs?|shoots?|paniers?) (?:a|de) ${THREE}|` +
       "(?:de )?derriere l ?arc|de loin|a longue distance)",
   ],
+  ["fg2", `(?:(?:a|au|aux) ${TWO}|(?:aux? |sur (?:les |ses )?)(?:tirs?|shoots?|paniers?) (?:a|de) ${TWO})`],
   ["ft", "(?:aux? |sur (?:les |ses )?)(?:lancers?(?: |-)francs?|lf)"],
   ["fg", "(?:aux? |sur (?:les |ses )?)(?:tirs?|shoots?)(?: dans le jeu)?"],
 ];

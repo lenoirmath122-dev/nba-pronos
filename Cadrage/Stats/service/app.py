@@ -633,7 +633,7 @@ TOTAL_TEAM_STAT_CODES = ["reb", "ast", "fg3m", "stl", "blk", "oreb", "tov"]
 # "fga" ajoutee le 24/08/2026 (chantier "petits gains groupes",
 # GAPS_OUVERTS.md) -- team_fga.joblib entraine, meme famille regression que
 # pts/reb/ast/etc (PAS TOTAL_TEAM_STAT_CODES : pas de modele total_fga).
-TEAM_STAT_CODES = ["pts", "reb", "ast", "fg3m", "stl", "blk", "oreb", "fga", "tov"]
+TEAM_STAT_CODES = ["pts", "reb", "ast", "fg3m", "stl", "blk", "oreb", "fga", "tov", "fgm", "ftm", "fta", "fg3a"]
 
 
 class PredictTotalTeamStatRequest(BaseModel):
@@ -722,7 +722,7 @@ def predict_team_stat(req: PredictTeamStatRequest):
     }
 
 
-TEAM_PCT_CODES = ("ft", "fg", "fg3")
+TEAM_PCT_CODES = ("ft", "fg", "fg3", "fg2")
 
 
 class PredictTeamPctRequest(BaseModel):
@@ -773,6 +773,7 @@ def predict_team_pct(req: PredictTeamPctRequest):
 PERIOD_OUTCOME_KINDS = (
     "QUARTER_WINNER", "HALF_WINNER", "QUARTERS_WON_COUNT", "LEADS_HALF_RESULT",
     "MARGIN", "TEAM_MARGIN", "TOTAL_POINTS", "POINT_SHARE_PCT",
+    "TEAM_POINTS", "TEAM_POINTS_EACH_QUARTER", "LEADS_EACH_QUARTER",
 )
 
 
@@ -891,7 +892,8 @@ class PredictRosterSplitRequest(BaseModel):
     """Chantier "5 majeur / banc" (24/08/2026, GAPS_OUVERTS.md) --
     kind="STARTERS_SUM" (somme des titulaires), "BENCH_SUM" (total equipe
     moins titulaires) ou "STARTERS_SHARE" (part du total equipe marquee
-    par les titulaires, seuil = fraction 0-1). equipe_visee designe
+    par les titulaires, seuil = fraction 0-1), "STARTERS_VS" / "BENCH_VS"
+    (contre ceux de l'adversaire, seuil = multiplicateur). equipe_visee designe
     laquelle des 2 equipes du match est ciblee ("domicile"/"exterieur")."""
     kind: str
     stat: str
@@ -906,7 +908,7 @@ class PredictRosterSplitRequest(BaseModel):
 
 @app.post("/predict-roster-split")
 def predict_roster_split(req: PredictRosterSplitRequest):
-    if req.kind not in ("STARTERS_SUM", "BENCH_SUM", "STARTERS_SHARE"):
+    if req.kind not in ("STARTERS_SUM", "BENCH_SUM", "STARTERS_SHARE", "STARTERS_VS", "BENCH_VS"):
         raise HTTPException(400, f"kind inconnu : {req.kind}")
     if req.equipe_visee not in ("domicile", "exterieur"):
         raise HTTPException(400, f"equipe_visee invalide : {req.equipe_visee}")

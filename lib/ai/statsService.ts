@@ -721,12 +721,15 @@ export async function predictPeriodTeamOutcome(
   }
 }
 
+/** *_VS : contre le banc / le 5 majeur adverse, `threshold` = multiplicateur. */
+export type RosterSplitKind = "STARTERS_SUM" | "BENCH_SUM" | "STARTERS_SHARE" | "STARTERS_VS" | "BENCH_VS";
+
 /**
  * Pari "5 majeur / banc" (24/08/2026, GAPS_OUVERTS.md) -- kind=
  * STARTERS_SUM/BENCH_SUM/STARTERS_SHARE, cf. structureRosterSplitBet.ts.
  */
 export async function predictRosterSplit(
-  kind: "STARTERS_SUM" | "BENCH_SUM" | "STARTERS_SHARE",
+  kind: RosterSplitKind,
   stat: StatCode,
   equipeVisee: "domicile" | "exterieur",
   threshold: number,

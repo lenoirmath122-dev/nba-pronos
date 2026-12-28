@@ -21,7 +21,9 @@ import {
   predictTotalTimeouts,
   type ComboCondition,
   type DuelOperand,
+  type RosterSplitKind,
 } from "./statsService";
+import { TOTAL_EVEN_RATE } from "./matchStatCodes";
 import type { PeriodCode, PeriodOutcomeKind } from "./periodStatCodes";
 import type { StatCode } from "./statCodes";
 import type { TeamStatCode } from "./teamStatCodes";
@@ -63,7 +65,7 @@ export type StoredBet = {
     player_id: number | null;
     exact_count: boolean | null;
   } | null;
-  structured_roster_split: { kind: "STARTERS_SUM" | "BENCH_SUM" | "STARTERS_SHARE"; team_id: string; stat: string } | null;
+  structured_roster_split: { kind: RosterSplitKind; team_id: string; stat: string } | null;
   structured_roster_count: {
     scope: "MATCH" | "team1" | "team2";
     pool: "ALL" | "STARTERS";
@@ -296,6 +298,8 @@ async function predict(bet: StoredBet, ctx: RecalcContext): Promise<number | nul
     const [own, opponent] = isHome ? [ctx.homeTeamName, ctx.awayTeamName] : [ctx.awayTeamName, ctx.homeTeamName];
     return (await predictTeamStat(stat as TeamStatCode, own, opponent, isHome, threshold, comparison, ctx.nbaDate))?.proba ?? null;
   }
+
+  if (stat === "total_even") return bet.structured_negation ? 1 - TOTAL_EVEN_RATE : TOTAL_EVEN_RATE;
 
   const event =
     stat === "went_to_ot" ? predictOvertime

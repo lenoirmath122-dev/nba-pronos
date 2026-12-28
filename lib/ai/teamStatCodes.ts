@@ -31,15 +31,18 @@
 // demandee explicitement par l'utilisateur en testant "Les Warriors font
 // au moins 5 pertes de balle") -- meme patron mecanique que oreb ci-dessus.
 export type TeamStatCode =
-  | "pts" | "reb" | "ast" | "fg3m" | "stl" | "blk" | "oreb" | "ft" | "fg" | "fg3" | "fga" | "tov";
+  | "pts" | "reb" | "ast" | "fg3m" | "stl" | "blk" | "oreb" | "ft" | "fg" | "fg3" | "fga" | "tov"
+  // Lot 4 (28/12/2026) : composées des modèles existants côté service, aucun modèle dédié.
+  | "fgm" | "ftm" | "fta" | "fg3a" | "fg2";
 
 export const TEAM_STAT_CODES: TeamStatCode[] = [
   "pts", "reb", "ast", "fg3m", "stl", "blk", "oreb", "ft", "fg", "fg3", "fga", "tov",
+  "fgm", "ftm", "fta", "fg3a", "fg2",
 ];
 
 // Meme role que PERCENTAGE_STATS (statCodes.ts, cote joueur) -- threshold
 // est une fraction 0-1 pour ces 3 stats, une valeur brute pour les autres.
-export const TEAM_PERCENTAGE_STATS = new Set<TeamStatCode>(["ft", "fg", "fg3"]);
+export const TEAM_PERCENTAGE_STATS = new Set<TeamStatCode>(["ft", "fg", "fg3", "fg2"]);
 
 export const TEAM_STAT_LABELS_FR: Record<TeamStatCode, string> = {
   pts: "points de l'équipe",
@@ -54,6 +57,11 @@ export const TEAM_STAT_LABELS_FR: Record<TeamStatCode, string> = {
   fg3: "pourcentage à 3-points de l'équipe (3P%)",
   fga: "tirs tentés de l'équipe",
   tov: "pertes de balle de l'équipe",
+  fgm: "paniers réussis de l'équipe (2 et 3 points, hors lancers francs)",
+  ftm: "lancers francs réussis de l'équipe",
+  fta: "lancers francs tentés (tirés) de l'équipe",
+  fg3a: "tirs à 3 points tentés de l'équipe",
+  fg2: "pourcentage à 2 points de l'équipe (2P%)",
 };
 
 // Pseudo-stat "win" (S4, Lot 1, 20/10/2026) : valide UNIQUEMENT dans une

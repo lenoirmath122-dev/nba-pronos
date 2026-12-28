@@ -186,6 +186,18 @@ describe("resolveCalculableMatchTotalBets — went_to_ot (avec négation)", () =
   });
 });
 
+describe("resolveCalculableMatchTotalBets — total pair ou impair", () => {
+  it.each([
+    [110, 100, false, "WON"], [111, 100, false, "LOST"], [111, 100, true, "WON"], [110, 100, true, "LOST"],
+  ])("%i-%i, impair demandé : %s -> %s", async (home, away, negation, outcome) => {
+    seed("matches", [{ id: "m1", status: "FINISHED", home_score: home, away_score: away, went_to_ot: false }]);
+    seed("bets", [betRow({
+      id: "p", structured_stat: "total_even", structured_threshold: null, structured_comparison: null, structured_negation: negation,
+    })]);
+    expect((await resolveCalculableMatchTotalBets()).resolved).toEqual([{ betId: "p", outcome }]);
+  });
+});
+
 describe("resolveCalculableMatchTotalBets — garde-fous d'éligibilité", () => {
   it("match pas encore terminé -> SKIPPED", async () => {
     seed("matches", [{ id: "m1", status: "SCHEDULED", home_score: null, away_score: null, went_to_ot: null }]);

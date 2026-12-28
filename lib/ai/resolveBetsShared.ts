@@ -94,6 +94,7 @@ export const COUNTING_STAT_COLUMN: Partial<Record<StatCode, "pts" | "reb" | "ast
 export function statSelectColumns(stat: string): string {
   if (stat === "min") return "minutes";
   if (stat === "dreb") return "reb, oreb";
+  if (stat === "fg2") return "fgm, fg3m, fga, fg3a";
   return TEAM_PCT_COLUMNS[stat]?.join(", ") ?? stat;
 }
 
@@ -115,6 +116,10 @@ const TEAM_PCT_COLUMNS: Record<string, readonly [string, string]> = {
  *  ou réussites / tentatives pour un pourcentage (null sans tentative). */
 export function teamRowsValue(stat: string, rows: Record<string, unknown>[]): number | null {
   const sum = (column: string) => rows.reduce((total, r) => total + rowStatValue(column, r), 0);
+  if (stat === "fg2") {
+    const attempts = sum("fga") - sum("fg3a");
+    return attempts > 0 ? (sum("fgm") - sum("fg3m")) / attempts : null;
+  }
   const pct = TEAM_PCT_COLUMNS[stat];
   if (!pct) return sum(stat);
   const attempts = sum(pct[1]);

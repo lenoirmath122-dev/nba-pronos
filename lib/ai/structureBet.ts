@@ -100,14 +100,14 @@ const BetStructurationSchema = z.object({
   match_total: z
     .object({
       stat: z.enum(MATCH_STAT_CODES as [string, ...string[]]),
-      threshold: z.number().nullable().describe("null pour went_to_ot/had_backcourt_turnover/had_buzzer_beater (probabilité directe, pas de seuil)."),
-      comparison: z.enum(THRESHOLD_COMPARISONS).nullable().describe("null pour went_to_ot/had_backcourt_turnover/had_buzzer_beater. " + THRESHOLD_COMPARISON_DESCRIPTION),
+      threshold: z.number().nullable().describe("null pour went_to_ot/had_backcourt_turnover/had_buzzer_beater/total_even (probabilité directe, pas de seuil)."),
+      comparison: z.enum(THRESHOLD_COMPARISONS).nullable().describe("null pour went_to_ot/had_backcourt_turnover/had_buzzer_beater/total_even. " + THRESHOLD_COMPARISON_DESCRIPTION),
       negation: z
         .boolean()
         .describe(
-          "UNIQUEMENT pertinent pour went_to_ot/had_backcourt_turnover/had_buzzer_beater (les 3 stats SANS seuil) " +
+          "UNIQUEMENT pertinent pour went_to_ot/had_backcourt_turnover/had_buzzer_beater/total_even (stats SANS seuil) " +
             "-- true si le texte affirme l'ABSENCE de l'événement (ex: \"aucun panier marqué au buzzer\", \"pas de " +
-            "retour en zone\", \"le match n'ira pas en prolongation\"), false si le texte affirme l'événement " +
+            "retour en zone\", \"le match n'ira pas en prolongation\", total IMPAIR), false si le texte affirme l'événement " +
             "positivement (ex: \"au moins un retour en zone\", \"le match ira en prolongation\"). Toujours false " +
             "pour les stats À SEUIL (la négation s'y exprime déjà via comparison=UNDER).",
         ),
@@ -243,13 +243,16 @@ function buildStaticSystemText(): string {
     "Portland Trail Blazers, \"Laker\", \"Celtic\"), ou par son sigle (\"les Lac\" = LAC = LA Clippers, \"Lal\" = LA Lakers). POURCENTAGE DE RÉUSSITE D'ÉQUIPE : stat=\"fg3\" (à 3 points, " +
     "derrière l'arc), \"ft\" (lancers francs) ou \"fg\" (aux tirs), threshold en fraction 0-1. \"N% de réussite\" sans " +
     "autre précision se lit TOUJOURS AT_LEAST, jamais \"exactement\" (ex. \"Blazer à 32% de réussite à 3pts\" -> " +
-    "stat=fg3, threshold=0.32, comparison=AT_LEAST)." +
+    "stat=fg3, threshold=0.32, comparison=AT_LEAST). \"fg2\" = pourcentage à 2 points. " +
+    "\"N paniers\" sans précision = \"fgm\" (\"paniers à 3 points\" = \"fg3m\", \"tente N tirs à 3 points\" = \"fg3a\") ; " +
+    "\"tire / obtient N lancers francs\" = \"fta\", \"met / réussit / marque N lancers francs\" = \"ftm\"." +
     "\n\n3. bet_subject=MATCH_TOTAL -- une stat COMBINÉE des 2 équipes, SANS viser une équipe en particulier " +
     "(ex. \"90+ rebonds au total\") :\n" +
     matchStatList +
     "\nPour went_to_ot/had_backcourt_turnover/had_buzzer_beater (sans seuil), le texte peut affirmer l'événement " +
     "(\"le match ira en prolongation\") OU son ABSENCE (\"aucun panier marqué au buzzer durant le match\", " +
-    "\"pas de retour en zone\") -- remplis `negation` en conséquence dans les 2 cas, ne l'ignore jamais." +
+    "\"pas de retour en zone\") -- remplis `negation` en conséquence dans les 2 cas, ne l'ignore jamais. " +
+    "\"Le total / cumul de points est pair\" = total_even, negation=false ; \"impair\" = total_even, negation=true." +
     "\n\n4. bet_subject=COMPARISON -- COMPARE 2 côtés entre eux (GT/DIFF_LT) OU chacun contre un même seuil fixe " +
     "(OR). Chaque côté est soit UN joueur, soit une SOMME de plusieurs joueurs (même stat pour tous), soit UNE " +
     "équipe. Stats valides côté joueur : " + comparisonPlayerStatList + ". Stats valides côté équipe : " +

@@ -2,7 +2,7 @@ import "server-only";
 import { getServiceClient } from "@/lib/supabase/service";
 import { recomputeBet } from "@/lib/scoring/recompute";
 import { STAT_LABELS_FR, type StatCode } from "./statCodes";
-import { COMBO_WIN_STAT, COMBO_MARGIN_STAT, COMBO_STARTER_STAT, COMBO_QUARTERS_WON_STAT, periodOfComboWinStat } from "./teamStatCodes";
+import { COMBO_WIN_STAT, COMBO_MARGIN_STAT, COMBO_STARTER_STAT, COMBO_QUARTERS_WON_STAT, periodOfComboWinStat, TEAM_STAT_LABELS_FR, type TeamStatCode } from "./teamStatCodes";
 import { computePeriodTeamOutcome, type MatchPeriodRow } from "./resolvePeriodBets";
 import { type ResolveBetsSummary, type BoxScoreRow, type SupabaseServiceClient, rowStatValue, teamRowsValue, computeOutcome, resolveNbaGameId, resolveNbaTeamId, isBoxScoreSynced, formatActualStatReason } from "./resolveBetsShared";
 
@@ -50,7 +50,7 @@ async function teamDisplayName(supabase: SupabaseServiceClient, teamId: string |
 }
 
 function statsLabel(stats: string[]): string {
-  return stats.map((s) => STAT_LABELS_FR[s as StatCode] ?? s).join(" + ");
+  return stats.map((s) => STAT_LABELS_FR[s as StatCode] ?? TEAM_STAT_LABELS_FR[s as TeamStatCode] ?? s).join(" + ");
 }
 
 function didNotPlayNote(names: string[]): string {
@@ -204,7 +204,7 @@ async function resolveComboConditionSatisfied(
     }
   }
   if (condition.threshold === null) return { satisfied: null };
-  const isPct = ["ft", "fg", "fg3"].includes(condition.stats[0]);
+  const isPct = ["ft", "fg", "fg3", "fg2"].includes(condition.stats[0]);
   return {
     satisfied: condition.comparison === "UNDER" ? total < condition.threshold : total > condition.threshold,
     note: `${subject} ${isPct ? Number((total * 100).toFixed(1)) : total} ${statsLabel(condition.stats)}.`,
