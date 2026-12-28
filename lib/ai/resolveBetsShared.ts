@@ -94,7 +94,7 @@ export const COUNTING_STAT_COLUMN: Partial<Record<StatCode, "pts" | "reb" | "ast
 export function statSelectColumns(stat: string): string {
   if (stat === "min") return "minutes";
   if (stat === "dreb") return "reb, oreb";
-  return stat;
+  return TEAM_PCT_COLUMNS[stat]?.join(", ") ?? stat;
 }
 
 /** Valeur d'une stat dans une ligne lue avec statSelectColumns() (0 si
@@ -103,6 +103,22 @@ export function rowStatValue(stat: string, row: Record<string, unknown>): number
   if (stat === "min") return minutesToFloat(row.minutes as string | null);
   if (stat === "dreb") return ((row.reb as number | null) ?? 0) - ((row.oreb as number | null) ?? 0);
   return (row[stat] as number | null) ?? 0;
+}
+
+const TEAM_PCT_COLUMNS: Record<string, readonly [string, string]> = {
+  ft: ["ftm", "fta"],
+  fg: ["fgm", "fga"],
+  fg3: ["fg3m", "fg3a"],
+};
+
+/** Valeur d'une stat pour une ÉQUIPE, à partir des lignes de ses joueurs : somme,
+ *  ou réussites / tentatives pour un pourcentage (null sans tentative). */
+export function teamRowsValue(stat: string, rows: Record<string, unknown>[]): number | null {
+  const sum = (column: string) => rows.reduce((total, r) => total + rowStatValue(column, r), 0);
+  const pct = TEAM_PCT_COLUMNS[stat];
+  if (!pct) return sum(stat);
+  const attempts = sum(pct[1]);
+  return attempts > 0 ? sum(pct[0]) / attempts : null;
 }
 
 /** Valeur brute d'une stat comptée pour un match, null si la donnée manque.

@@ -4,7 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { STAT_CODES, STAT_LABELS_FR } from "./statCodes";
-import { recordAnthropicUsage } from "./usageTracking";
+import { recordAnthropicUsage, STRUCTURE_MAX_TOKENS } from "./usageTracking";
 import { applyInclusiveThreshold, INCLUSIVE_DESCRIPTION } from "./inclusiveThreshold";
 
 // Chantier "5 majeur / banc" (24/08/2026, GAPS_OUVERTS.md) -- schéma
@@ -106,7 +106,7 @@ export async function structureRosterSplitBet(
   try {
     const response = await client.messages.parse({
       model,
-      max_tokens: 2048,
+      max_tokens: STRUCTURE_MAX_TOKENS,
       system: [
         { type: "text", text: buildStaticSystemText(), cache_control: { type: "ephemeral" } },
         // Omis si vide : l\'API refuse un bloc texte vide (voir systemBlocks.ts).

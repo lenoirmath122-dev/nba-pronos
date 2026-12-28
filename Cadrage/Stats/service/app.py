@@ -36,7 +36,8 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, model_validator
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
-from supabase import create_client
+import httpx
+from supabase import ClientOptions, create_client
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
@@ -49,6 +50,33 @@ from model_cache import cache_stats  # noqa: E402
 STATS_DISPONIBLES = sorted(set(REGRESSION_STATS) | set(CLASSIFIER_STATS) | set(PCT_STATS) | set(COMPOSED_STATS))
 
 
+class _LecturesRejouees(httpx.HTTPTransport):
+    """Une connexion coupee par la base pendant une LECTURE est rejouee (2 fois au plus).
+    Jamais une ecriture : elle pourrait avoir ete prise en compte avant la coupure."""
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        for essai in range(3):
+            try:
+                return super().handle_request(request)
+            except httpx.TransportError:
+                if request.method not in ("GET", "HEAD") or essai == 2:
+                    raise
+        raise AssertionError("inatteignable")
+
+
+def _http_client() -> httpx.Client:
+    """FastAPI traite les requetes simultanees dans plusieurs fils, qui partagent ce client.
+    Par defaut, supabase-py ouvre UNE connexion HTTP/2 pour tous : sous charge elle etait
+    coupee en plein calcul (ConnectionTerminated, erreur 500 ; constate le 28/12/2026).
+    HTTP/1.1 donne sa propre connexion a chaque requete en cours."""
+    limits = httpx.Limits(max_connections=40, max_keepalive_connections=20, keepalive_expiry=30)
+    return httpx.Client(
+        transport=_LecturesRejouees(http2=False, limits=limits),
+        timeout=httpx.Timeout(15.0, pool=30.0),
+        follow_redirects=True,
+    )
+
+
 def get_supabase_client():
     url = os.environ.get("SUPABASE_URL") or os.environ.get("NEXT_PUBLIC_SUPABASE_URL")
     key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
@@ -57,7 +85,7 @@ def get_supabase_client():
             "SUPABASE_URL (ou NEXT_PUBLIC_SUPABASE_URL) et SUPABASE_SERVICE_ROLE_KEY "
             "doivent être définies comme variables d'environnement du service."
         )
-    return create_client(url, key)
+    return create_client(url, key, options=ClientOptions(httpx_client=_http_client()))
 
 
 app = FastAPI(

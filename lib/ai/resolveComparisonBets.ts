@@ -1,7 +1,7 @@
 import "server-only";
 import { getServiceClient } from "@/lib/supabase/service";
 import { recomputeBet } from "@/lib/scoring/recompute";
-import { type ResolveBetsSummary, type SupabaseServiceClient, statSelectColumns, rowStatValue, resolveNbaGameId, resolveNbaTeamId, isBoxScoreSynced, DNP_RESOLUTION_REASON } from "./resolveBetsShared";
+import { type ResolveBetsSummary, type SupabaseServiceClient, statSelectColumns, rowStatValue, teamRowsValue, resolveNbaGameId, resolveNbaTeamId, isBoxScoreSynced, DNP_RESOLUTION_REASON } from "./resolveBetsShared";
 
 type DuelOperandMeta = {
   kind: "PLAYER" | "TEAM";
@@ -15,6 +15,8 @@ type StructuredDuel = {
   right: DuelOperandMeta;
   relation: "GT" | "DIFF_LT" | "OR";
   multiplier: number;
+  /** « au moins N fois » : une égalité pile gagne. Absent = strict. */
+  inclusive?: boolean;
 };
 
 type EligibleDuelBetRow = {
@@ -64,7 +66,7 @@ async function resolveDuelOperandActual(
     .eq("game_id", gameId)
     .eq("team_id", nbaTeamId);
   if (!rows || rows.length === 0) return null;
-  return (rows as unknown as Record<string, unknown>[]).reduce((sum, r) => sum + rowStatValue(operand.stat, r), 0);
+  return teamRowsValue(operand.stat, rows as unknown as Record<string, unknown>[]);
 }
 
 /** Chantier comparaison/duel (24/08/2026, GAPS_OUVERTS.md) -- résolution
@@ -118,7 +120,7 @@ export async function resolveCalculableComparisonBets(): Promise<ResolveBetsSumm
       summary.skipped.push({ betId: bet.id, reason: "duel structuré manquant" });
       continue;
     }
-    const { left, right, relation, multiplier } = bet.structured_duel;
+    const { left, right, relation, multiplier, inclusive } = bet.structured_duel;
     if ((relation === "DIFF_LT" || relation === "OR") && bet.structured_threshold === null) {
       summary.skipped.push({ betId: bet.id, reason: "seuil manquant pour ce duel" });
       continue;
@@ -148,10 +150,12 @@ export async function resolveCalculableComparisonBets(): Promise<ResolveBetsSumm
         : actualLeft === "DNP" || actualRight === "DNP"
           ? false
           : relation === "GT"
-            ? actualLeft > multiplier * actualRight
+            ? actualLeft > multiplier * actualRight + 1e-9 ||
+              (inclusive === true && Math.abs(actualLeft - multiplier * actualRight) <= 1e-9)
             : Math.abs(actualLeft - actualRight) < threshold;
     const outcome: "WON" | "LOST" = won ? "WON" : "LOST";
-    const formatSide = (v: number | "DNP") => (v === "DNP" ? "n'a pas joué" : v.toFixed(1));
+    const isPct = ["ft", "fg", "fg3"].includes(left.stat);
+    const formatSide = (v: number | "DNP") => (v === "DNP" ? "n'a pas joué" : v.toFixed(isPct ? 3 : 1));
 
     const { data: updated } = await supabase
       .from("bets")

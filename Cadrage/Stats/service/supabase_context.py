@@ -11,6 +11,7 @@ quotidien (pas encore ecrit, voir GAPS_OUVERTS.md).
 """
 
 import math
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -112,6 +113,11 @@ def _before(query, as_of_date):
     return query if as_of_date is None else query.lt("game_date", str(as_of_date))
 
 
+def _name_key(name: str) -> str:
+    key = re.sub(r"[.'’]", "", normalize_suffix(strip_accents(name)))
+    return " ".join(key.replace("-", " ").split())
+
+
 def find_player(client, query: str) -> tuple:
     # Bug reel corrige le 22/08/2026 (signale par l'utilisateur -- "Zaccharie
     # Risacher" jamais trouve malgre l'orthographe correcte en base) : sans
@@ -130,8 +136,10 @@ def find_player(client, query: str) -> tuple:
     )
     df = pd.DataFrame(rows)
     df["full_name"] = df["first_name"] + " " + df["family_name"]
-    needle = normalize_suffix(strip_accents(query))
-    matches = df[df["full_name"].apply(lambda n: needle in normalize_suffix(strip_accents(n)))]
+    # Ponctuation ignoree des deux cotes : "Shannon Jr." etait introuvable,
+    # la base ecrit "Shannon Jr" (28/12/2026) ; idem "C.J." / "CJ".
+    needle = _name_key(query)
+    matches = df[df["full_name"].apply(lambda n: needle in _name_key(n))]
     if matches.empty:
         raise ValueError(f"Aucun joueur trouvé pour \"{query}\" -- verifie l'orthographe.")
     if len(matches) > 1:
@@ -828,6 +836,52 @@ TEAM_PCT_LABELS_FR = {"ft": "Lancers francs", "fg": "Tirs au panier", "fg3": "3-
 TEAM_PCT_MAKES_ATTEMPTS = {"ft": ("ftm", "fta"), "fg": ("fgm", "fga"), "fg3": ("fg3m", "fg3a")}
 
 
+def _team_pct_params(
+    client, stat: str, team_id: int, opponent_id: int, is_home: bool, as_of_date, season: str | None = None,
+) -> dict:
+    """Tentatives predites et loi du taux de reussite d'une equipe sur ce match."""
+    if stat not in TEAM_PCT_MAKES_ATTEMPTS:
+        raise ValueError(f"stat de pourcentage equipe inconnue : {stat}")
+    bundle = load_model(MODELS_DIR / f"team_{stat}_pct.joblib")
+    makes_col, attempts_col = TEAM_PCT_MAKES_ATTEMPTS[stat]
+    own_ctx = build_team_context(client, team_id, opponent_id, as_of_date, season=season)
+    opp_ctx = build_team_context(client, opponent_id, team_id, as_of_date, season=season)
+
+    row = {"own_is_home": int(is_home)}
+    row.update({f"own_{c}": own_ctx[c] for c in BASE_FEATURE_COLS})
+    row.update({f"opp_{c}": opp_ctx[c] for c in BASE_FEATURE_COLS})
+    row[f"{attempts_col}_pour_moy5"] = own_ctx[f"{attempts_col}_pour_moy5"]
+    row[f"{attempts_col}_pour_moy10"] = own_ctx[f"{attempts_col}_pour_moy10"]
+    X = pd.DataFrame([row])[bundle["attempts_feature_cols"]]
+    if X.isna().any(axis=None):
+        missing = X.columns[X.isna().iloc[0]].tolist()
+        raise ValueError(f"Contexte incomplet pour team_id={team_id} (colonnes manquantes : {missing}).")
+
+    k = bundle["shrinkage_k"]
+    league_avg = bundle["league_avg"]
+    makes_sum = own_ctx[f"{makes_col}_pour_sum10"]
+    attempts_sum = own_ctx[f"{attempts_col}_pour_sum10"]
+    return {
+        "n_hat": max(round(float(bundle["attempts_model"].predict(X)[0])), 1),
+        "alpha": k * league_avg + makes_sum,
+        "beta": k * (1 - league_avg) + (attempts_sum - makes_sum),
+        "league_avg": league_avg,
+        "beta_binomial": bundle.get("distribution") == "beta_binomial",
+    }
+
+
+def _team_pct_mean_scale(*args, **kwargs) -> tuple[float, float]:
+    """(taux moyen, ecart-type) d'un % d'equipe : memes lois que
+    _compute_team_pct_proba_once(), pour comparer deux equipes."""
+    p = _team_pct_params(*args, **kwargs)
+    n, a, b = p["n_hat"], p["alpha"], p["beta"]
+    mean = a / (a + b)
+    variance = mean * (1 - mean) / n
+    if p["beta_binomial"]:
+        variance *= (a + b + n) / (a + b + 1)
+    return mean, math.sqrt(variance)
+
+
 def _compute_team_pct_proba_once(
     client, stat: str, team_id: int, opponent_id: int, is_home: bool, seuil: float, comparison: str, as_of_date,
     season: str | None = None,
@@ -839,43 +893,16 @@ def _compute_team_pct_proba_once(
     features equipe combine own_ctx/opp_ctx prefixes (comme
     _team_stat_mean_scale() plus haut), une forme que run_pct() ne connait
     pas (contexte joueur = un seul dict plat)."""
-    if stat not in TEAM_PCT_MAKES_ATTEMPTS:
-        raise ValueError(f"stat de pourcentage equipe inconnue : {stat}")
-    bundle = load_model(MODELS_DIR / f"team_{stat}_pct.joblib")
-    feature_cols = bundle["attempts_feature_cols"]
-    makes_col, attempts_col = TEAM_PCT_MAKES_ATTEMPTS[stat]
-
-    own_ctx = build_team_context(client, team_id, opponent_id, as_of_date, season=season)
-    opp_ctx = build_team_context(client, opponent_id, team_id, as_of_date, season=season)
-
-    row = {"own_is_home": int(is_home)}
-    row.update({f"own_{c}": own_ctx[c] for c in BASE_FEATURE_COLS})
-    row.update({f"opp_{c}": opp_ctx[c] for c in BASE_FEATURE_COLS})
-    row[f"{attempts_col}_pour_moy5"] = own_ctx[f"{attempts_col}_pour_moy5"]
-    row[f"{attempts_col}_pour_moy10"] = own_ctx[f"{attempts_col}_pour_moy10"]
-    X = pd.DataFrame([row])[feature_cols]
-    if X.isna().any(axis=None):
-        missing = X.columns[X.isna().iloc[0]].tolist()
-        raise ValueError(f"Contexte incomplet pour team_id={team_id} (colonnes manquantes : {missing}).")
-
-    n_hat = max(round(float(bundle["attempts_model"].predict(X)[0])), 1)
-    k = bundle["shrinkage_k"]
-    league_avg = bundle["league_avg"]
-    makes_sum = own_ctx[f"{makes_col}_pour_sum10"]
-    attempts_sum = own_ctx[f"{attempts_col}_pour_sum10"]
+    params = _team_pct_params(client, stat, team_id, opponent_id, is_home, as_of_date, season=season)
+    n_hat, alpha_post, beta_post, league_avg = params["n_hat"], params["alpha"], params["beta"], params["league_avg"]
     min_makes = math.floor(seuil * n_hat) + 1
-
-    if bundle.get("distribution") == "beta_binomial":
-        alpha_post = k * league_avg + makes_sum
-        beta_post = k * (1 - league_avg) + (attempts_sum - makes_sum)
+    p_hat = alpha_post / (alpha_post + beta_post)
+    detail = f"tentatives predites = {n_hat} | taux estime = {p_hat:.1%} (ligue: {league_avg:.1%})"
+    if params["beta_binomial"]:
         proba_over = 1 - betabinom.cdf(min_makes - 1, n_hat, alpha_post, beta_post)
-        p_hat = alpha_post / (alpha_post + beta_post)
-        detail = (f"tentatives predites = {n_hat} | taux estime = {p_hat:.1%} (ligue: {league_avg:.1%}) "
-                  f"[Beta-Binomial, incertitude sur le taux gardee]")
+        detail += " [Beta-Binomial, incertitude sur le taux gardee]"
     else:
-        p_hat = (makes_sum + k * league_avg) / (attempts_sum + k)
         proba_over = 1 - binom.cdf(min_makes - 1, n_hat, p_hat)
-        detail = f"tentatives predites = {n_hat} | taux estime = {p_hat:.1%} (ligue: {league_avg:.1%})"
 
     # comparison : inversion (1-proba) SURE ici -- meme raison que
     # _compute_team_stat_proba_once (prediction a l'echelle d'UN match pour
@@ -1451,17 +1478,21 @@ def _resolve_weighted_operand(
         team_id = home_team_id if is_home else away_team_id
         opponent_id = away_team_id if is_home else home_team_id
         means, variances = [], []
+        if len(stats) > 1 and any(s in TEAM_PCT_MAKES_ATTEMPTS for s in stats):
+            raise ValueError("un pourcentage ne s'additionne pas a une autre stat.")
         for stat in stats:
-            mean, scale = _team_stat_mean_scale(client, stat, team_id, opponent_id, is_home, as_of_date, season=season)
+            mean_scale = _team_pct_mean_scale if stat in TEAM_PCT_MAKES_ATTEMPTS else _team_stat_mean_scale
+            mean, scale = mean_scale(client, stat, team_id, opponent_id, is_home, as_of_date, season=season)
             means.append(mean)
             variances.append(scale ** 2)
         return sum(means), math.sqrt(sum(variances)), {"team_id": team_id}
 
-    means, variances, player_ids = [], [], []
+    means, variances, player_ids, player_team_ids = [], [], [], []
     for name in players:
         player_id, _ = find_player(client, name)
         player_team_id = _player_current_team_id(client, player_id, as_of_date)
         player_ids.append(player_id)
+        player_team_ids.append(player_team_id)
         if player_team_id not in (home_team_id, away_team_id):
             # Joueur absent des 2 equipes de ce match (26/08/2026,
             # GAPS_OUVERTS.md, gap not_in_match COMPARISON/COMBO) -- sa
@@ -1484,7 +1515,7 @@ def _resolve_weighted_operand(
             means.append(mean)
             scales.append(scale)
         variances.append(_player_sum_variance(client, player_id, stats, scales, as_of_date))
-    return sum(means), math.sqrt(sum(variances)), {"player_ids": player_ids}
+    return sum(means), math.sqrt(sum(variances)), {"player_ids": player_ids, "player_team_ids": player_team_ids}
 
 
 def _resolve_comparison_operand(
@@ -1503,6 +1534,28 @@ def _resolve_comparison_operand(
     return _resolve_weighted_operand(
         client, "PLAYER", operand["joueurs"], None, [operand["stat"]], home_team_id, away_team_id, as_of_date, season,
     )
+
+
+# Le joueur fait partie du total de son equipe : quand il marque plus, elle aussi.
+# Correlation observee match par match (nba.db, 5 saisons, joueurs pesant au moins
+# 10 % de la stat de leur equipe, ecarts a leur moyenne de saison).
+_PLAYER_TEAM_CORRELATION = {"pts": 0.24, "reb": 0.30, "ast": 0.33, "fg3m": 0.36, "stl": 0.35, "blk": 0.41}
+_DEFAULT_PLAYER_TEAM_CORRELATION = 0.30
+
+
+def _difference_min_scale(left: dict, right: dict) -> float:
+    """MIN_SCALE vise les stats comptees : sur un pourcentage (0 a 1), il ecraserait tout."""
+    return 1e-4 if left["stat"] in TEAM_PCT_MAKES_ATTEMPTS and right["stat"] in TEAM_PCT_MAKES_ATTEMPTS else MIN_SCALE
+
+
+def _player_team_correlation(left: dict, right: dict, meta_l: dict, meta_r: dict) -> float:
+    """Correlation entre un joueur et SA propre equipe sur la meme stat, 0 sinon."""
+    if {left["kind"], right["kind"]} != {"PLAYER", "TEAM"} or left["stat"] != right["stat"]:
+        return 0.0
+    player_meta, team_meta = (meta_l, meta_r) if left["kind"] == "PLAYER" else (meta_r, meta_l)
+    if set(player_meta.get("player_team_ids") or []) != {team_meta["team_id"]}:
+        return 0.0
+    return _PLAYER_TEAM_CORRELATION.get(left["stat"], _DEFAULT_PLAYER_TEAM_CORRELATION)
 
 
 def _compute_comparison_proba_once(
@@ -1530,13 +1583,15 @@ def _compute_comparison_proba_once(
 
     if relation == "GT":
         diff_mean = mean_l - multiplier * mean_r
-        diff_scale = max(math.sqrt(scale_l ** 2 + (multiplier * scale_r) ** 2), MIN_SCALE)
+        rho = _player_team_correlation(left, right, meta_l, meta_r)
+        variance = scale_l ** 2 + (multiplier * scale_r) ** 2 - 2 * rho * multiplier * scale_l * scale_r
+        diff_scale = max(math.sqrt(max(variance, 0.0)), _difference_min_scale(left, right))
         proba = 1 - norm.cdf(0, loc=diff_mean, scale=diff_scale)
     elif relation == "DIFF_LT":
         if threshold is None:
             raise ValueError("threshold obligatoire pour la relation DIFF_LT.")
         diff_mean = mean_l - mean_r
-        diff_scale = max(math.sqrt(scale_l ** 2 + scale_r ** 2), MIN_SCALE)
+        diff_scale = max(math.sqrt(scale_l ** 2 + scale_r ** 2), _difference_min_scale(left, right))
         proba = float(norm.cdf(threshold, loc=diff_mean, scale=diff_scale) - norm.cdf(-threshold, loc=diff_mean, scale=diff_scale))
     else:  # "OR"
         if threshold is None:
@@ -1654,7 +1709,8 @@ def _condition_proba(
             is_home = condition["equipe"] == "domicile"
             team_id = home_team_id if is_home else away_team_id
             opponent_id = away_team_id if is_home else home_team_id
-            result = _compute_team_stat_proba_once(
+            compute = _compute_team_pct_proba_once if stat in TEAM_PCT_MAKES_ATTEMPTS else _compute_team_stat_proba_once
+            result = compute(
                 client, stat, team_id, opponent_id, is_home, seuil, comparison, as_of_date, season=season,
             )
             return result["proba"], {"kind": "TEAM", "team_id": team_id, "stats": stats}

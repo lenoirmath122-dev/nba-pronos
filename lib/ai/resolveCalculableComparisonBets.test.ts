@@ -159,6 +159,18 @@ describe("resolveCalculableComparisonBets — relation GT", () => {
 
     expect(summary.resolved).toEqual([{ betId: "bet2", outcome: "LOST" }]);
   });
+
+  it("« au moins 1,4 fois » : l'égalité pile gagne ; « plus de 1,4 fois » : elle perd", async () => {
+    const sides = [{ kind: "PLAYER", player_ids: [201], stat: "pts" }, { kind: "PLAYER", player_ids: [202], stat: "pts" }] as const;
+    seed("bets", [
+      betRow({ id: "incl", structured_duel: { ...duel(sides[0], sides[1], "GT", 1.4), inclusive: true } }),
+      betRow({ id: "strict", structured_duel: duel(sides[0], sides[1], "GT", 1.4) }),
+    ]); // 28 = 1,4 * 20.
+
+    const summary = await resolveCalculableComparisonBets();
+
+    expect(summary.resolved).toEqual([{ betId: "incl", outcome: "WON" }, { betId: "strict", outcome: "LOST" }]);
+  });
 });
 
 describe("resolveCalculableComparisonBets — relation DIFF_LT", () => {

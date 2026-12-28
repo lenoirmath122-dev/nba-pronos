@@ -4,7 +4,7 @@ import { recomputeBet } from "@/lib/scoring/recompute";
 import { STAT_LABELS_FR, type StatCode } from "./statCodes";
 import { COMBO_WIN_STAT, COMBO_MARGIN_STAT, COMBO_STARTER_STAT, COMBO_QUARTERS_WON_STAT, periodOfComboWinStat } from "./teamStatCodes";
 import { computePeriodTeamOutcome, type MatchPeriodRow } from "./resolvePeriodBets";
-import { type ResolveBetsSummary, type BoxScoreRow, type SupabaseServiceClient, rowStatValue, computeOutcome, resolveNbaGameId, resolveNbaTeamId, isBoxScoreSynced, formatActualStatReason } from "./resolveBetsShared";
+import { type ResolveBetsSummary, type BoxScoreRow, type SupabaseServiceClient, rowStatValue, teamRowsValue, computeOutcome, resolveNbaGameId, resolveNbaTeamId, isBoxScoreSynced, formatActualStatReason } from "./resolveBetsShared";
 
 type ComboConditionRow = {
   kind: "PLAYER" | "TEAM";
@@ -197,14 +197,17 @@ async function resolveComboConditionSatisfied(
       .eq("game_id", gameId)
       .eq("team_id", nbaTeamId);
     if (!rows || rows.length === 0) return { satisfied: null };
-    for (const r of rows as Record<string, unknown>[]) {
-      for (const s of condition.stats) total += rowStatValue(s, r);
+    for (const s of condition.stats) {
+      const value = teamRowsValue(s, rows as Record<string, unknown>[]);
+      if (value === null) return { satisfied: null };
+      total += value;
     }
   }
   if (condition.threshold === null) return { satisfied: null };
+  const isPct = ["ft", "fg", "fg3"].includes(condition.stats[0]);
   return {
     satisfied: condition.comparison === "UNDER" ? total < condition.threshold : total > condition.threshold,
-    note: `${subject} ${total} ${statsLabel(condition.stats)}.`,
+    note: `${subject} ${isPct ? Number((total * 100).toFixed(1)) : total} ${statsLabel(condition.stats)}.`,
   };
 }
 

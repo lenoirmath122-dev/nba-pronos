@@ -6,7 +6,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { STAT_CODES, STAT_LABELS_FR, NO_THRESHOLD_STATS } from "./statCodes";
 import { PERIOD_CODES, PERIOD_LABELS_FR, PERIOD_OUTCOME_KINDS, PERIOD_OUTCOME_LABELS_FR, NO_THRESHOLD_PERIOD_OUTCOMES } from "./periodStatCodes";
 import type { KnownRosters } from "./roster";
-import { recordAnthropicUsage } from "./usageTracking";
+import { recordAnthropicUsage, STRUCTURE_MAX_TOKENS } from "./usageTracking";
 import { applyInclusiveThreshold, INCLUSIVE_DESCRIPTION, thresholdWording } from "./inclusiveThreshold";
 
 // Chantier "pari période" (24/08/2026, GAPS_OUVERTS.md) -- schéma SÉPARÉ de
@@ -149,6 +149,9 @@ function buildStaticSystemText(): string {
     "passant ; un pourcentage des points totaux d'un JOUEUR (pas d'une équipe) sur une période (ex. \"Wembanyama " +
     "marque plus de 40% de ses points totaux au 4e quart-temps\") -- non géré, différent d'un seuil simple sur " +
     "une stat ; un total cumulé sur plusieurs matchs d'une série ; une formulation trop vague ou hors-terrain ; " +
+    "\"MENER à chaque quart-temps\" / \"être devant à la fin de chaque quart-temps\" (score CUMULÉ à la fin de Q1, Q2, Q3 et du " +
+    "match) -- différent de GAGNER chaque quart-temps (marquer plus dans chacun = QUARTERS_WON_COUNT, threshold=4) : " +
+    "calculable=false et mixed_combo=false ; " +
     "un pari COMPOSÉ mélangeant un seuil de stat ET un résultat de période (ex. \"Les Knicks tirent à plus de " +
     "32% à 3 points ET remportent les 4 quarts-temps\") -- ne structure JAMAIS seulement une moitié de ce genre " +
     "de pari : calculable=false ET mixed_combo=true (un autre service prend le relais). Même chose pour un " +
@@ -214,7 +217,7 @@ export async function structurePeriodBet(
   try {
     const response = await client.messages.parse({
       model,
-      max_tokens: 2048,
+      max_tokens: STRUCTURE_MAX_TOKENS,
       system: [
         { type: "text", text: buildStaticSystemText(), cache_control: { type: "ephemeral" } },
         // Omis si vide : l\'API refuse un bloc texte vide (voir systemBlocks.ts).

@@ -113,3 +113,20 @@ describe("routeBetDescription — GENERAL par défaut", () => {
     expect(routeBetDescription("Jaylen Brown marque plus de 25 points.")).toBe("GENERAL");
   });
 });
+
+describe("routeBetDescription — faux « OU » et « quart des points » (28/12/2026)", () => {
+  it.each([
+    ["Murray réalise 6 passes ou plus et Green 5 passes ou plus", "GENERAL"],
+    ["Lamelo réalise 5 passes ou plus, Hartenstein réalise 3 passes ou plus, Shai marque 20 points ou plus et Stirtz réalise moins de 15 de points/rebonds/passes", "GENERAL"],
+    ["Tatum marque 10 points ou moins et Brown 20 points ou +", "GENERAL"],
+    ["Tatum réalise un triple-double avec au moins 40 points et au moins 20 rebonds ou passes", "COMBO_NESTED_OR"],
+    ["Tatum marque 30 points ou plus et prend 10 rebonds ou 10 passes", "COMBO_NESTED_OR"],
+    ["Tatum marque au moins 1 quart des points de son équipe", "GENERAL"],
+    ["Doncic marque au moins un tiers des points de son équipe", "GENERAL"],
+    ["Boston marque plus de 40 points au 1er quart", "PERIOD"],
+    ["Boston marque 1 quart de ses points au 3e quart-temps", "PERIOD"],
+    ["Les Lakers mènent à chaque quart temps", "PERIOD"],
+  ])("%s → %s", (description, expected) => {
+    expect(routeBetDescription(description)).toBe(expected);
+  });
+});
