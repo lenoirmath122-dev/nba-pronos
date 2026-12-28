@@ -38,6 +38,8 @@ export type SimpleResult =
   | { success: true; message: string }
   | { success: false; error: string; updatedAt?: string };
 
+/** Requêtes gardées pour les synchros de la journée (une vingtaine par jour). */
+const LOAD_MIN_REMAINING = 25;
 /** Jours relus au plus avant un lancement. */
 const DAYS_PER_CHECK = 14;
 /** Âge maximal de la relecture des horaires au moment du lancement. */
@@ -187,7 +189,7 @@ export async function loadCalendar(input: {
 
   let loaded;
   try {
-    loaded = await loadDays(days, await calendarFetcher(), CRON_MIN_REMAINING);
+    loaded = await loadDays(days, await calendarFetcher({ reuse: !input.refresh }), LOAD_MIN_REMAINING);
   } catch (error) {
     return { success: false, error: toClientError("loadCalendar", { message: String(error) }) };
   }

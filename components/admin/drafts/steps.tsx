@@ -32,6 +32,7 @@ export type StepProps = {
   busy: boolean;
   /** Enregistre puis charge ces jours du calendrier (7 au plus par clic). */
   loadCalendar: (days: string[], refresh?: boolean) => void;
+  feedback: { error: boolean; text: string } | null;
 };
 
 const DRAW_LABEL: Record<DrawMode, string> = {
@@ -301,7 +302,7 @@ function TeamSelect({
 }
 
 /** Semaine par semaine : on charge et on coche. */
-export function MatchesStep({ draftId, payload, update, context, busy, loadCalendar }: StepProps) {
+export function MatchesStep({ draftId, payload, update, context, busy, loadCalendar, feedback }: StepProps) {
   const [filter, setFilter] = useState<string | null>(null);
   const offDays = new Set(payload.calendar.offDays);
   const used = new Set(context.usedRefs);
@@ -378,6 +379,8 @@ export function MatchesStep({ draftId, payload, update, context, busy, loadCalen
             Proposer les matchs
           </button>
         </div>
+        {/* Rappelé ici : le message du bas de page est hors de l'écran. */}
+        {feedback && <p className={feedback.error ? styles.error : styles.success}>{feedback.text}</p>}
         {proposalBlocker && (
           <p className={styles.hint} role="status">
             {proposalBlocker}
