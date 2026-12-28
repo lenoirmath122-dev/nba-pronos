@@ -32,6 +32,8 @@ export type StatsPredictResult = {
    *  encore (pas redéployé) -- traité comme "pas d'identifiant fiable",
    *  jamais une erreur bloquante. */
   playerId: number | null;
+  /** Sens réellement calculé par le service ; absent s'il ne le renvoie pas. */
+  comparison?: "OVER" | "UNDER";
 };
 
 async function callPredict(body: Record<string, unknown>): Promise<StatsPredictResult | null> {
@@ -55,6 +57,7 @@ async function callPredict(body: Record<string, unknown>): Promise<StatsPredictR
       label: data.label,
       detail: data.detail,
       playerId: typeof data.joueur_id === "number" ? data.joueur_id : null,
+      ...(data.comparison === "OVER" || data.comparison === "UNDER" ? { comparison: data.comparison } : {}),
     };
   } catch {
     return null;
@@ -62,10 +65,14 @@ async function callPredict(body: Record<string, unknown>): Promise<StatsPredictR
 }
 
 /**
- * Résout la proba d'un pari OVER ou UNDER. Le service ne sait calculer que
- * P(stat > seuil) -- pour UNDER, approximation 1 - P(stat > seuil) (ignore
- * P(stat == seuil) pile sur le seuil, écart mineur assumé pour ce 1er jet,
- * cf. seuils de palier provisoires décidés le 21/08/2026).
+ * Résout la proba d'un pari joueur OVER ou UNDER. `match` donne au service
+ * l'adversaire, le lieu et la chance que le joueur joue (absent = perdu, dans
+ * les deux sens).
+ *
+ * « Moins de N » n'est pas le complément de « plus de N » (N pile ne gagne
+ * aucun des deux) : le service calcule lui-même le sens demandé et le renvoie
+ * dans `comparison`. Sans cet écho (service plus ancien), on garde l'ancienne
+ * inversion.
  */
 export async function predictOverUnder(
   playerName: string,
@@ -73,16 +80,22 @@ export async function predictOverUnder(
   threshold: number | null,
   comparison: "OVER" | "UNDER" | null, // null pour dd/td (NO_THRESHOLD_STATS) -- pas de sens OVER/UNDER, ignoré ci-dessous
   asOfDate?: string, // jour NBA du match : seuls les matchs antérieurs comptent
+  match?: { homeTeamName: string; awayTeamName: string },
 ): Promise<StatsPredictResult | null> {
   const body: Record<string, unknown> = { joueur: playerName, stat, as_of_date: asOfDate };
+  if (match) {
+    body.equipe_domicile = match.homeTeamName;
+    body.equipe_exterieur = match.awayTeamName;
+  }
   if (!NO_THRESHOLD_STATS.has(stat)) {
     if (threshold === null) return null;
     body.seuil = threshold;
+    if (comparison) body.comparison = comparison;
   }
 
   const result = await callPredict(body);
   if (!result) return null;
-  if (comparison === "UNDER" && !NO_THRESHOLD_STATS.has(stat)) {
+  if (comparison === "UNDER" && !NO_THRESHOLD_STATS.has(stat) && result.comparison !== "UNDER") {
     return { ...result, proba: 1 - result.proba };
   }
   return result;

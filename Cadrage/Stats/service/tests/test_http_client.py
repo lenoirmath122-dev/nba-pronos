@@ -42,3 +42,13 @@ def test_ecriture_jamais_rejouee(monkeypatch):
     with pytest.raises(httpx.RemoteProtocolError):
         app._http_client().post("https://base.test/x", json={})
     assert appels == ["POST"]
+
+
+def test_cle_avec_retour_a_la_ligne_nettoyee(monkeypatch):
+    """La cle enregistree en production finit par \\r\\n : HTTP/1.1 la refusait (500 partout)."""
+    recus = []
+    monkeypatch.setenv("SUPABASE_URL", "https://base.test\r\n")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "cle-factice\r\n")
+    monkeypatch.setattr(app, "create_client", lambda url, key, options: recus.append((url, key)))
+    app.get_supabase_client()
+    assert recus == [("https://base.test", "cle-factice")]

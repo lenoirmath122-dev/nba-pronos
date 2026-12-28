@@ -17,6 +17,7 @@ TEAM = {"kind": "TEAM", "equipe": "domicile", "stat": "pts"}
 
 
 def _operands(monkeypatch, player_team=1):
+    monkeypatch.setattr(sc, "_play_probability", lambda *a: 1.0)
     values = {
         "PLAYER": (25.0, 8.0, {"player_ids": [7], "player_team_ids": [player_team]}),
         "TEAM": (115.0, 12.0, {"team_id": 1}),

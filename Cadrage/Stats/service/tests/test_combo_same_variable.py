@@ -21,7 +21,8 @@ def _stub(monkeypatch):
     def fake_group(client, group, home, away, d, season=None):
         c = group[0]
         p_over = 1 - norm.cdf(c["seuil"], MEAN, SCALE)
-        return (p_over if c["comparison"] == "OVER" else 1 - p_over), []
+        p = p_over if c["comparison"] == "OVER" else 1 - p_over
+        return p, [], [p]
 
     monkeypatch.setattr(sc, "_condition_group_proba", fake_group)
 

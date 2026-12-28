@@ -39,7 +39,9 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-from scipy.stats import betabinom, binom, norm, poisson
+from scipy.stats import betabinom, binom
+
+from lois_stats import STATS_CONTINUES, SURDISPERSION, ecart_type, proba_comptage, proba_normale
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DB_PATH = SCRIPT_DIR.parent / "data" / "nba.db"
@@ -245,18 +247,22 @@ def build_context(conn, player_id: int, opponent_id, is_home: int, rest_days: in
     return context, ecarttypes, recent
 
 
-def run_regression(bundle, context, ecarttypes, raw_col_key, seuil) -> tuple:
+def run_regression(bundle, context, ecarttypes, raw_col_key, seuil, comparison="OVER") -> tuple:
+    """Lois communes au service et au banc d'essai : lois_stats.py."""
+    # Les ecarts-types sont ranges sous "min", la colonne s'appelle "minutes_f".
+    raw_col_key = "min" if raw_col_key == "minutes_f" else raw_col_key
     cols = bundle["feature_cols"]
     X = pd.DataFrame([context])[cols]
     pred_mean = float(bundle["model"].predict(X)[0])
     distribution = bundle["distribution"]
     if distribution == "poisson":
-        proba = 1 - poisson.cdf(seuil, mu=max(pred_mean, 0.01))
-        detail = f"prediction moyenne = {pred_mean:.2f} (Poisson)"
+        proba = proba_comptage(seuil, pred_mean, comparison, SURDISPERSION.get(raw_col_key, 0.0))
+        detail = f"prediction moyenne = {pred_mean:.2f} (comptage)"
     else:
-        ect = ecarttypes.get(raw_col_key)
-        scale = max(ect if pd.notna(ect) else bundle["resid_std"], MIN_SCALE)
-        proba = 1 - norm.cdf(seuil, loc=pred_mean, scale=scale)
+        scale = ecart_type(
+            raw_col_key, pred_mean, ecarttypes.get(raw_col_key), ecarttypes.get(f"{raw_col_key}_20"), bundle["resid_std"], MIN_SCALE,
+        )
+        proba = proba_normale(seuil, pred_mean, scale, comparison, entier=raw_col_key not in STATS_CONTINUES)
         detail = f"prediction moyenne = {pred_mean:.2f} (+/- {scale:.2f}, normale)"
     return float(proba), detail
 

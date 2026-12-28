@@ -283,7 +283,7 @@ async function predict(bet: StoredBet, ctx: RecalcContext): Promise<number | nul
     }
     if (bet.structured_last_basket) return (await predictLastBasket(player, ...match))?.proba ?? null;
     if (!stat) return null;
-    return (await predictOverUnder(player, stat as StatCode, threshold, comparison, ctx.nbaDate))?.proba ?? null;
+    return (await predictOverUnder(player, stat as StatCode, threshold, comparison, ctx.nbaDate, ctx))?.proba ?? null;
   }
   // Joueur nommé sans identifiant : il ne joue pour aucune des deux équipes.
   if (bet.structured_player_name) return "KEEP";
