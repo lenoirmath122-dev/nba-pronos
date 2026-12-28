@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { NewsPost } from "@/lib/newsPosts";
+import { NewsPostBody } from "./NewsPostBody";
 import styles from "./NewsPostCard.module.css";
 
 // Info publiée par l'admin sur l'Actualité. Texte rendu en nœud React (jamais
@@ -17,7 +18,7 @@ export function NewsPostCard({ post }: { post: NewsPost }) {
         <time dateTime={post.createdAt}>{dayLabel(post.createdAt)}</time>
       </p>
       <h2 className={styles.title}>{post.title}</h2>
-      <p className={styles.body}>{post.body}</p>
+      <NewsPostBody text={post.body} />
       {post.url && (
         <Link href={post.url} className={styles.link}>
           Voir
