@@ -8,10 +8,15 @@ type SupabaseServerClient = Awaited<ReturnType<typeof getServerClient>>;
 
 export type WeekTheme = {
   weekEndDate: string;
+  /** Sans nom saisi : les équipes (« Spurs · Lakers »). */
   name: string;
   question: string;
   teams: { abbreviation: string; nickname: string }[];
 };
+
+function teamsLabel(teams: WeekTheme["teams"]): string {
+  return teams.map((team) => team.nickname).join(" · ");
+}
 
 /** Semaine PUBLIÉE en cours de la compétition, ou null. Lecture tolérante comme
  *  readWeeklyRankingFlag : table absente (migration pas appliquée) ou toute
@@ -44,15 +49,11 @@ export async function readWeekTheme(
     if (abbreviations.length === 0) return null;
     const { data: rows } = await supabase.from("teams").select("abbreviation, name").in("abbreviation", abbreviations);
     const names = new Map((rows ?? []).map((t: { abbreviation: string; name: string }) => [t.abbreviation, t.name]));
-    return {
-      weekEndDate,
-      name: data.name,
-      question: data.question,
-      teams: abbreviations.map((abbreviation) => {
-        const name = names.get(abbreviation);
-        return { abbreviation, nickname: name ? teamNickname(name) : abbreviation };
-      }),
-    };
+    const teams = abbreviations.map((abbreviation) => {
+      const name = names.get(abbreviation);
+      return { abbreviation, nickname: name ? teamNickname(name) : abbreviation };
+    });
+    return { weekEndDate, name: data.name || teamsLabel(teams), question: data.question, teams };
   } catch {
     return null;
   }

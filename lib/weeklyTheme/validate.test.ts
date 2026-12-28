@@ -18,8 +18,11 @@ describe("checkThemeInput", () => {
     expect(error({ weekEndDate: "n'importe quoi" })).toHaveProperty("error");
   });
 
-  it("refuse les textes vides ou trop longs, et les équipes incorrectes", () => {
-    expect(error({ name: "  " })).toHaveProperty("error");
+  it("accepte une semaine réduite à ses équipes", () => {
+    expect(checkThemeInput({ ...ok, name: " ", question: "" }, NOW)).toMatchObject({ value: { name: "", question: "" } });
+  });
+
+  it("refuse les textes trop longs, et les équipes incorrectes", () => {
     expect(error({ name: "x".repeat(41) })).toHaveProperty("error");
     expect(error({ question: "x".repeat(91) })).toHaveProperty("error");
     expect(error({ teams: [] })).toHaveProperty("error");

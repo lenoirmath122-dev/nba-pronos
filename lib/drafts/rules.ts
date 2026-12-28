@@ -278,11 +278,11 @@ export function missingItems(input: {
 
   const ranges = draftWeekRanges({ ...payload, calendar });
   const inRange = new Set(ranges.map((r) => r.weekEndDate));
-  const complete = payload.weeks.filter((w) => w.name.trim() && w.question.trim() && w.teams.length > 0);
-  const ignored = payload.weeks.filter((w) => (w.name || w.question || w.teams.length > 0) && !complete.includes(w));
+  const complete = payload.weeks.filter((w) => w.teams.length > 0);
+  const ignored = payload.weeks.filter((w) => (w.name || w.question) && w.teams.length === 0);
   if (ignored.length > 0) {
     warnings.push(
-      `${plural(ignored.length, "semaine sans habillage complet (nom, question, équipe), non créée", "semaines sans habillage complet (nom, question, équipe), non créées")}.`,
+      `${plural(ignored.length, "semaine sans équipe, non créée", "semaines sans équipe, non créées")}.`,
     );
   }
   if (type === "DAILY_MATCH" || payload.weeks.length > 0) {
