@@ -8,6 +8,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  /* Dégage l'en-tête compact collé en haut quand on replie le texte. */
+  scroll-margin-top: 72px;
 }
 
 .pinned {
@@ -47,6 +49,27 @@
   overflow-wrap: anywhere;
 }
 
+.collapsed {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  overflow: hidden;
+}
+
+.more {
+  align-self: flex-start;
+  min-height: var(--tap-target-min);
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-accent-rest);
+  cursor: pointer;
+}
+
 .link {
   align-self: flex-start;
   display: flex;
@@ -57,6 +80,7 @@
   color: var(--color-accent-rest);
 }
 
+.more:focus-visible,
 .link:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
