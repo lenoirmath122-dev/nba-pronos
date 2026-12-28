@@ -306,7 +306,8 @@ Figement `runWeeklyFreeze` (`lib/weekly/freezeWeek.ts`) dans `/api/recaps` ou
 par le bouton « Figer la semaine » de `/admin/competitions`, idempotent (RPC
 `freeze_weekly_ranking`) → `weekly_rankings` + `weekly_champions` (UPDATE
 interdit par trigger). Snapshot du lundi manquant = rattrapage avec le suivant ;
-première semaine d'une compétition non figée. Avec `weekly_ranking` actif : le
+première semaine, même entamée en cours de route, figée en partant de 0 (sauf si
+aucun point marqué). Avec `weekly_ranking` actif : le
 lundi reçoit le récap journalier, le récap hebdo part à la main (« Envoyer le
 récap hebdo » / « M'envoyer un essai », `lib/weekly/sendWeeklyRecap.ts`,
 dédoublonné par `recap_log`), la carte « Ta semaine » de l'Accueil est masquée.

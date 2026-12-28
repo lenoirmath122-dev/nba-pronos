@@ -37,6 +37,7 @@ describe("resolveWeekBounds", () => {
     earliestOnOrAfterEnd: "2026-10-26",
     previousFreezeEndDate: "2026-10-19",
     latestOnOrBeforeStart: "2026-10-19",
+    anySnapshotDuringWeek: true,
   };
 
   it("cas nominal", () => {
@@ -46,6 +47,7 @@ describe("resolveWeekBounds", () => {
       end: "2026-10-26",
       endLate: false,
       baselineLate: false,
+      fromZero: false,
     });
   });
 
@@ -82,11 +84,27 @@ describe("resolveWeekBounds", () => {
     });
   });
 
-  it("première semaine : aucune référence", () => {
-    expect(resolveWeekBounds({ ...base, previousFreezeEndDate: null, latestOnOrBeforeStart: null })).toEqual({
-      ok: false,
-      reason: "première semaine (pas de snapshot de référence)",
+  const first = { ...base, previousFreezeEndDate: null, latestOnOrBeforeStart: null };
+
+  it("première semaine, entamée en cours de route : tout le monde part de 0", () => {
+    expect(resolveWeekBounds(first)).toEqual({
+      ok: true,
+      start: "2026-10-19",
+      end: "2026-10-26",
+      endLate: false,
+      baselineLate: false,
+      fromZero: true,
     });
+  });
+
+  it("première semaine d'une seule nuit : le snapshot du lundi suffit", () => {
+    expect(resolveWeekBounds({ ...first, anySnapshotDuringWeek: false })).toMatchObject({ ok: true, fromZero: true });
+  });
+
+  it("semaine close avant le lancement : jamais figée", () => {
+    expect(
+      resolveWeekBounds({ ...first, anySnapshotDuringWeek: false, earliestOnOrAfterEnd: "2026-10-30" }),
+    ).toEqual({ ok: false, reason: "première semaine : aucun point marqué avant ce lundi" });
   });
 
   it("refuse un départ qui n'est pas antérieur à la fin", () => {
