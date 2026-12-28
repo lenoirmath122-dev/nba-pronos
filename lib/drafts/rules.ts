@@ -2,7 +2,7 @@ import { checkAnnouncements } from "@/lib/announcements/content";
 import { plural } from "@/lib/labels/plural";
 import { daysBetween, makeRng } from "@/lib/dailyMatch/draw";
 import { addDays } from "@/lib/recaps/period";
-import { journalWeekEndDate } from "@/lib/weeklyTheme/week";
+import { journalWeekEndDate, weekRangeLabel } from "@/lib/weeklyTheme/week";
 import type { CompetitionType } from "@/lib/competitions/types";
 import type { CalendarGame, DraftPayload, DrawMode, Pick, ScheduleChange } from "./schema";
 
@@ -280,9 +280,19 @@ export function missingItems(input: {
   const inRange = new Set(ranges.map((r) => r.weekEndDate));
   const complete = payload.weeks.filter((w) => w.name.trim() && w.question.trim() && w.teams.length > 0);
   const ignored = payload.weeks.filter((w) => (w.name || w.question || w.teams.length > 0) && !complete.includes(w));
-  if (ignored.length > 0) {
+  // Un nom ou une question saisis seraient perdus au lancement : on bloque. Des
+  // équipes seules restent permises, elles servent au choix des matchs.
+  const unfinished = ignored.filter((w) => w.name.trim() || w.question.trim());
+  if (unfinished.length > 0) {
+    const labels = unfinished.map((w) => {
+      const lacking = [!w.name.trim() && "nom", !w.question.trim() && "question", w.teams.length === 0 && "équipe"].filter(Boolean);
+      return `${weekRangeLabel(w.weekEndDate)} (${lacking.join(", ")})`;
+    });
+    blocking.push(`Semaines à compléter : ${labels.join(" ; ")}.`);
+  }
+  if (ignored.length > unfinished.length) {
     warnings.push(
-      `${plural(ignored.length, "semaine sans habillage complet (nom, question, équipe), non créée", "semaines sans habillage complet (nom, question, équipe), non créées")}.`,
+      `${plural(ignored.length - unfinished.length, "semaine sans habillage complet (nom, question, équipe), non créée", "semaines sans habillage complet (nom, question, équipe), non créées")}.`,
     );
   }
   if (type === "DAILY_MATCH" || payload.weeks.length > 0) {

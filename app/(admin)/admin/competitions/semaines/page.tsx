@@ -7,7 +7,7 @@ import styles from "./page.module.css";
 // Semaines habillées de la compétition en cours : une semaine choisie par
 // ?semaine=YYYY-MM-DD (lundi qui la clôt), la semaine en cours par défaut.
 
-const STATUS_LABEL = { NONE: "vide", DRAFT: "brouillon", PUBLISHED: "publiée" } as const;
+const STATUS_LABEL = { NONE: "vide", TO_COMPLETE: "à compléter", DRAFT: "brouillon", PUBLISHED: "publiée" } as const;
 
 export default async function AdminWeeksPage({ searchParams }: { searchParams: Promise<{ semaine?: string }> }) {
   const { semaine } = await searchParams;
@@ -44,6 +44,12 @@ function Weeks({ data, selected }: { data: Exclude<Awaited<ReturnType<typeof get
           </Link>
         ))}
       </nav>
+      {week.status === "TO_COMPLETE" && (
+        <p className={styles.empty}>
+          Saisie reprise de ton brouillon, pas encore enregistrée ici. Il faut un nom, une question et une équipe, puis
+          « Publier » ou « Enregistrer le brouillon ».
+        </p>
+      )}
       <WeeklyThemeEditor key={week.weekEndDate} week={week} teams={data.teams} />
     </>
   );
