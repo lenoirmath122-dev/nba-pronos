@@ -39,6 +39,7 @@ export const ADMIN_SCREENS: Record<string, { label: string; parent: string }> = 
   "/admin/competitions/semaines": { label: "Semaines", parent: "/admin/competitions" },
   "/admin/missing": { label: "Qui manque à l'appel", parent: "/admin/game" },
   "/admin/players": { label: "Gestion des joueurs", parent: "/admin/community" },
+  "/admin/actualites": { label: "Infos de l'Actualité", parent: "/admin/community" },
   "/admin/notifications": { label: "Notifications", parent: "/admin/community" },
   "/admin/stats": { label: "Statistiques", parent: "/admin/community" },
   "/admin/logs": { label: "Historique des logs", parent: "/admin/system" },
@@ -69,7 +70,7 @@ export const ADMIN_SECTION_SCREENS: Record<AdminSectionSlug, string[]> = {
     "/admin/journal",
     "/admin/missing",
   ],
-  community: ["/admin/players", "/admin/notifications", "/admin/stats"],
+  community: ["/admin/players", "/admin/actualites", "/admin/notifications", "/admin/stats"],
   system: ["/admin/logs", "/admin/sync-logs", "/admin/stats-import", "/admin/security"],
 };
 
