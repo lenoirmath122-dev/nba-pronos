@@ -125,6 +125,7 @@ export function DraftWizard({ draft, context, initialStep }: { draft: Draft; con
     update,
     context,
     busy: isPending,
+    feedback,
     loadCalendar: (days, refresh) =>
       run(async () => {
         // Le serveur ne charge que les jours de la période enregistrée.

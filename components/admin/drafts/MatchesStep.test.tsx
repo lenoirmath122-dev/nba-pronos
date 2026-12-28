@@ -30,6 +30,7 @@ function show(patch: Partial<DraftPayload>) {
       ],
     },
     busy: false,
+    feedback: null,
     loadCalendar: vi.fn(),
   } as unknown as StepProps;
   render(<MatchesStep {...props} />);

@@ -3,7 +3,8 @@ import { invalidateAllCommonData } from "@/lib/cache/commonData";
 import { NextResponse } from "next/server";
 import { isAuthorizedCronRequest } from "@/lib/sync/auth";
 import { getServiceClient } from "@/lib/supabase/service";
-import { getMatchesByDate, normalizeMatchStatus } from "@/lib/nba/client";
+import { fetchAndStoreDay } from "@/lib/nba/calendarStore";
+import { normalizeMatchStatus } from "@/lib/nba/client";
 import { dailyPublishAt, isDailyDayPublished, nyDayToSlot, parisDateKey } from "@/lib/dates/paris";
 import {
   CRON_MIN_REMAINING,
@@ -96,7 +97,7 @@ async function handle(request: Request): Promise<Response> {
     const result = await runDailyDraw(
       {
         supabase,
-        fetchDay: getMatchesByDate,
+        fetchDay: fetchAndStoreDay,
         isScheduled: (description) => {
           const normalized = normalizeMatchStatus(description);
           return normalized.recognized && normalized.status === "SCHEDULED";

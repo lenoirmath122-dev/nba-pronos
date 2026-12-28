@@ -182,7 +182,7 @@ describe("calendrier et horaires", () => {
     const result = await loadDays(["a", "b", "c"], fetchDay, 50);
     expect(fetchDay).toHaveBeenCalledTimes(1);
     expect(Object.keys(result.days)).toEqual(["a"]);
-    expect(result.stopped).toMatch(/Quota/);
+    expect(result.stopped).toMatch(/limité à 100 lectures/);
   });
 
   it("garde les jours chargés avant une panne", async () => {

@@ -353,7 +353,7 @@ export async function loadDays(days: string[], fetchDay: FetchDay, minRemaining:
     if (result.requestsRemaining !== null && result.requestsRemaining < minRemaining && i < days.length - 1) {
       return {
         days: loaded,
-        stopped: `Quota du calendrier presque épuisé (${result.requestsRemaining} requêtes restantes) : chargement arrêté. Reprends demain.`,
+        stopped: `Chargement arrêté : le calendrier NBA est limité à 100 lectures par jour, il en reste ${result.requestsRemaining}, gardées pour les scores. Les jours chargés sont enregistrés, reprends demain matin.`,
       };
     }
   }
