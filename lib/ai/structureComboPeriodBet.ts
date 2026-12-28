@@ -116,7 +116,7 @@ export async function structureComboPeriodBet(
     return {
       ...parsed,
       conditions: parsed.conditions.map((g) => ({
-        or: g.or.map((c) => ({ ...c, threshold: applyInclusiveThreshold(c.threshold, c.comparison, c.inclusive, c.stats) })),
+        or: g.or.map((c) => ({ ...c, threshold: applyInclusiveThreshold(c.threshold, c.comparison, c.inclusive, c.stats, description) })),
       })),
     };
   } catch (err) {

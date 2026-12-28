@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const syncResultsFromNba = vi.fn();
+const finalizeDue = vi.fn();
 const resolveAll = vi.fn();
 const writeSyncLog = vi.fn();
 let authorized = true;
@@ -15,6 +16,7 @@ vi.mock("@/lib/sync/auth", () => ({ isAuthorizedSyncRequest: () => authorized })
 vi.mock("@/lib/sync/logging", () => ({ writeSyncLog: (...args: unknown[]) => writeSyncLog(...args) }));
 vi.mock("@/lib/supabase/service", () => ({ getServiceClient: () => ({}) }));
 vi.mock("@/lib/sync/resultsNba", () => ({ syncResultsFromNba: (p: unknown) => syncResultsFromNba(p) }));
+vi.mock("@/lib/ai/finalizeBetProbas", () => ({ finalizeDueBetProbas: () => finalizeDue() }));
 vi.mock("@/lib/ai/resolveCalculableBets", () => ({ resolveAllCalculableBets: () => resolveAll() }));
 
 vi.mock("@/lib/cache/commonData", async (importActual) => ({
@@ -49,7 +51,7 @@ beforeEach(() => {
   invalidate.mockReset();
   resolveAll.mockReset();
   writeSyncLog.mockReset();
-  syncResultsFromNba.mockResolvedValue({ changed: 0, unchanged: 0, unmapped: 0, skipped: [], finishedNow: [], dryRun: false, dryRunDiffs: [], noActiveCompetition: false });
+  syncResultsFromNba.mockResolvedValue({ changed: 0, unchanged: 0, unmapped: 0, skipped: [], finishedNow: [], startedNow: [], dryRun: false, dryRunDiffs: [], noActiveCompetition: false });
 });
 
 describe("POST /api/sync/results-nba", () => {
@@ -83,12 +85,22 @@ describe("POST /api/sync/results-nba", () => {
   });
 
   it("finishedNow non vide : planifie la résolution des paris via after()", async () => {
-    syncResultsFromNba.mockResolvedValue({ changed: 1, unchanged: 0, unmapped: 0, skipped: [], finishedNow: ["m1"], dryRun: false, dryRunDiffs: [], noActiveCompetition: false });
+    syncResultsFromNba.mockResolvedValue({ changed: 1, unchanged: 0, unmapped: 0, skipped: [], finishedNow: ["m1"], startedNow: [], dryRun: false, dryRunDiffs: [], noActiveCompetition: false });
     const res = await POST(req(JSON.stringify(validBody)));
     expect(res.status).toBe(200);
     expect(afterCallbacks).toHaveLength(1);
     await afterCallbacks[0]();
     expect(resolveAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("startedNow non vide : fige les probas du coup d'envoi, et un échec n'est pas propagé", async () => {
+    syncResultsFromNba.mockResolvedValue({ changed: 1, unchanged: 0, unmapped: 0, skipped: [], finishedNow: [], startedNow: ["m1"], dryRun: false, dryRunDiffs: [], noActiveCompetition: false });
+    finalizeDue.mockRejectedValue(new Error("service en panne"));
+    expect((await POST(req(JSON.stringify(validBody)))).status).toBe(200);
+    expect(afterCallbacks).toHaveLength(1);
+    await expect(afterCallbacks[0]()).resolves.toBeUndefined();
+    expect(finalizeDue).toHaveBeenCalledTimes(1);
+    expect(resolveAll).not.toHaveBeenCalled();
   });
 
   it("502 générique si le writer échoue", async () => {
@@ -99,7 +111,7 @@ describe("POST /api/sync/results-nba", () => {
 
   it("dryRun : le sync_log reprend les champs qui auraient été écrits", async () => {
     syncResultsFromNba.mockResolvedValue({
-      changed: 1, unchanged: 0, unmapped: 0, skipped: [], finishedNow: [], dryRun: true, noActiveCompetition: false,
+      changed: 1, unchanged: 0, unmapped: 0, skipped: [], finishedNow: [], startedNow: [], dryRun: true, noActiveCompetition: false,
       dryRunDiffs: [{ gameId: "0012600001", matchId: "m1", from: "IN_PROGRESS", to: "FINISHED", fields: ["status", "home_score"] }],
     });
     const res = await POST(req(JSON.stringify({ ...validBody, dryRun: true })));
@@ -108,7 +120,7 @@ describe("POST /api/sync/results-nba", () => {
   });
 
   it("invalide matchs et séries quand des matchs ont changé", async () => {
-    syncResultsFromNba.mockResolvedValue({ changed: 1, unchanged: 0, unmapped: 0, skipped: [], finishedNow: [], dryRun: false, dryRunDiffs: [], noActiveCompetition: false });
+    syncResultsFromNba.mockResolvedValue({ changed: 1, unchanged: 0, unmapped: 0, skipped: [], finishedNow: [], startedNow: [], dryRun: false, dryRunDiffs: [], noActiveCompetition: false });
     await POST(req(JSON.stringify(validBody)));
     expect(invalidate).toHaveBeenCalledWith(COMMON_TAGS.matches, COMMON_TAGS.series);
   });
@@ -119,7 +131,7 @@ describe("POST /api/sync/results-nba", () => {
   });
 
   it("n'invalide rien en dryRun (rien n'est écrit)", async () => {
-    syncResultsFromNba.mockResolvedValue({ changed: 2, unchanged: 0, unmapped: 0, skipped: [], finishedNow: [], dryRun: true, dryRunDiffs: [], noActiveCompetition: false });
+    syncResultsFromNba.mockResolvedValue({ changed: 2, unchanged: 0, unmapped: 0, skipped: [], finishedNow: [], startedNow: [], dryRun: true, dryRunDiffs: [], noActiveCompetition: false });
     await POST(req(JSON.stringify(validBody)));
     expect(invalidate).not.toHaveBeenCalled();
   });

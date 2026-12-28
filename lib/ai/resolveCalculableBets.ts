@@ -39,6 +39,7 @@ import { resolveCalculableTechnicalFoulsCountBets } from "./resolveTechnicalFoul
 import { resolveCalculableLastBasketBets } from "./resolveLastBasketBets";
 import { resolveCalculableBlockOnPlayerBets } from "./resolveBlockOnPlayerBets";
 import { resolveCalculableNotInMatchBets } from "./resolveNotInMatchBets";
+import { finalizeDueBetProbas } from "./finalizeBetProbas";
 import type { ResolveBetsSummary } from "./resolveBetsShared";
 
 /** Agrège les 15 resolvers ci-dessus en un seul résumé -- extrait de
@@ -47,6 +48,14 @@ import type { ResolveBetsSummary } from "./resolveBetsShared";
  *  aussi, retirée le 04/10/2026 après la clôture de l'alpha). */
 export async function resolveAllCalculableBets(): Promise<ResolveBetsSummary> {
   try {
+    // Dernière chance de figer la proba du coup d'envoi (service en panne ou passage EN
+    // COURS manqué) : une fois le pari résolu, elle ne bouge plus. Budget court : la
+    // résolution, elle, ne doit jamais attendre ni échouer à cause de ce rattrapage.
+    try {
+      await finalizeDueBetProbas({ budgetMs: 15_000 });
+    } catch (error) {
+      console.error("résolution : rattrapage des probas échoué", error);
+    }
     return await resolveAllCalculableBetsImpl();
   } finally {
     // Paris résolus → points et classement changent (lecture commune en cache).

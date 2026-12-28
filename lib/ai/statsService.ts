@@ -1,4 +1,5 @@
 import "server-only";
+import { nyDateString } from "@/lib/dates/newyork";
 import { NO_THRESHOLD_STATS } from "./statCodes";
 import type { StatCode } from "./statCodes";
 import { TEAM_PERCENTAGE_STATS, type TeamStatCode } from "./teamStatCodes";
@@ -71,8 +72,9 @@ export async function predictOverUnder(
   stat: StatCode,
   threshold: number | null,
   comparison: "OVER" | "UNDER" | null, // null pour dd/td (NO_THRESHOLD_STATS) -- pas de sens OVER/UNDER, ignoré ci-dessous
+  asOfDate?: string, // jour NBA du match : seuls les matchs antérieurs comptent
 ): Promise<StatsPredictResult | null> {
-  const body: Record<string, unknown> = { joueur: playerName, stat };
+  const body: Record<string, unknown> = { joueur: playerName, stat, as_of_date: asOfDate };
   if (!NO_THRESHOLD_STATS.has(stat)) {
     if (threshold === null) return null;
     body.seuil = threshold;
@@ -108,6 +110,7 @@ export async function predictSeriesStat(
   homeCourtTeamName: string,
   otherTeamName: string,
   playerTeamName: string,
+  asOfDate: string = nyDateString(new Date()),
 ): Promise<StatsPredictResult | null> {
   const url = process.env.STATS_SERVICE_URL;
   if (!url) return null;
@@ -119,7 +122,7 @@ export async function predictSeriesStat(
     equipe_domicile_serie: homeCourtTeamName,
     equipe_exterieur_serie: otherTeamName,
     equipe_joueur: playerTeamName,
-    as_of_date: new Date().toISOString().slice(0, 10),
+    as_of_date: asOfDate,
   };
   if (!NO_THRESHOLD_STATS.has(stat)) {
     if (threshold === null) return null;

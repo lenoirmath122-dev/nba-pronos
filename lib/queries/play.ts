@@ -1,3 +1,4 @@
+import { isProbaProvisional, probaCalculatedAt } from "@/lib/bets/probaStatus";
 import { getServerClient } from "@/lib/supabase/server";
 import { hiddenSeriesIds } from "@/lib/queries/dailyVisibility";
 import { getActiveCompetition, getCompetitionRows, getLiveScoreRows, getUpcomingMatches } from "@/lib/cache/commonData";
@@ -157,6 +158,10 @@ export type PlayAssociatedBet = {
   isCalculable: boolean;
   calculatedProba: number | null;
   suggestedDifficulty: BetDifficulty | null;
+  /** « 31/12 19:02 » : dernier calcul de la proba (null si inconnu). */
+  probaCalculatedAt: string | null;
+  /** Proba, difficulté et points encore susceptibles de bouger au coup d'envoi. */
+  isProbaProvisional: boolean;
   /** Points en jeu selon le barème de la compétition (Match du jour : ×0,6). */
   pointsAtStake: number | null;
   /** VALIDATED, deadline ouverte et aucune modification déjà consommée sur
@@ -305,6 +310,10 @@ type BetSourceRow = {
   is_calculable: boolean | null;
   calculated_proba: number | null;
   suggested_difficulty: BetDifficulty | null;
+  validated_by_admin_id: string | null;
+  difficulty_fixed_by_admin: boolean;
+  initial_proba_at: string | null;
+  final_proba_at: string | null;
   /** Lu seulement par la requête Résultats (stats réelles des paris combo). */
   structured_combo?: ComboForStatLines | null;
 };
@@ -365,6 +374,8 @@ function toPlayAssociatedBet(
     isCalculable: b.is_calculable ?? false,
     calculatedProba: b.calculated_proba,
     suggestedDifficulty: b.suggested_difficulty,
+    probaCalculatedAt: probaCalculatedAt(b),
+    isProbaProvisional: isProbaProvisional(b),
     // Difficulté validée seulement : la valeur proposée n'est plus choisie par
     // le joueur (valeur neutre), l'afficher promettrait des points faux.
     pointsAtStake: b.validated_difficulty !== null ? (betDifficultyPoints(competitionType)[b.validated_difficulty] ?? null) : null,
@@ -506,7 +517,7 @@ async function fetchUpcomingWindow(
       ? supabase
           .from("bets")
           .select(
-            "id, user_id, match_id, series_id, scope, status, description, proposed_category, validated_category, proposed_difficulty, validated_difficulty, is_admin_corrected, refusal_reason, resolution_reason, points_awarded, is_calculable, calculated_proba, suggested_difficulty"
+            "id, user_id, match_id, series_id, scope, status, description, proposed_category, validated_category, proposed_difficulty, validated_difficulty, is_admin_corrected, refusal_reason, resolution_reason, points_awarded, is_calculable, calculated_proba, suggested_difficulty, validated_by_admin_id, difficulty_fixed_by_admin, initial_proba_at, final_proba_at"
           )
           .eq("user_id", userId)
           .eq("competition_id", competition.id)
@@ -978,7 +989,7 @@ async function fetchLockedRows(
     supabase
       .from("bets")
       .select(
-        "id, user_id, match_id, series_id, scope, status, description, proposed_category, validated_category, proposed_difficulty, validated_difficulty, is_admin_corrected, refusal_reason, resolution_reason, points_awarded, is_calculable, calculated_proba, suggested_difficulty, structured_combo"
+        "id, user_id, match_id, series_id, scope, status, description, proposed_category, validated_category, proposed_difficulty, validated_difficulty, is_admin_corrected, refusal_reason, resolution_reason, points_awarded, is_calculable, calculated_proba, suggested_difficulty, validated_by_admin_id, difficulty_fixed_by_admin, initial_proba_at, final_proba_at, structured_combo"
       )
       .eq("competition_id", competition.id)
       .eq("scope", "MATCH")

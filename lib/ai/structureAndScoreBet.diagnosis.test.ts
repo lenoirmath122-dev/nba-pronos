@@ -239,7 +239,7 @@ describe("% de réussite d'équipe (teamPctBet.ts)", () => {
     await structureAndScoreBet("b1", "Celtic à 32% de réussite à 3pts", "s1", "MATCH", "m1");
     expect(structureBet).not.toHaveBeenCalled();
     expect(predictTeamStat).toHaveBeenCalledWith(
-      "fg3", "Celtics", "Knicks", false, expect.closeTo(0.32, 5), "OVER", "2026-10-20",
+      "fg3", "Celtics", "Knicks", false, expect.closeTo(0.32, 5), "OVER", "2026-10-19",
     );
     expect(lastCall()).toMatchObject({ p_is_calculable: true, p_stat: "fg3", p_structured_team_id: "t2", p_calculated_proba: 0.59 });
   });

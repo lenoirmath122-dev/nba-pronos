@@ -8,6 +8,7 @@ import { syncResults } from "@/lib/sync/results";
 import { resolveReferenceDate } from "@/lib/sync/devDateOverride";
 import { HighlightlyApiError } from "@/lib/nba/client";
 import { toClientError } from "@/lib/actions/errors";
+import { finalizeDueBetProbas } from "@/lib/ai/finalizeBetProbas";
 import { resolveAllCalculableBets } from "@/lib/ai/resolveCalculableBets";
 
 // SPEC_TECHNIQUE_SYNCHRO_V0.1 §6 : 30-60 min en fenêtre de match en
@@ -52,6 +53,16 @@ async function handle(request: Request): Promise<Response> {
       summary,
       requestsRemaining: result.requestsRemaining,
     });
+    // Coup d'envoi : voir la même étape dans sync/results-nba.
+    if (result.startedNow.length > 0) {
+      after(async () => {
+        try {
+          await finalizeDueBetProbas();
+        } catch (error) {
+          console.error("sync/results : recalcul du coup d'envoi échoué", error);
+        }
+      });
+    }
     // Un match vient de passer FINISHED : on résout tout de suite les paris
     // calculables (ceux qui lisent les box scores restent ignorés tant que
     // l'import de la VM n'est pas passé, voir resolveNbaGameId).

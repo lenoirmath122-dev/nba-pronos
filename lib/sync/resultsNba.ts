@@ -23,6 +23,8 @@ export type SyncResultsNbaResult = {
   unmapped: number;
   skipped: SkippedNbaGame[];
   finishedNow: string[];
+  /** Matchs passés EN COURS à ce passage : fige les probas de leurs paris. */
+  startedNow: string[];
   dryRun: boolean;
   dryRunDiffs: DryRunDiff[];
   noActiveCompetition: boolean;
@@ -47,6 +49,7 @@ export async function syncResultsFromNba(payload: NbaLivePayload): Promise<SyncR
     unmapped: 0,
     skipped: [],
     finishedNow: [],
+    startedNow: [],
     dryRun,
     dryRunDiffs: [],
     noActiveCompetition: false,
@@ -202,6 +205,7 @@ export async function syncResultsFromNba(payload: NbaLivePayload): Promise<SyncR
       case "changed":
         result.changed++;
         if (applied.finishedNow) result.finishedNow.push(row.id);
+        if (applied.startedNow) result.startedNow.push(row.id);
         break;
       case "regression":
         result.skipped.push({ gameId: game.gameId, reason: `régression de statut refusée (${row.status} -> ${next.status})` });

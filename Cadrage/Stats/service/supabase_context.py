@@ -2151,61 +2151,21 @@ def _compute_series_stat_proba_once(
     }
 
 
-# Tolerance de comparaison entre 2 calculs, en points de proba absolus.
-# Recalibree le 23/08/2026 (1e-6 -> 1e-2) : un vrai cas reel (Doncic/Lakers/
-# Rockets) a montre un bruit "normal" de l'ordre de 0.001-0.002 (~0.1-0.2
-# point) d'un essai a l'autre -- 1000x plus large que le 1e-9/1e-12 observe
-# sur le SEUL cas teste au moment du 1er calibrage (Tatum/Boston/Lakers, cf.
-# CONSISTENCY_CHECK_NOTE), qui n'etait donc pas representatif. 1e-2 (1 point
-# de proba) reste nettement en dessous du vrai bug deja observe (~0.014,
-# 1.4 point sur p_a_wins_series) tout en tolerant ce bruit normal.
-_CONSISTENCY_TOLERANCE = 1e-2
+CONSISTENCY_CHECK_NOTE = """Cause trouvee le 28/12/2026 : l'instabilite observee depuis le 23/08/2026
+(memes entrees, probas differentes) ne venait ni des modeles ni de scikit-learn, mais des LECTURES. Une
+lecture paginee sans ordre total laisse PostgreSQL servir chaque page dans un ordre different : des lignes
+comptees deux fois, d'autres jamais lues, donc des moyennes d'equipe fausses. Mesure sur le meme match (total de
+points, seuil 220) : ancien code 5 valeurs differentes en 12 calculs (0,677 a 0,752) ; avec fetch_all_rows(key=...)
+50 calculs sur 50 a 0,747. Joueur, superlatif, equipe, banc et serie : 6 sur 6 identiques.
 
-CONSISTENCY_CHECK_NOTE = """Instabilite reelle et rare trouvee en testant le 23/08/2026 (~1 fois sur
-10-15 appels) : sur des entrees IDENTIQUES, _compute_series_stat_proba_once() peut renvoyer 2 resultats
-differents (ex. p_a_wins_series = 0.7940 au lieu de 0.7799, ecart bien au-dela du bruit flottant normal).
-Isole par elimination (feature equipe seules stables sur 10/10 ; compute_home_win_proba() seul stable
-sur 8/8 ; compute_proba() joueur seul stable sur 8/8 ; SEULE la combinaison complete des 2 -- home_win.joblib
-ET le modele joueur charges/utilises dans le meme process -- montre l'instabilite). Forcer n_jobs=1 sur les
-modeles n'a PAS elimine le probleme (hypothese "race du pool joblib" ecartee). Cause exacte non trouvee avec
-un effort raisonnable (probablement une interaction bas niveau scikit-learn/BLAS entre 2 modeles differents
-dans le meme process -- pas verifiable sans le vrai conteneur Linux Cloud Run).
-
-MISE A JOUR 23/08/2026 (piece (a), compute_total_points_proba()) : l'hypothese "seulement quand on
-combine 2 modeles differents" ci-dessus etait INCOMPLETE -- la meme instabilite (memes entrees, valeurs
-differentes) reproduite avec UN SEUL modele (total_points.joblib), ~1 fois sur 3-15 appels egalement.
-Diagnostic affine : le VECTEUR DE FEATURES est bit-identique entre 2 appels (verifie), la prediction brute
-du modele ne varie qu'a la 13e decimale (bruit flottant normal, negligeable) -- pourtant la proba finale
-(apres passage dans norm.cdf) peut differer de ~0.007 (0.7 point) entre 2 appels. Cause exacte TOUJOURS pas
-identifiee. PAS un bug introduit par ce chantier : la meme architecture (modeles .joblib, RandomForest,
-n_jobs=-1 fige a l'entrainement) sert deja en production pour les paris MATCH -- la mitigation ci-dessous
-est desormais appliquee a TOUT calcul passant par un modele .joblib, pas seulement compute_series_stat_proba()."""
+Le double calcul (2 a 3 essais compares a 0,01 pres) est donc retire : il doublait le temps de reponse et pouvait
+laisser passer une valeur fausse deux fois de suite. La protection est maintenant a la source : fetch_all_rows()
+impose un ordre total et refuse une lecture qui contient un doublon."""
 
 
-def _compute_with_consistency_check(compute_once, proba_key: str = "proba") -> dict:
-    """Generalise le patron construit pour compute_series_stat_proba() (pieces
-    d puis a, cf. CONSISTENCY_CHECK_NOTE ci-dessus) : appelle compute_once()
-    (sans argument, un thunk -- typiquement une lambda fermee sur les vrais
-    arguments) jusqu'a 3 fois et ne renvoie un resultat QUE si au moins 2 des
-    essais s'accordent sur result[proba_key] (a _CONSISTENCY_TOLERANCE pres).
-    Mieux vaut un appel plus lent (et parfois 3 aller-retours Supabase au lieu
-    de 1) qu'une probabilite silencieusement fausse utilisee pour auto-valider
-    un vrai pari."""
-    results = [compute_once(), compute_once()]
-    if abs(results[0][proba_key] - results[1][proba_key]) <= _CONSISTENCY_TOLERANCE:
-        return results[0]
-
-    results.append(compute_once())
-    for i in range(3):
-        for j in range(i + 1, 3):
-            if abs(results[i][proba_key] - results[j][proba_key]) <= _CONSISTENCY_TOLERANCE:
-                return results[i]
-
-    raise ValueError(
-        "Calcul instable : 3 essais avec les memes entrees ont donne 3 probabilites differentes "
-        f"({[r[proba_key] for r in results]}) -- refuse de renvoyer un resultat non fiable. "
-        "Voir supabase_context.CONSISTENCY_CHECK_NOTE."
-    )
+def _compute_with_consistency_check(compute_once) -> dict:
+    """Un seul calcul depuis le 28/12/2026 -- voir CONSISTENCY_CHECK_NOTE."""
+    return compute_once()
 
 
 def compute_series_stat_proba(*args, **kwargs) -> dict:

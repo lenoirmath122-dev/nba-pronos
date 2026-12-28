@@ -1,3 +1,4 @@
+import { isProbaProvisional, probaCalculatedAt } from "@/lib/bets/probaStatus";
 import { personalBetsEnabled } from "@/lib/competitions/personalBets";
 import { getServerClient } from "@/lib/supabase/server";
 import { sortRoundsByTree } from "@/lib/bracket/treeOrder";
@@ -187,6 +188,10 @@ type OwnSeriesBetRow = {
   is_calculable: boolean | null;
   calculated_proba: number | null;
   suggested_difficulty: BetDifficulty | null;
+  validated_by_admin_id: string | null;
+  difficulty_fixed_by_admin: boolean;
+  initial_proba_at: string | null;
+  final_proba_at: string | null;
 };
 
 export async function getBracket(leagueId?: string | null): Promise<BracketData> {
@@ -247,7 +252,8 @@ export async function getBracket(leagueId?: string | null): Promise<BracketData>
           .select(
             "id, series_id, status, description, proposed_category, validated_category, proposed_difficulty, " +
               "validated_difficulty, is_admin_corrected, refusal_reason, resolution_reason, points_awarded, " +
-              "is_calculable, calculated_proba, suggested_difficulty"
+              "is_calculable, calculated_proba, suggested_difficulty, validated_by_admin_id, difficulty_fixed_by_admin, " +
+              "initial_proba_at, final_proba_at"
           )
           .eq("user_id", user.id)
           .eq("competition_id", competition.id)
@@ -435,6 +441,8 @@ export async function getBracket(leagueId?: string | null): Promise<BracketData>
             isCalculable: activeBet.is_calculable ?? false,
             calculatedProba: activeBet.calculated_proba,
             suggestedDifficulty: activeBet.suggested_difficulty,
+            probaCalculatedAt: probaCalculatedAt(activeBet),
+            isProbaProvisional: isProbaProvisional(activeBet),
           };
           return bet;
         })(),

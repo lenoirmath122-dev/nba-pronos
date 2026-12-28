@@ -7,7 +7,7 @@ import { STAT_CODES, STAT_LABELS_FR, NO_THRESHOLD_STATS } from "./statCodes";
 import { PERIOD_CODES, PERIOD_LABELS_FR, PERIOD_OUTCOME_KINDS, PERIOD_OUTCOME_LABELS_FR, NO_THRESHOLD_PERIOD_OUTCOMES } from "./periodStatCodes";
 import type { KnownRosters } from "./roster";
 import { recordAnthropicUsage } from "./usageTracking";
-import { applyInclusiveThreshold, INCLUSIVE_DESCRIPTION } from "./inclusiveThreshold";
+import { applyInclusiveThreshold, INCLUSIVE_DESCRIPTION, thresholdWording } from "./inclusiveThreshold";
 
 // Chantier "pari période" (24/08/2026, GAPS_OUVERTS.md) -- schéma SÉPARÉ de
 // structureBet.ts, pas un 7e bet_subject dans le schéma existant. Découvert
@@ -84,7 +84,7 @@ const PeriodBetStructurationSchema = z.object({
       exact_count: z
         .boolean()
         .nullable()
-        .describe("QUARTERS_WON_COUNT uniquement : true si \"exactement N\" quarts-temps, sinon null (seuil normal via threshold/comparison, \"au moins N\")."),
+        .describe("QUARTERS_WON_COUNT uniquement : true seulement si \"exactement N\", \"uniquement N\", \"seulement N\" ou \"N sur 4\" quarts-temps, sinon null (seuil normal via threshold/comparison, \"au moins N\")."),
       threshold: z.number().nullable().describe("null pour QUARTER_WINNER/HALF_WINNER (probabilité directe). Négatif possible pour TEAM_MARGIN (équipe menée)."),
       comparison: z
         .enum(["OVER", "UNDER"])
@@ -226,9 +226,13 @@ export async function structurePeriodBet(
     await recordAnthropicUsage("structurePeriodBet", model, response.usage);
     const parsed = response.parsed_output;
     if (!parsed?.period_bet) return parsed;
-    const pb = parsed.period_bet;
+    const raw = parsed.period_bet;
+    // « gagne 3 quarts-temps » = 3 ou plus ; exactement 3 seulement si le texte le dit.
+    const notExact =
+      raw.exact_count === true && raw.threshold !== null && thresholdWording(description, raw.threshold) === "BARE";
+    const pb = notExact ? { ...raw, exact_count: null, comparison: "OVER" as const, inclusive: true } : raw;
     const stats = pb.player_stat ? [pb.player_stat] : pb.outcome_kind === "POINT_SHARE_PCT" ? ["fg"] : [];
-    return { ...parsed, period_bet: { ...pb, threshold: applyInclusiveThreshold(pb.threshold, pb.comparison, pb.inclusive, stats) } };
+    return { ...parsed, period_bet: { ...pb, threshold: applyInclusiveThreshold(pb.threshold, pb.comparison, pb.inclusive, stats, description) } };
   } catch (err) {
     console.error("structurePeriodBet : appel IA en échec", err);
     return null;

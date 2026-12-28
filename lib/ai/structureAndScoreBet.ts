@@ -1,3 +1,4 @@
+import { nyDateString } from "@/lib/dates/newyork";
 import "server-only";
 import { getServerClient } from "@/lib/supabase/server";
 import { structureBet } from "./structureBet";
@@ -74,7 +75,7 @@ import { buildCalculabilityDiagnosis, type AiTrace, type NotCalculableReason } f
  *  series.team1_id/team2_id -- null si pas encore connus (série pas
  *  déterminée), structureBet() se rabat alors sur l'ancien comportement
  *  sans vérification d'équipe. */
-async function resolveMatchTeamNames(
+export async function resolveMatchTeamNames(
   supabase: Awaited<ReturnType<typeof getServerClient>>,
   seriesId: string,
   matchId: string | null = null,
@@ -315,7 +316,7 @@ export function routeBetDescription(description: string): BetRoutingDecision {
  *  piece (d)). null si ce match n'existe pas encore en base (serie pas
  *  encore programmee) -- le pari serie reste alors non-calculable, meme
  *  repli que le reste de ce fichier. */
-async function resolveSeriesHomeCourtTeam(
+export async function resolveSeriesHomeCourtTeam(
   supabase: Awaited<ReturnType<typeof getServerClient>>,
   seriesId: string,
 ): Promise<{ homeTeamName: string; awayTeamName: string } | null> {
@@ -342,11 +343,11 @@ async function resolveSeriesHomeCourtTeam(
  *  un pari serie -- un match precis a une vraie date connue). Distinct de
  *  resolveMatchTeamNames() (team1/team2 de la SERIE, ordre arbitraire, sert
  *  seulement au contexte du prompt IA pour verifier un JOUEUR). */
-async function resolveMatchTeams(
+export async function resolveMatchTeams(
   supabase: Awaited<ReturnType<typeof getServerClient>>,
   matchId: string,
 ): Promise<
-  { homeTeamId: string; awayTeamId: string; homeTeamName: string; awayTeamName: string; scheduledAt: string } | null
+  { homeTeamId: string; awayTeamId: string; homeTeamName: string; awayTeamName: string; nbaDate: string } | null
 > {
   const { data: match } = await supabase
     .from("matches")
@@ -365,7 +366,8 @@ async function resolveMatchTeams(
         awayTeamId: match.away_team_id,
         homeTeamName,
         awayTeamName,
-        scheduledAt: match.scheduled_at,
+        // Jour NBA (New York), pas UTC : un match a 1 h UTC est date de la veille dans les stats.
+        nbaDate: nyDateString(new Date(match.scheduled_at)),
       }
     : null;
 }
@@ -542,7 +544,7 @@ export async function structureAndScoreBet(
       await markNotCalculable("MATCH_CONTEXT_MISSING", structuration);
       return;
     }
-    const asOfDate = matchTeams.scheduledAt.slice(0, 10);
+    const asOfDate = matchTeams.nbaDate;
 
     // Forme JOUEUR : player rempli -- même garde comparison/threshold que
     // bet_subject=PLAYER classique (dd/td exceptés via NO_THRESHOLD_STATS).
@@ -725,7 +727,7 @@ export async function structureAndScoreBet(
       await markNotCalculable("MATCH_CONTEXT_MISSING", structuration);
       return;
     }
-    const asOfDate = matchTeams.scheduledAt.slice(0, 10);
+    const asOfDate = matchTeams.nbaDate;
 
     const teamName = rosterSplitBet.team === "team1" ? teamNames?.[0] : teamNames?.[1];
     if (!teamName || (teamName !== matchTeams.homeTeamName && teamName !== matchTeams.awayTeamName)) {
@@ -801,7 +803,7 @@ export async function structureAndScoreBet(
       await markNotCalculable("MATCH_CONTEXT_MISSING", structuration);
       return;
     }
-    const asOfDate = matchTeams.scheduledAt.slice(0, 10);
+    const asOfDate = matchTeams.nbaDate;
 
     const stat = rosterCountBet.stat as StatCode;
     if (!NO_THRESHOLD_STATS.has(stat) && (rosterCountBet.stat_threshold === null || !rosterCountBet.stat_comparison)) {
@@ -902,7 +904,7 @@ export async function structureAndScoreBet(
       await markNotCalculable("MATCH_CONTEXT_MISSING", structuration);
       return;
     }
-    const asOfDate = matchTeams.scheduledAt.slice(0, 10);
+    const asOfDate = matchTeams.nbaDate;
 
     const prediction = await predictSuperlative(
       superlativeBet.player,
@@ -968,7 +970,7 @@ export async function structureAndScoreBet(
       await markNotCalculable("MATCH_CONTEXT_MISSING", structuration);
       return;
     }
-    const asOfDate = matchTeams.scheduledAt.slice(0, 10);
+    const asOfDate = matchTeams.nbaDate;
 
     let resolvedScope: "MATCH" | "domicile" | "exterieur";
     let teamId: string | null = null;
@@ -1041,7 +1043,7 @@ export async function structureAndScoreBet(
       await markNotCalculable("MATCH_CONTEXT_MISSING", structuration);
       return;
     }
-    const asOfDate = matchTeams.scheduledAt.slice(0, 10);
+    const asOfDate = matchTeams.nbaDate;
 
     const prediction = await predictLastBasket(structuration.player, matchTeams.homeTeamName, matchTeams.awayTeamName, asOfDate);
     if (!prediction) {
@@ -1102,7 +1104,7 @@ export async function structureAndScoreBet(
       await markNotCalculable("MATCH_CONTEXT_MISSING", structuration);
       return;
     }
-    const asOfDate = matchTeams.scheduledAt.slice(0, 10);
+    const asOfDate = matchTeams.nbaDate;
 
     const prediction = await predictBlockOnPlayer(
       structuration.blocker,
@@ -1230,7 +1232,7 @@ export async function structureAndScoreBet(
     rawThresholds: { threshold: number | null; comparison: "OVER" | "UNDER" }[][],
     matchTeams: NonNullable<Awaited<ReturnType<typeof resolveMatchTeams>>>,
   ): Promise<void> {
-    const prediction = await predictCombo(groups, matchTeams.homeTeamName, matchTeams.awayTeamName, matchTeams.scheduledAt.slice(0, 10));
+    const prediction = await predictCombo(groups, matchTeams.homeTeamName, matchTeams.awayTeamName, matchTeams.nbaDate);
     if (!prediction || prediction.groupsMeta.length !== groups.length) {
       await markNotCalculable("STATS_NO_PREDICTION");
       return;
@@ -1460,7 +1462,7 @@ export async function structureAndScoreBet(
       // as_of_date = date RÉELLE du match visé (pas "aujourd'hui" comme pour
       // un pari série) -- un match précis a une vraie date connue, plus
       // fidèle pour le calcul de repos/contexte équipe.
-      const asOfDate = matchTeams.scheduledAt.slice(0, 10);
+      const asOfDate = matchTeams.nbaDate;
       const prediction =
         matchTotal.stat === "went_to_ot"
           ? await predictOvertime(matchTeams.homeTeamName, matchTeams.awayTeamName, asOfDate)
@@ -1562,7 +1564,7 @@ export async function structureAndScoreBet(
         isHome,
         teamStat.threshold,
         teamStat.comparison,
-        matchTeams.scheduledAt.slice(0, 10),
+        matchTeams.nbaDate,
       );
       if (!prediction) {
         await markNotCalculable("STATS_NO_PREDICTION", structuration);
@@ -1667,7 +1669,7 @@ export async function structureAndScoreBet(
         relationThreshold,
         matchTeams.homeTeamName,
         matchTeams.awayTeamName,
-        matchTeams.scheduledAt.slice(0, 10),
+        matchTeams.nbaDate,
       );
       if (!prediction) {
         await markNotCalculable("STATS_NO_PREDICTION", structuration);
@@ -1853,7 +1855,13 @@ export async function structureAndScoreBet(
         );
       }
     } else {
-      prediction = await predictOverUnder(player.name, stat, player.threshold, player.comparison);
+      prediction = await predictOverUnder(
+        player.name,
+        stat,
+        player.threshold,
+        player.comparison,
+        (matchId && (await resolveMatchTeams(supabase, matchId))?.nbaDate) || undefined,
+      );
     }
     if (!prediction) {
       await markNotCalculable(seriesReason, structuration);
