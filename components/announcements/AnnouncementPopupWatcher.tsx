@@ -73,7 +73,7 @@ export function AnnouncementPopupWatcher() {
       // Déjà sur l'écran visé, ou bracket déjà montré par la visite guidée.
       (result.bracket && (pathnameRef.current?.startsWith(BRACKET_PATH) || isTourBracketSeen())) ||
       isNbaCupPopupHidden({
-        disabled: false,
+        disabled: read("local", keys.never) === "1",
         snoozedUntil: read("local", keys.snooze),
         closedThisSession: read("session", keys.closed) === "1",
         nowMs: Date.now(),
@@ -98,11 +98,12 @@ export function AnnouncementPopupWatcher() {
   }, [pending]);
 
   const close = useCallback(
-    (mode: "session" | "tomorrow") => {
+    (mode: "session" | "tomorrow" | "never") => {
       if (pending) {
         const keys = announcementKeys(pending);
         write("session", keys.closed, "1");
         if (mode === "tomorrow") write("local", keys.snooze, String(nextParisMidnightMs(Date.now())));
+        if (mode === "never") write("local", keys.never, "1");
       }
       setPending(null);
       setProviderOpen(false);
@@ -124,6 +125,7 @@ export function AnnouncementPopupWatcher() {
         countdown={remainingMs === null ? undefined : formatTimeLeft(remainingMs)}
         onFollow={() => close("session")}
         onLater={() => close("tomorrow")}
+        onNever={() => close("never")}
       />
     </ModalDialog>
   );
