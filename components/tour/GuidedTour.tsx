@@ -39,6 +39,7 @@ import {
 import { DemoLeagueRow } from "./DemoLeagueRow";
 import { DemoMatchCard } from "./DemoMatchCard";
 import { DemoResultRow } from "./DemoResultRow";
+import { GuestWelcome } from "./GuestWelcome";
 import { alignInScroller, MATCH_SCROLLER_SELECTOR } from "@/components/play/matchScroller";
 import styles from "./GuidedTour.module.css";
 
@@ -282,6 +283,22 @@ export function GuidedTour({ steps, isGuest, maxBetPoints, marksBracketSeen = fa
 
   const step = index === null ? undefined : steps[index];
   if (index === null || !step || !tourStepMatchesRoute(step, pathname)) return null;
+
+  // Visiteur qui n'a encore rien commencé : l'accueil lui laisse le choix. Une
+  // fois une étape mémorisée (« Découvrir le jeu », « Revoir le guide »), le
+  // guide prend la suite.
+  if (isGuest && parseTourProgress(raw ?? null).status === "new") {
+    if (paused) return null;
+    return createPortal(
+      <div className={styles.root}>
+        <GuestWelcome
+          onDiscover={() => writeTourProgress({ status: "in-progress", stepId: stepIds[0] })}
+          onSkip={skip}
+        />
+      </div>,
+      document.body
+    );
+  }
 
   // Le match générique reste monté d'une étape démo à l'autre (et pendant les
   // étapes intermédiaires de la même page) pour garder le vainqueur choisi.
