@@ -29,3 +29,19 @@ export function weekRangeLabel(weekEndDate: string): string {
 export function journalWeekEndDate(recapDate: string): string {
   return addDays(recapDate, (8 - isoWeekday(recapDate)) % 7);
 }
+
+/** Nuits (jour NY, ordre chronologique) qui ouvrent une nouvelle semaine dans
+ *  une liste de matchs -> lundi qui clôt cette semaine. La semaine en cours,
+ *  déjà annoncée par le bandeau, n'en fait pas partie. */
+export function weekStarts(nightKeys: string[], nowMs: number = Date.now()): Map<string, string> {
+  const starts = new Map<string, string>();
+  let previous = currentWeekEndDate(nowMs);
+  for (const key of nightKeys) {
+    const week = journalWeekEndDate(addDays(key, 1)); // la nuit de dimanche à lundi clôt sa semaine
+    if (week > previous) {
+      starts.set(key, week);
+      previous = week;
+    }
+  }
+  return starts;
+}

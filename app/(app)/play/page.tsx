@@ -1,5 +1,6 @@
 import { ShowcaseProvider } from "@/components/badges/ShowcaseProvider";
 import { getRowShowcases } from "@/lib/queries/badges";
+import { Fragment } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { HOME_TITLE, pageMetadata } from "@/lib/seo";
@@ -8,7 +9,9 @@ import { EmptyState } from "@/components/home/EmptyState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { WeekBanner } from "@/components/play/WeekBanner";
 import { themeColors } from "@/lib/weeklyTheme/colors";
-import { getCurrentWeekTheme } from "@/lib/weeklyTheme/read";
+import { getCurrentWeekTheme, readWeekTheme } from "@/lib/weeklyTheme/read";
+import { weekStarts } from "@/lib/weeklyTheme/week";
+import { WeekSeparator, type WeekStart } from "@/components/play/WeekSeparator";
 import { PlayTabs } from "@/components/play/PlayTabs";
 import { BracketEntry } from "@/components/play/BracketEntry";
 import { RuleHelpButton } from "@/components/regles/RuleHelpButton";
@@ -72,7 +75,17 @@ export default async function PlayUpcomingPage({ searchParams }: { searchParams?
     );
   }
 
-  const week = await getCurrentWeekTheme(data.competitionId);
+  const nights = [...data.days, ...data.daysBeyondWindow].map((day) => day.key);
+  // Semaines à venir : seulement en Match du jour, seule compétition découpée ainsi.
+  const starts = data.competitionType === "DAILY_MATCH" ? [...weekStarts(nights)] : [];
+  const [week, ...weeks] = await Promise.all([
+    getCurrentWeekTheme(data.competitionId),
+    ...starts.map(async ([key, weekEndDate]): Promise<[string, WeekStart]> => [
+      key,
+      { weekEndDate, theme: await readWeekTheme(supabase, data.competitionId, weekEndDate) },
+    ]),
+  ]);
+  const weekByNight = Object.fromEntries(weeks);
   const maxBetPoints = maxBetPointsFor(data.competitionType);
   const otherUserIds = new Set<string>();
   for (const match of [...data.days, ...data.daysBeyondWindow].flatMap((day) => day.matches)) {
@@ -134,10 +147,15 @@ export default async function PlayUpcomingPage({ searchParams }: { searchParams?
           <ValidateAllBanner readyMatches={readyMatches} />
 
           {data.days.map((day) => (
-            <MatchDayGroup key={day.key} day={day} maxBetPoints={maxBetPoints} />
+            <Fragment key={day.key}>
+              {weekByNight[day.key] && <WeekSeparator {...weekByNight[day.key]} />}
+              <MatchDayGroup day={day} maxBetPoints={maxBetPoints} />
+            </Fragment>
           ))}
 
-          {hasBeyondWindow && <BeyondWindowSection days={data.daysBeyondWindow} maxBetPoints={maxBetPoints} />}
+          {hasBeyondWindow && (
+            <BeyondWindowSection days={data.daysBeyondWindow} maxBetPoints={maxBetPoints} weekByNight={weekByNight} />
+          )}
         </>
       )}
 
