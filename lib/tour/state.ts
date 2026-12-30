@@ -6,6 +6,8 @@
 // mémorise l'id plutôt que le numéro : les étapes conditionnelles (NBA Cup,
 // ligues) décalent les numéros d'un joueur à l'autre et d'un jour à l'autre.
 
+import { PLAY_TOUR_STEPS } from "./steps";
+
 export const TOUR_STORAGE_KEY = "tour:play:v1";
 
 /** Coupe-circuit e2e (e2e/fixtures.ts), comme les autres popups. */
@@ -127,9 +129,12 @@ export function writeTourProgress(progress: TourProgress): void {
   for (const listener of listeners) listener();
 }
 
-/** Relancer le guide (bouton « Revoir le guide », lot 4). */
+/**
+ * Relancer le guide (bouton « Revoir le guide », lot 4), à sa première étape :
+ * « new » rouvrirait d'abord l'accueil à un visiteur sans compte.
+ */
 export function resetTourProgress(): void {
-  writeTourProgress({ status: "new" });
+  writeTourProgress({ status: "in-progress", stepId: PLAY_TOUR_STEPS[0].id });
 }
 
 /**

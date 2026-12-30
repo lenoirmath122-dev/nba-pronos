@@ -229,17 +229,18 @@ export default async function ConfidentialitePage() {
             enregistrés localement sur votre appareil (jamais transmis à nos serveurs).
           </p>
           <p className={styles.body}>
-            <strong>Avec votre accord</strong> (bouton « Accepter » du bandeau), nous utilisons le pixel de{" "}
+            <strong>Avec votre accord</strong> (case à cocher à l&apos;arrivée depuis une de nos publicités, ou bouton
+            « Accepter » de « Gérer les cookies »), nous utilisons le pixel de{" "}
             <strong>Meta Platforms Ireland</strong> (Facebook, Instagram) pour mesurer l&apos;efficacité de nos
             publicités : il enregistre les pages vues, la création d&apos;un compte et le premier prono. Aucun
             e-mail, pseudo ni mot de passe ne lui est transmis ; Meta reçoit en revanche les informations
             techniques de votre navigateur (adresse IP, type d&apos;appareil) et dépose ses propres cookies
             (_fbp, jusqu&apos;à 90 jours). Pour cette collecte, Meta et Panier Ballon sont responsables
             conjoints ; Meta traite ensuite ces données selon sa propre politique, éventuellement hors de
-            l&apos;Union européenne. Sans accord, ou si vous refusez, rien n&apos;est envoyé à Meta.
+            l&apos;Union européenne. Si vous ne cochez pas la case ou si vous refusez, rien n&apos;est envoyé à Meta.
           </p>
           <p className={styles.body}>
-            Votre choix est gardé 6 mois, puis redemandé. Vous pouvez le changer ou retirer votre accord à tout
+            Votre choix est gardé 6 mois. Vous pouvez le changer ou retirer votre accord à tout
             moment : <ConsentSettingsLink className={styles.inlineButton} />.
           </p>
         </section>

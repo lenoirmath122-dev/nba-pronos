@@ -188,12 +188,12 @@ export function OnboardingGuide() {
         onClose={close}
       >
         <p id="onboarding-guide-title" className={styles.title}>
-          {allDone ? "Tout est prêt !" : "Bienvenue sur Panier Ballon"}
+          {allDone ? "Tout est prêt !" : "Ne rate aucun match"}
         </p>
         <p className={styles.lead}>
           {allDone
             ? `Tu seras prévenu avant la fin des pronos${personalBets ? " et des pronos perso" : ""}.`
-            : "Deux réglages à faire une fois pour ne rien rater."}
+            : "Deux réglages à faire une seule fois."}
         </p>
 
         <section className={styles.step} aria-labelledby="onboarding-notif">

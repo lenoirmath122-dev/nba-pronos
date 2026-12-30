@@ -1,28 +1,28 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CONSENT_OPEN_EVENT, readConsent, subscribeConsent, writeConsent } from "@/lib/consent/consent";
+import { CONSENT_OPEN_EVENT, writeConsent } from "@/lib/consent/consent";
 import styles from "./ConsentBanner.module.css";
 
-// Bandeau de consentement (CNIL) : « Accepter » et « Refuser » au même niveau,
-// aucun traceur avant un choix. Réaffiché après 6 mois ou via « Gérer les
-// cookies » (ConsentSettingsLink).
+// Bandeau de consentement (CNIL) : « Accepter » et « Refuser » au même niveau.
+// Ouvert seulement par « Gérer les cookies » (ConsentSettingsLink), jamais tout
+// seul (30/12/2026) : sans accord aucun traceur n'est chargé, et la question
+// est posée aux seuls visiteurs venus d'une publicité, sur l'écran d'accueil
+// (components/tour/GuestWelcome.tsx).
 export function ConsentBanner() {
-  const consent = useSyncExternalStore(subscribeConsent, readConsent, () => "pending" as const);
-  const [reopened, setReopened] = useState(false);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const reopen = () => setReopened(true);
+    const reopen = () => setOpen(true);
     window.addEventListener(CONSENT_OPEN_EVENT, reopen);
     return () => window.removeEventListener(CONSENT_OPEN_EVENT, reopen);
   }, []);
 
-  // Côté serveur ("pending") : rien, pour ne pas flasher chez qui a déjà choisi.
-  if (consent === "pending" || (consent !== null && !reopened)) return null;
+  if (!open) return null;
 
   const choose = (choice: "granted" | "denied") => {
-    setReopened(false);
+    setOpen(false);
     writeConsent(choice);
   };
 

@@ -92,7 +92,7 @@ export default function RootLayout({
             bandeau de consentement. À activer aussi côté dashboard Vercel. Les
             navigateurs admins (cookie pb_internal) ne sont pas comptés. */}
         <VercelAnalytics />
-        {/* Meta Pixel : chargé seulement après « Accepter » sur le bandeau. */}
+        {/* Meta Pixel : chargé seulement après accord (accueil visiteur ou « Gérer les cookies »). */}
         <ConsentBanner />
         <MetaPixel />
       </body>

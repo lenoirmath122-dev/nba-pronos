@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { PLAY_TOUR_STEPS, TOUR_EVENTS, TOUR_TARGETS, visibleTourSteps } from "@/lib/tour/steps";
+import { resetTourProgress } from "@/lib/tour/state";
 import { GuidedTour } from "./GuidedTour";
 
 // Parcours complet du guide, aller et retour, sur de fausses pages : avec et
@@ -172,7 +173,72 @@ describe("GuidedTour : une fenêtre à la fois", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     await act(async () => banner.remove());
     await wait();
+    expect(title()).toBe("Bienvenue sur Panier Ballon");
+  });
+});
+
+describe("GuidedTour : accueil d'un visiteur", () => {
+  const steps = visibleTourSteps(PLAY_TOUR_STEPS, { isGuest: true, hasLeagues: false, bracketAvailable: false });
+  const consent = () => JSON.parse(window.localStorage.getItem("pb_consent") ?? "null")?.v ?? null;
+  async function open(search = "", isGuest = true) {
+    window.history.replaceState(null, "", `/play${search}`);
+    render(
+      <>
+        <FakePage matches leagues={false} cup={false} />
+        <GuidedTour steps={steps} isGuest={isGuest} maxBetPoints={15} />
+      </>
+    );
+    await wait();
+  }
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("« Découvrir le jeu » lance le guide, sans question sur les cookies hors pub", async () => {
+    await open("?fbclid=abc");
+    expect(title()).toBe("Bienvenue sur Panier Ballon");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    await click("Découvrir le jeu");
     expect(title()).toBe("Chaque soir, tes pronos");
+    expect(consent()).toBeNull();
+  });
+
+  it("« Voir les matchs » ferme, et l'accueil ne revient pas", async () => {
+    await open();
+    await click("Voir les matchs");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(window.localStorage.getItem("tour:play:v1")).toBe("skipped");
+  });
+
+  it("« Revoir le guide » ne repasse pas par l'accueil", async () => {
+    window.localStorage.setItem("tour:play:v1", "skipped");
+    await open();
+    act(() => resetTourProgress());
+    await wait();
+    expect(title()).toBe("Chaque soir, tes pronos");
+  });
+
+  it("joueur connecté : pas d'accueil", async () => {
+    await open("", false);
+    expect(title()).toBe("Chaque soir, tes pronos");
+  });
+
+  it.each([
+    [false, "denied"],
+    [true, "granted"],
+  ])("venu d'une pub, case décochée au départ, cochée %s : %s", async (check, expected) => {
+    await open("?utm_source=instagram&utm_medium=paid");
+    const box = screen.getByRole<HTMLInputElement>("checkbox");
+    expect(box.checked).toBe(false);
+    expect(consent()).toBeNull();
+    if (check) fireEvent.click(box);
+    expect(consent()).toBeNull();
+    await click("Voir les matchs");
+    expect(consent()).toBe(expected);
+  });
+
+  it("venu d'une pub, choix déjà fait : pas de nouvelle question", async () => {
+    window.localStorage.setItem("pb_consent", JSON.stringify({ v: "denied", at: Date.now() }));
+    await open("?utm_medium=paid");
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });
 
