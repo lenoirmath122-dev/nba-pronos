@@ -38,6 +38,13 @@ describe("applyLensRank", () => {
     expect(applyLensRank(BY_BRACKET, "bracket").map((r) => r.rank)).toEqual([1, 2, 2, 4]);
   });
 
+  it("joueur pas encore classé : laissé tel quel, sans compter dans les rangs", () => {
+    const waiting = { ...row("zoe", 5, 0, 0, 0), rankTrend: null, notRanked: true };
+    const ranked = applyLensRank([...BY_BRACKET, waiting], "bracket");
+    expect(ranked.at(-1)).toBe(waiting);
+    expect(ranked.slice(0, 4).map((r) => r.rank)).toEqual([1, 2, 2, 4]);
+  });
+
   it("ordre croissant : le meilleur reste 1er", () => {
     const asc = [...BY_BRACKET].reverse();
     expect(applyLensRank(asc, "bracket").map((r) => r.rank)).toEqual([4, 2, 2, 1]);

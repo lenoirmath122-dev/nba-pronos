@@ -4,6 +4,7 @@ import { getActiveCompetition, getUserScoreRows } from "@/lib/cache/commonData";
 import { assignRanks } from "@/lib/scoring/ranking";
 import { resolveLeagueScope } from "@/lib/queries/leagues";
 import { parisDateKey } from "@/lib/dates/paris";
+import { getCarryOverUserIds } from "@/lib/leaderboard/carryOver";
 import { sortByValueThenRank } from "@/lib/leaderboard/sort";
 
 // Lecture de l'écran Classement (composants serveur uniquement),
@@ -68,6 +69,9 @@ export type LeaderboardRow = {
   // stats.ts) — comparer un rang de ligue au rang général d'hier n'aurait
   // aucun sens, donc pas affiché du tout dans ce cas plutôt que trompeur.
   rankTrend: RankTrend | null;
+  /** Joueur de la compétition précédente qui n'a pas encore marqué dans
+   *  celle-ci : affiché en fin de liste, sans rang (lib/leaderboard/carryOver.ts). */
+  notRanked?: boolean;
 };
 
 export type LeaderboardData = {
@@ -188,7 +192,14 @@ export async function getLeaderboard(
     ? allScoreRows.filter((row) => scopeUserIds!.has(row.user_id))
     : allScoreRows;
 
-  if (scoreRows.length === 0) {
+  const carryOverIds = await getCarryOverUserIds(
+    supabase,
+    competition.id,
+    scoreRows.map((row) => row.user_id),
+    scopeUserIds
+  );
+
+  if (scoreRows.length === 0 && carryOverIds.length === 0) {
     return {
       competitionId: competition.id,
       competitionName: competition.name,
@@ -218,7 +229,7 @@ export async function getLeaderboard(
         .maybeSingle<{ snapshot_date: string }>();
 
   const [{ data: profiles }, { data: forms }, { data: betsRows }, lastSnapshotDateResult] = await Promise.all([
-    supabase.from("users").select("id, pseudo, status, avatar_url, favorite_team_id").in("id", userIds),
+    supabase.from("users").select("id, pseudo, status, avatar_url, favorite_team_id").in("id", [...userIds, ...carryOverIds]),
     supabase
       .from("user_recent_form")
       .select("user_id, recent_form_points")
@@ -318,6 +329,35 @@ export async function getLeaderboard(
   // le sens du tri.
   const sortedRows = sortByValueThenRank(rows, SORT_ACCESSOR[sortKey], sortDirection);
 
+  // Toujours en fin de liste, quel que soit le tri. Comptes désactivés exclus.
+  const carryOverRows: LeaderboardRow[] = carryOverIds
+    .flatMap((userId) => {
+      const profile = profileById.get(userId);
+      if (!profile || profile.isInactive) return [];
+      return [
+        {
+          userId,
+          ...profile,
+          rank: rows.length + 1,
+          totalPoints: 0,
+          matchesPoints: 0,
+          bracketPoints: 0,
+          betsPoints: 0,
+          bonusPoints: 0,
+          formPoints: 0,
+          exactMarginsCount: 0,
+          betsAttempted: 0,
+          betsWon: 0,
+          betsAvgDifficulty: null,
+          adminCorrectionsCount: 0,
+          isCurrentUser: userId === user?.id,
+          rankTrend: null,
+          notRanked: true,
+        },
+      ];
+    })
+    .sort((a, b) => a.pseudo.localeCompare(b.pseudo, "fr"));
+
   const currentUserRow = user ? (rows.find((row) => row.userId === user.id) ?? null) : null;
 
   return {
@@ -325,7 +365,7 @@ export async function getLeaderboard(
     competitionName: competition.name,
     sortKey,
     sortDirection,
-    rows: sortedRows,
+    rows: [...sortedRows, ...carryOverRows],
     currentUserRank: currentUserRow?.rank ?? null,
     rankedCount: rows.length,
     scopeLeagueId,

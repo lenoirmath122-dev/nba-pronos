@@ -61,6 +61,9 @@ function query(table: string) {
 vi.mock("@/lib/supabase/server", () => ({ getServerClient: vi.fn() }));
 vi.mock("@/lib/queries/teams", () => ({ getAllTeams: async () => [] }));
 
+const carryOver = vi.hoisted(() => ({ ids: [] as string[] }));
+vi.mock("@/lib/leaderboard/carryOver", () => ({ getCarryOverUserIds: async () => carryOver.ids }));
+
 import { getWeeklyLeaderboard } from "./weeklyLeaderboard";
 
 const client = { from: (table: string) => query(table) } as never;
@@ -99,6 +102,7 @@ beforeEach(() => {
   league = { data: null, error: null };
   members = [];
   failing = new Set();
+  carryOver.ids = [];
 });
 
 describe("getWeeklyLeaderboard", () => {
@@ -116,6 +120,22 @@ describe("getWeeklyLeaderboard", () => {
     ]);
     expect(data.currentUserRank).toBe(1);
     expect(data.rankedCount).toBe(3);
+  });
+
+  it("ajoute à la suite les joueurs de la compétition précédente, sans rang ni compte désactivé", async () => {
+    carryOver.ids = ["zoe", "ancien", "parti"];
+    profiles.push(
+      { id: "zoe", pseudo: "Zoé", status: "ACTIVE" },
+      { id: "ancien", pseudo: "Ancien", status: "ACTIVE" },
+      { id: "parti", pseudo: "Parti", status: "DISABLED" },
+    );
+    const data = await getWeeklyLeaderboard(client, options({ userId: "zoe" }));
+    expect(data.rows.slice(3).map((r) => [r.userId, r.points, r.notRanked])).toEqual([
+      ["ancien", 0, true],
+      ["zoe", 0, true],
+    ]);
+    expect(data.rankedCount).toBe(3);
+    expect(data.currentUserRank).toBeNull();
   });
 
   it("marque le joueur courant et son pseudo", async () => {
