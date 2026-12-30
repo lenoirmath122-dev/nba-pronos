@@ -34,7 +34,8 @@
 }
 
 .primary,
-.secondary {
+.secondary,
+.tertiary {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -58,4 +59,11 @@
   border: 1px solid var(--color-border-strong);
   background: transparent;
   color: var(--color-text-primary);
+}
+
+.tertiary {
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  text-decoration: underline;
 }

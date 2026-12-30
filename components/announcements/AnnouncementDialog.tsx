@@ -13,6 +13,7 @@ export function AnnouncementCard({
   countdown,
   onFollow,
   onLater,
+  onNever,
 }: {
   title: string;
   body: string;
@@ -22,6 +23,7 @@ export function AnnouncementCard({
   countdown?: string;
   onFollow?: () => void;
   onLater?: () => void;
+  onNever?: () => void;
 }) {
   return (
     <div className={styles.card}>
@@ -46,6 +48,13 @@ export function AnnouncementCard({
           </button>
         ) : (
           <span className={styles.secondary}>Me rappeler plus tard</span>
+        )}
+        {onNever ? (
+          <button type="button" className={styles.tertiary} onClick={onNever}>
+            Ne plus afficher
+          </button>
+        ) : (
+          <span className={styles.tertiary}>Ne plus afficher</span>
         )}
       </div>
     </div>
