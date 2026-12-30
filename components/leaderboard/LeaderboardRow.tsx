@@ -138,7 +138,7 @@ export const LeaderboardRow = memo(function LeaderboardRow({ row, identity, badg
   // ailleurs". Clé sur la VALEUR du rang (pas l'index de ligne) : des
   // ex-aequo au rang 2 partagent la même émphase, cohérent avec la
   // numérotation sportive 1,2,2,4 (§9).
-  const topRank = row.rank <= 3 ? row.rank : undefined;
+  const topRank = !row.notRanked && row.rank <= 3 ? row.rank : undefined;
 
   // Restructuré le 30/07/2026 (bouton -> div) : le pseudo devient un vrai
   // <Link> vers /players/[userId] (demandé par l'utilisateur, actif sur
@@ -161,7 +161,9 @@ export const LeaderboardRow = memo(function LeaderboardRow({ row, identity, badg
         aria-expanded={expanded}
       >
         <span className={styles.colRank}>
-          <span className={topRank ? styles.rankNum : undefined}>{row.rank}</span>
+          <span className={topRank ? styles.rankNum : undefined}>
+            {row.notRanked ? <span aria-label="Pas encore classé">–</span> : row.rank}
+          </span>
           {row.rankTrend && <TrendBadge trend={row.rankTrend} />}
         </span>
 

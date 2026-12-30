@@ -1,5 +1,6 @@
 import type { getServerClient } from "@/lib/supabase/server";
 import { getAllTeams } from "@/lib/queries/teams";
+import { getCarryOverUserIds } from "@/lib/leaderboard/carryOver";
 import { resolveLeagueScope } from "@/lib/queries/leagues";
 import { computeWeeklyStandings, weekEndFor, type WeeklySnapshotRow } from "@/lib/weekly/standings";
 import {
@@ -34,6 +35,9 @@ export type WeeklyLeaderboardRow = {
   exactMargins: number | null;
   isInactive: boolean;
   isCurrentUser: boolean;
+  /** Joueur de la compétition précédente qui n'a pas encore marqué dans
+   *  celle-ci : affiché en fin de liste, sans rang (lib/leaderboard/carryOver.ts). */
+  notRanked?: boolean;
 };
 
 export type LastWeekChampions = {
@@ -161,7 +165,14 @@ export async function getWeeklyLeaderboard(
   const allScores = (scoresResult.data ?? []) as ScoreRow[];
   const endRows = scopeUserIds ? allScores.filter((row) => scopeUserIds.has(row.user_id)) : allScores;
 
-  const userIds = [...new Set([...endRows.map((row) => row.user_id), ...championIds])];
+  const carryOverIds = await getCarryOverUserIds(
+    supabase,
+    competitionId,
+    endRows.map((row) => row.user_id),
+    scopeUserIds,
+  );
+
+  const userIds = [...new Set([...endRows.map((row) => row.user_id), ...championIds, ...carryOverIds])];
   const { data: profiles } =
     userIds.length > 0
       ? await supabase.from("users").select("id, pseudo, status, avatar_url, favorite_team_id").in("id", userIds)
@@ -245,13 +256,33 @@ export async function getWeeklyLeaderboard(
     // suivrait celui de la lecture et changerait d'un rechargement à l'autre.
     .sort((a, b) => a.rank - b.rank || a.pseudo.localeCompare(b.pseudo, "fr") || a.userId.localeCompare(b.userId));
 
+  // En fin de liste, sans rang. Comptes désactivés exclus.
+  const carryOverRows: WeeklyLeaderboardRow[] = carryOverIds
+    .flatMap((id) => {
+      const profile = profileById.get(id);
+      if (!profile || profile.isInactive) return [];
+      return [
+        {
+          userId: id,
+          ...profile,
+          rank: rows.length + 1,
+          points: 0,
+          correctMatchWinners: null,
+          exactMargins: null,
+          isCurrentUser: id === userId,
+          notRanked: true,
+        },
+      ];
+    })
+    .sort((a, b) => a.pseudo.localeCompare(b.pseudo, "fr"));
+
   return {
     ...base,
     state: "ok",
     startSnapshotDate: startResolution.start,
     late: startResolution.late,
     tiebreakAvailable,
-    rows,
+    rows: [...rows, ...carryOverRows],
     currentUserRank: rows.find((row) => row.isCurrentUser)?.rank ?? null,
     rankedCount: rows.length,
   };

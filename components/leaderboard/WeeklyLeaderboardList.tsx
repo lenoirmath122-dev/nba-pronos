@@ -51,10 +51,10 @@ export function WeeklyLeaderboardList({ rows, showcases, tiebreakAvailable }: We
           ]
             .filter(Boolean)
             .join(" ")}
-          data-top-rank={row.rank <= 3 ? row.rank : undefined}
+          data-top-rank={!row.notRanked && row.rank <= 3 ? row.rank : undefined}
         >
           <span className={styles.colRank} role="cell">
-            {row.rank}
+            {row.notRanked ? <span aria-label="Pas encore classé">–</span> : row.rank}
           </span>
           <span className={styles.colPlayer} role="cell">
             <PlayerIdentity

@@ -23,10 +23,12 @@ export const LENS_POINTS: Record<SortKey, (row: LeaderboardRow) => number> = {
 export function applyLensRank(rows: LeaderboardRow[], sortKey: SortKey): LeaderboardRow[] {
   if (sortKey === "total") return rows;
   const points = LENS_POINTS[sortKey];
-  const ordered = [...rows].map(points).sort((a, b) => b - a);
+  const ordered = rows.filter((row) => !row.notRanked).map(points).sort((a, b) => b - a);
   const rankByPoints = new Map<number, number>();
   ordered.forEach((value, index) => {
     if (!rankByPoints.has(value)) rankByPoints.set(value, index + 1);
   });
-  return rows.map((row) => ({ ...row, rank: rankByPoints.get(points(row))!, rankTrend: null }));
+  return rows.map((row) =>
+    row.notRanked ? row : { ...row, rank: rankByPoints.get(points(row))!, rankTrend: null },
+  );
 }
