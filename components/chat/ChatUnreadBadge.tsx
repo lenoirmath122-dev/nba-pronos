@@ -9,12 +9,14 @@ import styles from "./ChatChannelList.module.css";
 // repère « lu » (localStorage) exige le navigateur.
 
 type ChatUnreadBadgeProps = {
-  channel: ChatChannelKey;
+  /** Un canal, ou plusieurs dont on affiche le total. */
+  channel: ChatChannelKey | ChatChannelKey[];
   activity: ChatActivity[];
 };
 
 export function ChatUnreadBadge({ channel, activity }: ChatUnreadBadgeProps) {
-  const count = useUnreadChatCounts(activity)?.get(channel) ?? 0;
+  const counts = useUnreadChatCounts(activity);
+  const count = [channel].flat().reduce((total, key) => total + (counts?.get(key) ?? 0), 0);
   if (count === 0) return null;
 
   return (
