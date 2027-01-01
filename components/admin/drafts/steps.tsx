@@ -88,6 +88,24 @@ export function IdentityStep({ payload, update, name, setName }: StepProps & { n
         <input type="checkbox" checked={identity.personalBets} onChange={(e) => set({ personalBets: e.target.checked })} />
         Pronos perso activés
       </label>
+      <label className={styles.check}>
+        <input
+          type="checkbox"
+          checked={identity.nightJournal}
+          onChange={(e) => set(e.target.checked ? { nightJournal: true } : { nightJournal: false, nightJournalAutoPublish: false })}
+        />
+        Journal de la nuit
+      </label>
+      {identity.nightJournal && (
+        <label className={styles.check}>
+          <input
+            type="checkbox"
+            checked={identity.nightJournalAutoPublish}
+            onChange={(e) => set({ nightJournalAutoPublish: e.target.checked })}
+          />
+          Publier le Journal automatiquement
+        </label>
+      )}
     </div>
   );
 }
@@ -564,7 +582,8 @@ export function Preview({ type, name, payload, context }: StepProps & { name: st
       {payload.identity.tagline && <p className={styles.hint}>{payload.identity.tagline}</p>}
       <p className={styles.hint}>
         Classement hebdo : {payload.identity.weeklyRanking ? "oui" : "non"} · Pronos perso :{" "}
-        {payload.identity.personalBets ? "oui" : "non"}
+        {payload.identity.personalBets ? "oui" : "non"} · Journal de la nuit :{" "}
+        {payload.identity.nightJournal ? (payload.identity.nightJournalAutoPublish ? "oui, publication automatique" : "oui, à publier à la main") : "non"}
       </p>
       {type === "DAILY_MATCH" && startsOn && endsOn && (
         <p className={styles.hint}>
