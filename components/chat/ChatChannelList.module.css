@@ -150,3 +150,53 @@
   font-size: var(--font-size-xs);
   font-weight: normal;
 }
+
+/* Admin : fils privés regroupés, repliés par défaut. */
+.group {
+  border-radius: var(--radius-lg);
+  padding: 0 var(--space-2);
+}
+
+.groupSummary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 4rem;
+  padding: 0 var(--space-3);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  list-style: none;
+}
+
+.groupSummary::-webkit-details-marker {
+  display: none;
+}
+
+.groupSummary::before {
+  content: "▸";
+  color: var(--color-text-secondary);
+}
+
+.group[open] > .groupSummary::before {
+  content: "▾";
+}
+
+.groupSummary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.groupCount {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.groupBody {
+  padding-bottom: var(--space-2);
+}
+
+.groupBody .rowLink {
+  min-height: 3rem;
+}
