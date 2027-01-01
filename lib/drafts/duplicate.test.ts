@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultAnnouncements } from "@/lib/announcements/content";
 import { copyName, duplicateCompetitionPayload, duplicateDraftPayload } from "./duplicate";
-import { editableSchema, emptyPayload } from "./schema";
+import { editableSchema, emptyPayload, readPayload } from "./schema";
 
 const announcements = (() => {
   const value = defaultAnnouncements("DAILY_MATCH", "Cup");
@@ -30,15 +30,20 @@ describe("duplication", () => {
 
   it("compétition passée", () => {
     const copy = duplicateCompetitionPayload(
-      { tagline: "t", theme_key: "inconnu", weekly_ranking: true, personal_bets: false, publish_window_days: null, draw_mode: "RANDOM" },
+      { tagline: "t", theme_key: "inconnu", weekly_ranking: true, personal_bets: false, night_journal: true, night_journal_settings: { autoPublish: true }, publish_window_days: null, draw_mode: "RANDOM" },
       announcements,
       "2027-02-01",
     );
-    expect(copy.identity).toEqual({ tagline: "t", themeKey: "default", weeklyRanking: true, personalBets: false });
+    expect(copy.identity).toEqual({ tagline: "t", themeKey: "default", weeklyRanking: true, personalBets: false, nightJournal: true, nightJournalAutoPublish: true });
     expect(copy.drawMode).toBe("RANDOM");
     expect(copy.calendar.publishWindowDays).toBe(7);
     expect(copy.announcements?.launch.date).toBe("");
     expect(editableSchema.safeParse(copy).success).toBe(true);
+  });
+
+  it("brouillon enregistré avant les réglages du Journal : identité conservée, Journal éteint", () => {
+    const old = { identity: { tagline: "t", themeKey: "christmas", weeklyRanking: true, personalBets: false } };
+    expect(readPayload(old, "2027-02-01").identity).toEqual({ ...old.identity, nightJournal: false, nightJournalAutoPublish: false });
   });
 
   it("nom limité à 80 caractères", () => {

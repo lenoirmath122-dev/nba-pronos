@@ -35,6 +35,8 @@ export type DuplicableCompetition = {
   theme_key: string | null;
   weekly_ranking: boolean | null;
   personal_bets: boolean | null;
+  night_journal: boolean | null;
+  night_journal_settings: unknown;
   publish_window_days: number | null;
   draw_mode: string | null;
 };
@@ -42,6 +44,7 @@ export type DuplicableCompetition = {
 export function duplicateCompetitionPayload(source: DuplicableCompetition, announcements: unknown, today: string): DraftPayload {
   const base = emptyPayload(today);
   const window = source.publish_window_days;
+  const journalSettings = source.night_journal_settings as { autoPublish?: unknown } | null;
   return {
     ...base,
     identity: {
@@ -49,6 +52,8 @@ export function duplicateCompetitionPayload(source: DuplicableCompetition, annou
       themeKey: THEME_KEYS.find((key) => key === source.theme_key) ?? "default",
       weeklyRanking: source.weekly_ranking === true,
       personalBets: source.personal_bets !== false,
+      nightJournal: source.night_journal === true,
+      nightJournalAutoPublish: source.night_journal === true && journalSettings?.autoPublish === true,
     },
     calendar: { ...base.calendar, publishWindowDays: window && window >= 1 && window <= 366 ? window : base.calendar.publishWindowDays },
     drawMode: DRAW_MODES.find((mode): mode is DrawMode => mode === source.draw_mode) ?? base.drawMode,

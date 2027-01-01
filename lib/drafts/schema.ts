@@ -24,6 +24,9 @@ const identitySchema = z.object({
   themeKey: z.enum(THEME_KEYS),
   weeklyRanking: z.boolean(),
   personalBets: z.boolean(),
+  // Défauts : un brouillon enregistré avant ces réglages garde son identité.
+  nightJournal: z.boolean().default(false),
+  nightJournalAutoPublish: z.boolean().default(false),
 });
 
 const calendarSchema = z.object({
@@ -109,7 +112,14 @@ export type DraftPayload = DraftEditable & {
 
 export function emptyPayload(today: string): DraftPayload {
   return {
-    identity: { tagline: null, themeKey: "default", weeklyRanking: false, personalBets: true },
+    identity: {
+      tagline: null,
+      themeKey: "default",
+      weeklyRanking: false,
+      personalBets: true,
+      nightJournal: false,
+      nightJournalAutoPublish: false,
+    },
     calendar: {
       startsOn: null,
       endsOn: null,

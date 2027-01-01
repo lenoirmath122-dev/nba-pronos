@@ -124,7 +124,7 @@ export async function duplicateCompetition(formData: FormData): Promise<void> {
   const [{ data: competition }, { data: announcements }] = await Promise.all([
     session.supabase
       .from("competitions")
-      .select("name, type, tagline, theme_key, weekly_ranking, personal_bets, publish_window_days, draw_mode")
+      .select("name, type, tagline, theme_key, weekly_ranking, personal_bets, night_journal, night_journal_settings, publish_window_days, draw_mode")
       .eq("id", id.data)
       .neq("status", "ACTIVE")
       .maybeSingle<DuplicableCompetition & { name: string; type: string }>(),
