@@ -61,7 +61,7 @@ export function nightDb(over: Partial<{ nightJournal: boolean; settings: unknown
       pred(U2, "m1", "NYK", 4, false, 0, 0),
       pred(U2, "m2", "GSW", 10, true, 5, 0),
       pred(U3, "m1", "BOS", 3, true, 5, 0),
-      { ...pred(U3, "m2", "LAL", 2, false, 0, 0), status: "DRAFT" },
+      { ...pred(U3, "m2", "LAL", 2, false, 0, 0), status: "DRAFT", predicted_margin: null },
     ],
     bets: [
       { user_id: U2, match_id: "m1", competition_id: COMP, description: "Tatum 30 points", status: "WON", validated_difficulty: 2, calculated_proba: 0.4, points_awarded: 10, resolution_reason: "Tatum : 31 points", is_admin_corrected: false },

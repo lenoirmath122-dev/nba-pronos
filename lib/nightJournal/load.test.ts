@@ -16,7 +16,7 @@ describe("loadNightInput", () => {
     expect(input.matches.map((m) => m.id)).toEqual(["m1", "m2"]);
     expect(input.matches[0]).toMatchObject({ home: { abbr: "BOS", name: "Celtics" }, away: { abbr: "NYK" }, homeScore: 112, status: "FINISHED" });
     expect(input.matches[1].quarterScores).toEqual({ home: [25, 25, 25, 25], away: [30, 30, 25, 25] });
-    expect(input.predictions).toHaveLength(5); // le brouillon de U3 est exclu
+    expect(input.predictions).toHaveLength(5); // le brouillon incomplet de U3 est exclu
     expect(input.predictions.every((p) => p.status !== "DRAFT")).toBe(true);
     expect(input.predictions.find((p) => p.playerId === U1 && p.matchId === "m1")).toMatchObject({ predictedWinner: "BOS", pointsAwarded: 8, scored: true });
     expect(input.bets.map((b) => b.description)).toEqual(["Tatum 30 points", "LeBron 25 points"]); // brouillon exclu
@@ -24,6 +24,19 @@ describe("loadNightInput", () => {
     expect(input.nightId).toBe("christmas-2026-12-18");
     expect(input.players.find((p) => p.id === U3)?.popupMentionsOptOut).toBe(true);
     expect(input.players.find((p) => p.id === U_TEST)).toBeUndefined(); // aucun usage hors de la nuit
+  });
+
+  it("prono complet jamais validé : compté comme au classement ; incomplet : ignoré", async () => {
+    const db = nightDb();
+    const rows = db.match_predictions as Record<string, unknown>[];
+    const played = rows.find((p) => p.user_id === U1 && p.match_id === "m1")!;
+    played.status = "DRAFT";
+    const { input } = await loadNightInput(asClient(fakeSupabase(db)), { competition, recapDate: RECAP_DATE, nowMs: NOW_MS }, deps);
+    expect(input.predictions.find((p) => p.playerId === U1 && p.matchId === "m1")).toMatchObject({ status: "LOCKED", pointsAwarded: 8, scored: true });
+    expect(buildNightJournalFacts(input).avertissements.map((w) => w.code)).not.toContain("ecart_total");
+    played.predicted_margin = null;
+    const incomplete = await loadNightInput(asClient(fakeSupabase(db)), { competition, recapDate: RECAP_DATE, nowMs: NOW_MS }, deps);
+    expect(incomplete.input.predictions.some((p) => p.playerId === U1 && p.matchId === "m1")).toBe(false);
   });
 
   it("prend le dernier snapshot STRICTEMENT antérieur comme classement d'avant", async () => {

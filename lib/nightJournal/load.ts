@@ -1,5 +1,6 @@
 import { COMPETITION_BONUS_LABELS } from "@/lib/history/bonusLabels";
 import "server-only";
+import { isPlayedPrediction } from "@/lib/play/playedPrediction";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NOT_IN_MATCH_RESOLUTION_REASON } from "@/lib/ai/resolveNotInMatchBets";
 import { resolveNbaGameId } from "@/lib/ai/resolveBetsShared";
@@ -185,7 +186,6 @@ export async function loadNightInput(
           .from("match_predictions")
           .select("user_id, match_id, status, predicted_winner_team_id, predicted_margin, is_winner_correct, margin_diff, winner_points, margin_bonus_points, points_awarded, scored_at, is_admin_corrected")
           .in("match_id", matchIds)
-          .neq("status", "DRAFT")
       : empty(),
     matchIds.length
       ? supabase
@@ -229,20 +229,24 @@ export async function loadNightInput(
       scored_at: string | null;
       is_admin_corrected: boolean;
     }[]
-  ).map((p) => ({
-    playerId: p.user_id,
-    matchId: p.match_id,
-    status: p.status,
-    predictedWinner: teamAbbr(p.predicted_winner_team_id),
-    predictedMargin: p.predicted_margin,
-    scored: p.scored_at != null,
-    isWinnerCorrect: p.is_winner_correct,
-    marginDiff: p.margin_diff,
-    winnerPoints: p.winner_points,
-    marginBonusPoints: p.margin_bonus_points,
-    pointsAwarded: p.points_awarded,
-    adminCorrected: p.is_admin_corrected === true,
-  }));
+  )
+    // Un prono complet jamais validé compte quand même (lib/scoring/recompute.ts) :
+    // figé au coup d'envoi, il est lu comme LOCKED. Un brouillon incomplet est ignoré.
+    .filter(isPlayedPrediction)
+    .map((p) => ({
+      playerId: p.user_id,
+      matchId: p.match_id,
+      status: p.status === "DRAFT" ? "LOCKED" : p.status,
+      predictedWinner: teamAbbr(p.predicted_winner_team_id),
+      predictedMargin: p.predicted_margin,
+      scored: p.scored_at != null,
+      isWinnerCorrect: p.is_winner_correct,
+      marginDiff: p.margin_diff,
+      winnerPoints: p.winner_points,
+      marginBonusPoints: p.margin_bonus_points,
+      pointsAwarded: p.points_awarded,
+      adminCorrected: p.is_admin_corrected === true,
+    }));
 
   const bets: NightBet[] = (
     (betsRes.data ?? []) as {
