@@ -1,6 +1,6 @@
 // Client Supabase simulé EN MÉMOIRE pour les tests du Journal de la nuit (Lot 1c) :
 // aucune base, aucun Docker. Couvre ce que load.ts et generate.ts utilisent
-// (select/eq/neq/in/not/gte/lt/order/limit/maybeSingle, insert/update/delete/upsert,
+// (select/eq/neq/in/not/gte/gt/lt/order/limit/maybeSingle, insert/update/delete/upsert,
 // rpc). Réservé aux tests ; le SQL de la migration, lui, n'est PAS exécuté ici.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -70,6 +70,7 @@ export function fakeSupabase(db: FakeDb, rpcs: Record<string, (args: any) => unk
       neq: (c: string, v: any) => (filters.push((r) => r[c] !== v), b),
       in: (c: string, v: any[]) => (filters.push((r) => v.includes(r[c])), b),
       gte: (c: string, v: any) => (filters.push((r) => r[c] >= v), b),
+      gt: (c: string, v: any) => (filters.push((r) => r[c] > v), b),
       lt: (c: string, v: any) => (filters.push((r) => r[c] < v), b),
       not: (c: string, op: string, v: any) => {
         if (op === "in") {
