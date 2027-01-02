@@ -66,14 +66,45 @@ async function loadBaselineRows(supabase: Client, competitionId: string, before:
     .limit(1)
     .maybeSingle<{ snapshot_date: string }>();
   fail("lecture du dernier snapshot", error);
-  if (!latest) return [] as SnapshotRow[];
+  if (!latest) return { rows: [] as SnapshotRow[], frozenAt: null };
   const { data, error: rowsError } = await supabase
     .from("leaderboard_snapshots")
-    .select("user_id, total_points, correct_match_winners, exact_margins")
+    .select("user_id, total_points, correct_match_winners, exact_margins, created_at")
     .eq("competition_id", competitionId)
     .eq("snapshot_date", latest.snapshot_date);
   fail("lecture du snapshot", rowsError);
-  return (data ?? []) as SnapshotRow[];
+  const rows = (data ?? []) as (SnapshotRow & { created_at: string | null })[];
+  return { rows: rows as SnapshotRow[], frozenAt: rows[0]?.created_at ?? null };
+}
+
+/**
+ * Points des paris des nuits PRÉCÉDENTES résolus après le figement du snapshot
+ * (import des feuilles de match en retard). Le snapshot n'est jamais réécrit :
+ * sans ce rattrapage, ces points seraient attribués à la nuit en cours et
+ * bloqueraient l'édition (`ecart_total`, 02/01/2027).
+ */
+async function loadLateBetPoints(supabase: Client, competitionId: string, frozenAt: string, windowStart: string): Promise<Map<string, number>> {
+  const late = new Map<string, number>();
+  const { data, error } = await supabase
+    .from("bets")
+    .select("user_id, match_id, points_awarded")
+    .eq("competition_id", competitionId)
+    .in("status", ["WON", "LOST"])
+    .gt("resolved_at", frozenAt);
+  fail("lecture des bonus résolus en retard", error);
+  const bets = ((data ?? []) as { user_id: string; match_id: string | null; points_awarded: number | null }[]).filter((b) => b.match_id && b.points_awarded);
+  if (!bets.length) return late;
+  const { data: matches, error: matchesError } = await supabase
+    .from("matches")
+    .select("id")
+    .in("id", [...new Set(bets.map((b) => b.match_id!))])
+    .lt("scheduled_at", windowStart);
+  fail("lecture des matchs des bonus résolus en retard", matchesError);
+  const previous = new Set(((matches ?? []) as { id: string }[]).map((m) => m.id));
+  for (const b of bets) {
+    if (previous.has(b.match_id!)) late.set(b.user_id, (late.get(b.user_id) ?? 0) + b.points_awarded!);
+  }
+  return late;
 }
 
 type SnapshotRow = { user_id: string; total_points: number; correct_match_winners: number | null; exact_margins: number | null };
@@ -291,7 +322,7 @@ export async function loadNightInput(
     bracketPoints: r.bracket_points ?? 0,
   }));
   const before = new Map<string, StandingRow>(
-    baseline.map((r) => [
+    baseline.rows.map((r) => [
       r.user_id,
       { playerId: r.user_id, total: r.total_points, correctMatchWinners: r.correct_match_winners ?? 0, exactMargins: r.exact_margins ?? 0, bracketPoints: bracketOf.get(r.user_id) ?? 0 },
     ]),
@@ -299,6 +330,13 @@ export async function loadNightInput(
   // Un joueur absent du snapshot (arrivé dans la nuit) partait de zéro.
   for (const r of standingsAfter) {
     if (!before.has(r.playerId)) before.set(r.playerId, { playerId: r.playerId, total: 0, correctMatchWinners: 0, exactMargins: 0, bracketPoints: r.bracketPoints });
+  }
+  if (baseline.frozenAt) {
+    const late = await loadLateBetPoints(supabase, competition.id, baseline.frozenAt, period.startIso);
+    for (const [userId, points] of late) {
+      const row = before.get(userId);
+      if (row) row.total += points;
+    }
   }
   const standingsBefore = [...before.values()];
 

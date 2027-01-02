@@ -46,6 +46,27 @@ describe("loadNightInput", () => {
     expect(input.standingsAfter.find((r) => r.playerId === U2)).toMatchObject({ total: 35, correctMatchWinners: 4, exactMargins: 0 });
   });
 
+  it("paris de la veille résolus après le snapshot : comptés avant la nuit, pas dedans (02/01/2027)", async () => {
+    const db = nightDb();
+    for (const s of db.leaderboard_snapshots) s.created_at = `${s.snapshot_date}T08:00:45.000Z`;
+    const score = db.user_scores.find((s) => s.user_id === U1)!;
+    score.total_points += 9;
+    const late = { user_id: U1, match_id: "m0", competition_id: COMP, description: "retard", status: "WON", points_awarded: 9, resolved_at: "2026-12-17T10:12:50.000Z", is_admin_corrected: false };
+    db.bets.push(late);
+    // Pari de la nuit en cours, lui aussi résolu après le snapshot : reste dans la nuit.
+    db.bets.find((b) => b.user_id === U2)!.resolved_at = "2026-12-18T05:00:00.000Z";
+    const load = () => loadNightInput(asClient(fakeSupabase(db)), { competition, recapDate: RECAP_DATE, nowMs: NOW_MS }, deps);
+    const codes = (i: Awaited<ReturnType<typeof load>>) => buildNightJournalFacts(i.input).avertissements.map((w) => w.code);
+
+    const night = await load();
+    expect(Object.fromEntries(night.input.standingsBefore.map((r) => [r.playerId, r.total]))).toEqual({ [U1]: 29, [U2]: 20, [U3]: 20 });
+    expect(codes(night)).not.toContain("ecart_total");
+
+    // Déjà compté par le snapshot : pas ajouté deux fois. Un vrai écart bloque toujours.
+    late.resolved_at = "2026-12-17T06:00:00.000Z";
+    expect(codes(await load())).toContain("ecart_total");
+  });
+
   it("sans snapshot : tout le monde partait de zéro (premier classement)", async () => {
     const db = nightDb();
     db.leaderboard_snapshots = [];
